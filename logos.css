@@ -3300,7 +3300,7 @@ button.score-entry:focus-visible {
 
 #status {
 	font-family: Forum, Georgia, "Times New Roman", serif;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.025em;
 	opacity: 1;
 	transition: opacity 1s ease-out;
 }
