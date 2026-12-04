@@ -245,6 +245,7 @@ function beginSession(role, rejoining = false) {
 	rosterConnection = role == "host" ? "connected" : "connecting";
 	roster.hidden = false;
 	document.body.classList.add("multiplayer");
+	window.puzzle.updateGameTools();
 	renderPlayers(session.players);
 	leaveButton.hidden = false;
 	leaveButton.textContent = role == "host" ?
@@ -498,6 +499,7 @@ function leave() {
 	newGameButton.disabled = false;
 	roster.hidden = true;
 	document.body.classList.remove("multiplayer");
+	window.puzzle.updateGameTools();
 	rosterPlayers.replaceChildren();
 	status.textContent = "";
 	leaveButton.hidden = true;

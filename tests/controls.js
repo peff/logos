@@ -562,19 +562,150 @@ Deno.test("tile action groups toggle when clicked anywhere", function() {
 	       "second group click did not toggle the action back");
 });
 
-Deno.test("the persistent selector replaces the logo only during play",
-		function() {
+Deno.test("game tools follow the game lifecycle independently of the action selector", function() {
 	const puzzle = makePuzzle(1);
-	puzzle.showActionSelector = true;
-	puzzle.gameOver = true;
-	puzzle.updateActionControls();
-	assert(puzzle.boardActions.hidden && !puzzle.logoButton.hidden,
-	       "selector replaced the logo outside an active game");
+	for (const selector of [false, true]) {
+		puzzle.showActionSelector = selector;
+		puzzle.seed = undefined;
+		puzzle.gameOver = true;
+		puzzle.updateActionControls();
+		assert(!puzzle.logoButton.hidden && puzzle.gameTools.disabled);
 
-	puzzle.gameOver = false;
-	puzzle.updateActionControls();
-	assert(!puzzle.boardActions.hidden && puzzle.logoButton.hidden,
-	       "selector did not replace the logo during play");
+		puzzle.seed = 1;
+		puzzle.pendingSeed = 1;
+		puzzle.invitationDeclined = true;
+		puzzle.updateActionControls();
+		assert(!puzzle.logoButton.hidden,
+		       "a declined invitation looked like a started game");
+		assert(puzzle.gameTools.disabled, "pending games should disable the toolbar");
+
+		puzzle.pendingSeed = undefined;
+		puzzle.gameOver = false;
+		puzzle.updateActionControls();
+		assert(!puzzle.logoButton.hidden && !puzzle.gameTools.disabled);
+		assert(puzzle.boardActions.hidden === !selector);
+
+		puzzle.manualPaused = true;
+		puzzle.updatePauseControl();
+		assert(!puzzle.logoButton.hidden);
+		puzzle.manualPaused = false;
+	}
+});
+
+Deno.test("finished games show the logo and still allow mistake proofs", function() {
+	const puzzle = makePuzzle(6, true);
+	puzzle.newGame(1);
+	puzzle.recordOutcome = async () => true;
+	puzzle.continueAfterLoss = false;
+	const slot = puzzle.rows[0].slots[0];
+	try {
+		puzzle.lose("Mistake", [], slot, (slot.value + 1) % 6);
+		assert(!puzzle.logoButton.hidden);
+		assert(puzzle.explainButton.attributes["aria-label"] === "Explain mistake" && !puzzle.explainButton.disabled);
+		puzzle.explainLoss();
+		assert(puzzle.proof && puzzle.explainButton.attributes["aria-label"] === "Close proof");
+		puzzle.closeProof();
+		assert(!puzzle.logoButton.hidden);
+		assert(puzzle.explainButton.attributes["aria-label"] === "Explain mistake");
+
+		puzzle.newGame(2);
+		for (const row of puzzle.rows)
+			for (const candidate of row.slots)
+				candidate.single = true;
+		puzzle.checkWin();
+		assert(!puzzle.logoButton.hidden);
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
+Deno.test("view buttons select without nesting or losing the current explanation", function() {
+	const puzzle = makePuzzle(6);
+	puzzle.newGame(1);
+	document.body.classList.add("multiplayer");
+	try {
+		puzzle.updateGameTools();
+		assert(!puzzle.rosterButton.disabled);
+		puzzle.showSupposeView();
+		const slot = puzzle.rows[0].slots[0];
+		puzzle.requestTileAction(slot, slot.value, "place");
+		const branch = puzzle.suppose;
+		const before = JSON.stringify(puzzle.supposeModel().serialize());
+		puzzle.showRoster();
+		puzzle.showRoster();
+		assert(puzzle.rosterPeek && document.body.classList.contains("roster-peek"));
+		assert(puzzle.rosterButton.attributes["aria-pressed"] === "true");
+		puzzle.showSupposeView();
+		puzzle.showSupposeView();
+		assert(!puzzle.rosterPeek && puzzle.suppose === branch);
+		assert(JSON.stringify(puzzle.supposeModel().serialize()) === before);
+		assert(!puzzle.supposeFurther.disabled);
+		assert(puzzle.supposeFooter.attributes["aria-pressed"] === "true");
+
+		puzzle.hintAcknowledged = true;
+		puzzle.hint();
+		const proof = puzzle.proof, position = proof.position;
+		puzzle.showRoster();
+		puzzle.showRoster();
+		assert(puzzle.rosterPeek);
+		puzzle.showHintView();
+		assert(!puzzle.rosterPeek && puzzle.proof === proof && proof.position === position);
+		puzzle.showSupposeView();
+		assert(!puzzle.proof && puzzle.suppose === branch && puzzle.savedExplanation);
+		puzzle.showHintView();
+		assert(puzzle.proof === proof && proof.position === position && puzzle.suppose === branch);
+		puzzle.showSupposeView();
+		puzzle.enterSuppose(puzzle.supposeFurther);
+		assert(puzzle.suppose.parent === branch, "the inner action did not create a nested branch");
+		assert(!puzzle.savedExplanation, "a nested branch retained its parent's explanation");
+		puzzle.showRoster();
+		document.body.classList.remove("multiplayer");
+		puzzle.updateGameTools();
+		assert(!puzzle.rosterPeek && puzzle.rosterButton.disabled);
+	} finally {
+		document.body.classList.remove("multiplayer", "roster-peek");
+		puzzle.stopTimer();
+	}
+});
+
+Deno.test("Hint advances in three clicks and restores covered explanations first", function() {
+	const puzzle = makePuzzle(6);
+	puzzle.newGame(1);
+	puzzle.hintAcknowledged = true;
+	try {
+		puzzle.showSupposeView();
+		puzzle.showHintView();
+		const request = puzzle.hintRequest;
+		assert(request && request.stage === 1 && puzzle.proofControls.hidden);
+		puzzle.showHintView();
+		assert(puzzle.hintRequest === request && request.stage === 2 && !puzzle.proofControls.hidden);
+		puzzle.showSupposeView();
+		assert(!puzzle.hintRequest && puzzle.savedExplanation);
+		puzzle.showHintView();
+		assert(puzzle.hintRequest === request && request.stage === 2);
+		puzzle.showHintView();
+		assert(puzzle.proof && !puzzle.hintRequest);
+		puzzle.showHintView();
+		assert(!puzzle.proof, "the fourth Hint click did not close the proof");
+
+		puzzle.hint(2);
+		const previous = puzzle.hintRequest;
+		puzzle.showSupposeView();
+		const slot = puzzle.rows[0].slots[0];
+		puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showHintView();
+		assert(puzzle.hintRequest !== previous && puzzle.hintRequest.stage === 1,
+		       "a changed branch reused an obsolete hint");
+		puzzle.clearHint();
+		puzzle.leaveSuppose(true);
+		puzzle.hint();
+		assert(puzzle.proof && !puzzle.suppose && !puzzle.supposeFooter.disabled);
+		puzzle.showSupposeView();
+		assert(puzzle.suppose && !puzzle.proof && !puzzle.suppose.parent,
+		       "Suppose navigation could not start a branch from an ordinary hint");
+	} finally {
+		puzzle.stopTimer();
+	}
 });
 
 Deno.test("pencil marks coexist and show row consequences", function() {

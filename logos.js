@@ -621,9 +621,7 @@ function initializePortraitClueLayout() {
 	var footer = document.querySelector("#application-footer");
 	var portrait = window.matchMedia("(orientation: portrait)");
 	function fit() {
-		if (!portrait.matches || !body.matches(".game-started:is(" +
-		    ".multiplayer, .proof-active, .suppose-active, .suppose-result, " +
-		    ":has(#proof-controls.hint-explanation))")) {
+		if (!portrait.matches || !body.matches(".game-started")) {
 			body.style.removeProperty("--portrait-clue-scale");
 			return;
 		}
@@ -645,7 +643,7 @@ function initializePortraitClueLayout() {
 	var resize = new ResizeObserver(fit);
 	for (var element of document.querySelectorAll(
 		"body, #message, #board-container, #board-actions, " +
-		"#suppose-controls, #proof-controls, #friends-roster, #application-footer"))
+		"#game-panel, #application-footer"))
 		resize.observe(element);
 	new MutationObserver(fit).observe(body, { attributes: true, attributeFilter: ["class"] });
 	window.addEventListener("resize", fit);
@@ -1104,6 +1102,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.supposeTap = document.querySelector("#suppose-tap");
 	this.supposeFooter = document.querySelector("#suppose-footer");
 	this.supposeControls = document.querySelector("#suppose-controls");
+	this.supposeFurther = this.supposeControls.querySelector(".suppose-further");
 	var watcherPeek = this.supposeControls.querySelector(".suppose-watchers button");
 	var hideWatchers = () => watcherPeek.setAttribute("aria-expanded", "false");
 	watcherPeek.addEventListener("pointerenter", function(ev) {
@@ -1134,6 +1133,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.pendingProof = null;
 	this.explainButton = document.querySelector("#explain-button");
 	this.explainButton.disabled = true;
+	this.gameTools = document.querySelector("#game-tools");
+	this.rosterButton = document.querySelector("#multiplayer-tool");
+	this.rosterPeek = false;
 	this.proofControls = document.querySelector("#proof-controls");
 	this.analysis = document.querySelector("#analysis-menu");
 	setDialogOpen(this.analysis, false);
@@ -1233,7 +1235,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.explainButton.classList.remove("active", "proof-available");
 		this.explainButton.setAttribute("aria-pressed", "false");
 		this.proofControls.hidden = true;
-		this.updateHintReturnControl();
 		document.body.classList.remove("proof-active");
 		this.nextMilestone = 0;
 		this.milestoneMessageIndex = null;
@@ -2158,6 +2159,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				"failed-action");
 		}
 		this.say(msg);
+		this.updateGameTools();
 	}
 
 	this.renderProofDomains = function(domains, placements, change) {
@@ -2213,6 +2215,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	/* Reveal assistance in stages without applying moves to the board. */
 	this.hint = function(stage = 3, committed = false) {
+		this.savedExplanation = null;
 		this.recordMoveEvent("hint", { stage });
 		if (this.supposeReplay || this.actionController?.replay ||
 		    this.suppose?.pending)
@@ -2340,29 +2343,17 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.showHintExplanation = function(message) {
+		this.rosterPeek = false;
+		this.hintExplanation = message;
 		this.updateRevealClueControl(true);
 		this.proofControls.classList.add("hint-explanation");
 		this.proofControls.hidden = false;
 		this.proofControls.querySelector(".proof-previous").disabled = true;
 		this.proofControls.querySelector(".proof-next").disabled = true;
 		this.proofControls.querySelector(".proof-position").textContent = this.suppose ? "Suppose hint" : "Hint";
-		this.updateHintReturnControl();
 		this.updateSupposeControls();
 		renderProofMessage(this,
 			this.proofControls.querySelector(".proof-deduction"), message, false);
-	}
-
-	this.updateHintReturnControl = function() {
-		this.proofControls.querySelector(".proof-return").hidden =
-			!this.suppose || !this.hintRequest && !this.proof?.supposeSnapshot;
-	}
-
-	this.returnToSuppose = function() {
-		if (this.proof?.supposeSnapshot)
-			this.closeProof();
-		else
-			this.clearHint();
-		this.supposeControls.querySelector(".suppose-leave").focus();
 	}
 
 	this.updateRevealClueControl = function(available) {
@@ -2451,6 +2442,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.clearHint = function() {
+		this.savedExplanation = null;
 		if (this.restoredClueHighlight) {
 			this.restoredClueHighlight.display?.classList.remove("hint-current");
 			this.restoredClueHighlight = null;
@@ -2463,7 +2455,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.hintRequest = null;
 		this.proofControls.hidden = true;
 		this.proofControls.classList.remove("hint-explanation");
-		this.updateHintReturnControl();
 		this.updateSupposeControls();
 		for (var clue of this.clues)
 			if (clue.display)
@@ -2558,6 +2549,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.openProofDisplay = function() {
+		this.rosterPeek = false;
 		if (!this.proof.supposeSnapshot)
 			this.leaveSuppose(true);
 		else {
@@ -2568,7 +2560,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		this.updateSupposeControls();
 		this.updateRevealClueControl(false);
-		this.updateHintReturnControl();
 		this.updateChalkControls();
 		this.proofControls.hidden = false;
 		document.body.classList.add("proof-active");
@@ -2767,6 +2758,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			return;
 		if (this.suppose && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()))
 			return;
+		this.rosterPeek = false;
 		if (this.suppose && this.actionController)
 			return this.actionController.requestBranchAction({ type: "nest" });
 		this.clearSupposeResult();
@@ -2794,20 +2786,25 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.cancelSupposeRewind();
 		this.supposeButton.hidden = this.showActionSelector;
 		this.supposeTap.hidden = !this.showActionSelector;
-		this.supposeFooter.hidden = this.supposeButton.hidden;
-		for (var button of [this.supposeButton, this.supposeTap, this.supposeFooter]) {
+		this.supposeFooter.hidden = false;
+		for (var button of [this.supposeButton, this.supposeTap, this.supposeFurther]) {
 			button.disabled = !!(this.actionController?.joinRequest ||
 				this.gameOver || this.paused || this.proof || this.supposeReplay ||
 				this.pendingSeed !== undefined ||
 				this.suppose && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
 			button.setAttribute("aria-expanded", String(!!this.suppose));
 		}
+		this.supposeFurther.disabled ||= !this.suppose;
+		this.supposeFooter.disabled = !this.suppose &&
+			!!(this.actionController?.joinRequest || this.gameOver || this.paused ||
+			   this.supposeReplay || this.pendingSeed !== undefined);
 		this.supposeControls.hidden = !!this.proof ||
 			!!this.hintRequest?.supposeSnapshot && !this.proofControls.hidden ||
 			!this.suppose && !this.supposeResult;
 		if (this.suppose)
 			this.explainButton.disabled = !this.proof &&
 				(this.paused || !!this.actionController?.replay || !!this.suppose.pending);
+		this.updateGameTools();
 	}
 
 	this.saveSupposeStep = function(move = null) {
@@ -3212,9 +3209,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		position.hidden = false;
 		renderProofMessage(this, this.supposeControls.querySelector(".suppose-assumption"),
 			this.supposeMoveMessage(move), false);
-		var close = this.supposeControls.querySelector(".suppose-leave");
-		close.textContent = "Close";
-		close.disabled = false;
 		this.updateSupposeControls();
 	}
 
@@ -3827,6 +3821,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.finishRun = function(outcome) {
+		this.updateGameTools();
 		if (this.effectsSuppressed)
 			return null;
 		if (this.actionController)
@@ -5105,6 +5100,91 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.saveOption("showActionSelector", enabled);
 	}
 
+	this.showRoster = function() {
+		if (this.rosterButton.disabled)
+			return;
+		this.rosterPeek = true;
+		this.updateGameTools();
+	}
+
+	this.explanationPosition = function() {
+		return JSON.stringify([this.positionSnapshot(), this.suppose ? this.supposeSnapshot() : null]);
+	}
+
+	this.showSupposeView = function(button) {
+		if (this.supposeFooter.disabled)
+			return;
+		this.rosterPeek = false;
+		if (this.suppose && (this.proof || this.hintRequest)) {
+			var saved = { proof: this.proof, request: this.hintRequest,
+				message: this.hintExplanation, highlights: [...(this.hintRequest?.highlights || [])],
+				panelVisible: !this.proofControls.hidden, identity: this.gameIdentity };
+			if (this.proof) this.closeProof();
+			else this.clearHint();
+			saved.position = this.explanationPosition();
+			this.savedExplanation = saved;
+		}
+		if (!this.suppose) {
+			if (this.proof) this.closeProof();
+			this.enterSuppose(button);
+		}
+		this.updateSupposeControls();
+	}
+
+	this.showHintView = function() {
+		var returning = this.rosterPeek && (this.proof || this.hintRequest && !this.proofControls.hidden);
+		this.rosterPeek = false;
+		var saved = this.savedExplanation;
+		this.savedExplanation = null;
+		if (saved && saved.identity === this.gameIdentity && saved.position === this.explanationPosition()) {
+			if (saved.proof) {
+				this.proof = saved.proof;
+				this.openProofDisplay();
+			} else {
+				this.hintRequest = saved.request;
+				this.setHintHighlights(saved.highlights);
+				for (var clue of saved.request.step?.clues || [])
+					clue.display?.classList.add("hint-current");
+				if (saved.panelVisible) this.showHintExplanation(saved.message);
+				else this.updateSupposeControls();
+			}
+		} else if (!returning) {
+			this.explainLoss();
+		}
+		this.updateGameTools();
+	}
+
+	this.updateGameTools = function() {
+		if (this.savedExplanation && (this.savedExplanation.identity !== this.gameIdentity ||
+		    this.savedExplanation.position !== this.explanationPosition()))
+			this.savedExplanation = null;
+		var started = this.seed !== undefined && this.pendingSeed === undefined;
+		this.gameTools.disabled = !started;
+		var supposeLabel = this.suppose ? "Show supposition" : "Enter suppose mode";
+		this.supposeFooter.title = supposeLabel;
+		this.supposeFooter.setAttribute("aria-label", supposeLabel);
+		var hintLabel = this.savedExplanation || this.rosterPeek && (this.proof || this.hintRequest) ?
+			"Show explanation" : this.proof ? "Close proof" : this.pendingProof ? "Explain mistake" : "Hint";
+		this.explainButton.title = hintLabel;
+		this.explainButton.setAttribute("aria-label", hintLabel);
+		var multiplayer = document.body.classList.contains("multiplayer");
+		var reasoning = !!(this.proof || this.suppose || this.supposeResult ||
+			this.hintRequest && !this.proofControls.hidden);
+		this.rosterButton.disabled = !multiplayer;
+		if (!multiplayer || !reasoning)
+			this.rosterPeek = false;
+		document.body.classList[this.rosterPeek ? "add" : "remove"]("roster-peek");
+		this.rosterButton.setAttribute("aria-pressed", String(multiplayer && (!reasoning || this.rosterPeek)));
+		this.rosterButton.title = "Show players";
+		this.rosterButton.setAttribute("aria-label", "Show players");
+		var explanation = !!(this.proof || this.hintRequest && !this.proofControls.hidden);
+		this.explainButton.setAttribute("aria-pressed", String(explanation && !this.rosterPeek));
+		this.explainButton.classList[explanation && !this.rosterPeek ? "add" : "remove"]("active");
+		var supposing = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;
+		this.supposeFooter.setAttribute("aria-pressed", String(supposing));
+		this.supposeFooter.setAttribute("aria-expanded", String(supposing));
+	}
+
 	this.updateActionControls = function() {
 		this.updatePauseControl();
 		var show = this.showActionSelector && !this.gameOver;
@@ -5123,7 +5203,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			accept.classList.add("invitation-initial-focus");
 			accept.focus();
 		}
-		this.logoButton.hidden = show;
+		this.updateGameTools();
 	}
 
 	this.updateFullscreenButton = function() {

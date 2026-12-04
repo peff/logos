@@ -26,6 +26,28 @@
 			</symbol>
 		</svg>
 		<div id="message" onClick="puzzle.restartMessage()">
+			<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions" onClick="event.stopPropagation()">
+				<input id="explain-button" type="button"
+				       onClick="puzzle.showHintView()" value="∵" disabled
+				       title="Hint / Explain"
+				       aria-label="Hint or explain a mistake" aria-pressed="false">
+				<button id="suppose-footer" class="suppose-launch" type="button"
+				        onClick="puzzle.showSupposeView(this)" title="Suppose: explore tentative moves (experimental)"
+				        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
+					</svg>
+				</button>
+				<button id="multiplayer-tool" type="button"
+				        onClick="puzzle.showRoster()"
+				        aria-label="Show players" title="Show players"
+				        aria-controls="friends-roster suppose-controls proof-controls" aria-pressed="false">
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<circle cx="9" cy="7" r="3"/>
+						<path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 4v3"/>
+					</svg>
+				</button>
+			</fieldset>
 			<span id="status-lane"><span id="status"></span></span>
 			<button id="timer" type="button" disabled aria-label="Pause game"
 			        onClick="event.stopPropagation(); puzzle.togglePause()"><span id="timer-text">0:00</span>
@@ -208,6 +230,13 @@
 									<path d="M7 4L17 14M17 4L7 14"/>
 								</svg>
 							</button>
+							<button class="suppose-further" type="button"
+							        onClick="puzzle.enterSuppose(this)" aria-label="Suppose further"
+							        title="Start a nested supposition from this step">
+								<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+									<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
+								</svg>
+							</button>
 						</div>
 						<div class="proof-deduction suppose-assumption">Choose or discard a tile to begin your supposition.</div>
 						<div class="suppose-actions">
@@ -226,10 +255,6 @@
 					<div class="proof-step">
 						<div class="proof-position"></div>
 						<div class="proof-deduction"></div>
-						<div class="proof-actions">
-							<button class="proof-return" type="button" hidden
-							        onClick="puzzle.returnToSuppose()">Return to Suppose</button>
-						</div>
 						<div class="proof-alternative">Or
 							<button class="proof-reveal" type="button" hidden
 							        onClick="puzzle.requestExtremeClue()"
@@ -797,17 +822,6 @@
 					<input id="scores-button" type="button"
 					       onClick="puzzle.toggleScores()" value="Pantheon"
 					       aria-expanded="false" aria-controls="scores-menu">
-					<input id="explain-button" type="button"
-					       onClick="puzzle.explainLoss()" value="∵" disabled
-					       title="Hint / Explain"
-					       aria-label="Hint or explain a mistake" aria-pressed="false">
-					<button id="suppose-footer" class="suppose-launch" type="button"
-					        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
-					        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
-						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-							<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
-						</svg>
-					</button>
 					<button id="erase-chalk-footer" class="erase-chalk" type="button" hidden
 					        onClick="puzzle.eraseChalkMarks()" title="Erase all chalk marks"
 					        aria-label="Erase all chalk marks">

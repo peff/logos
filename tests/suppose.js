@@ -174,6 +174,27 @@ Deno.test("rejecting a supposition commits only the opposite initial move", func
 	}
 });
 
+Deno.test("the toolbar starts successive suppositions after rejection", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		for (let row = 0; row < 2; row++) {
+			puzzle.showSupposeView();
+			assert(puzzle.suppose && !puzzle.suppose.parent && !puzzle.supposeResult);
+			const slot = puzzle.rows[row].slots[0];
+			const value = (slot.value + 1) % 6;
+			puzzle.requestTileAction(slot, value, "place");
+			puzzle.rejectSuppose();
+			assert(!puzzle.suppose && puzzle.supposeResult && !puzzle.supposeControls.hidden);
+			assert(!slot.possible[value]);
+			assert(!puzzle.supposeFooter.disabled);
+			assert(puzzle.supposeFooter.attributes["aria-label"] === "Enter suppose mode");
+		}
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
 Deno.test("committing an incorrect supposition uses normal mistake checking", async function() {
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame(0);
@@ -428,7 +449,7 @@ Deno.test("Suppose controls recover after hints, pauses, and entering Zen in Opt
 	localStorage.setItem("hintAcknowledged", "true");
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame("5be42607");
-	const controls = [puzzle.supposeButton, puzzle.supposeTap, puzzle.supposeFooter];
+	const controls = [puzzle.supposeButton, puzzle.supposeTap];
 	const disabled = expected => assert(controls.every(button => button.disabled === expected),
 		"Suppose controls did not reflect whether exploration is available");
 	puzzle.practiceMode = false;
@@ -551,8 +572,8 @@ Deno.test("Suppose hints use tentative domains and restore nested history after 
 		puzzle.hint(2);
 		assert(!puzzle.proofControls.hidden && !puzzle.proof && puzzle.supposeControls.hidden);
 		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Suppose hint");
-		assert(!puzzle.proofControls.querySelector(".proof-return").hidden);
-		puzzle.returnToSuppose();
+		assert(!puzzle.supposeFooter.disabled, "the upper Suppose button cannot return to the branch");
+		puzzle.showSupposeView();
 		assert(!puzzle.hintRequest && puzzle.proofControls.hidden && !puzzle.supposeControls.hidden);
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === history);
 		puzzle.hint(3);
@@ -565,7 +586,7 @@ Deno.test("Suppose hints use tentative domains and restore nested history after 
 		       "walkthrough allowed edits to the hidden branch");
 		assert(!first.singleElem.hidden, "walkthrough base lost a supposed placement");
 		while (puzzle.proof.position < puzzle.proof.steps.length) puzzle.moveProof(1);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(puzzle.suppose === state && !puzzle.supposeControls.hidden);
 		assert(!first.singleElem.hidden && first.singleElem.textContent === first.symbols[first.value]);
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === history);
@@ -610,7 +631,7 @@ Deno.test("Suppose checks the solution only after accepting assistance", functio
 		assert(!puzzle.supposeControls.hidden && puzzle.proofControls.hidden);
 		puzzle.hint(3);
 		assert(checks === 1 && puzzle.proof.steps.at(-1).contradiction);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(!puzzle.hintRequest && !puzzle.supposeControls.hidden && puzzle.proofControls.hidden);
 		puzzle.moveSuppose(-1);
 		assert(!puzzle.explainButton.disabled);
@@ -692,7 +713,7 @@ Deno.test("contradiction hints preserve the branch through all stages and rewind
 		}
 		puzzle.moveProof(steps.length - puzzle.proof.position);
 		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Suppose hint · Contradiction");
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === before);
 		assert(JSON.stringify(puzzle.positionSnapshot()) === real);
 		puzzle.moveSuppose(-1);
@@ -754,7 +775,7 @@ Deno.test("an Extreme contradiction beyond the old budget now gets a complete wa
 		checkContradictionWalkthrough(puzzle, request.base, request.basePlacements, steps);
 		puzzle.hint(3);
 		assert(puzzle.proof && puzzle.proof.steps === steps);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
 	} finally {
 		puzzle.stopTimer();
@@ -784,7 +805,7 @@ Deno.test("Extreme contradiction hints can use lemmas within the existing suppos
 		assert(puzzle.proof && puzzle.proof.steps.some(step => step.lemmaStage === "start"));
 		checkContradictionWalkthrough(puzzle, puzzle.proof.base, puzzle.proof.basePlacements, puzzle.proof.steps);
 		while (puzzle.proof.position < puzzle.proof.steps.length) puzzle.moveProof(1);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
 	} finally {
 		puzzle.stopTimer();
@@ -817,7 +838,7 @@ Deno.test("overcrowded columns highlight only their competing candidate tiles", 
 		puzzle.hint(3);
 		assert(puzzle.proof.steps.length === 1 && puzzle.proof.steps[0].contradiction);
 		assert(row.elem.classList.contains("pencil-conflict"));
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
 		assert(row.slots.every(slot => slot.possibilityElems.every(tile => !tile.classList.contains("hint-current"))));
 	} finally {
@@ -840,7 +861,7 @@ Deno.test("an empty column hint highlights only that slot", function() {
 			assert(slot.elem.classList.contains("hint-current") === (column === 5));
 		puzzle.hint(2);
 		assert(puzzle.hintRequest.step.message.includes("column 6"));
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(puzzle.rows[0].slots.every(slot => !slot.elem.classList.contains("hint-current")));
 	} finally {
 		puzzle.stopTimer();
@@ -868,7 +889,7 @@ Deno.test("a symbol with nowhere to go is highlighted only in unplaced slots", f
 			for (const [symbol, tile] of slot.possibilityElems.entries())
 				assert(tile.classList.contains("hint-current") === (symbol === 0 && column >= 3));
 		}
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(row.slots.every(slot => !slot.possibilityElems[0].classList.contains("hint-current")));
 		assert(puzzle.suppose.domains[1][0] === 0, "highlight restored a discarded possibility");
 	} finally {
@@ -907,7 +928,7 @@ Deno.test("a duplicate placement explains the tile missing from the displayed ro
 		puzzle.hint(3);
 		assert(row.elem.classList.contains("pencil-conflict"));
 		assert(row.slots[1].singleElem.textContent === row.slots[1].symbols[0]);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(!row.elem.classList.contains("pencil-conflict"));
 		assert(row.slots.every(slot => !slot.possibilityElems[1].classList.contains("hint-current")));
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
@@ -967,7 +988,7 @@ Deno.test("a contradiction hint explains every alternative in a small choice", f
 		assert(trials.map(trial => trial.symbol).join() === "4,0");
 		assert(proof.steps.at(-1).conflictColumn === 0);
 		checkContradictionWalkthrough(puzzle, proof.base, proof.basePlacements, proof.steps);
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
 	} finally {
 		puzzle.stopTimer();
@@ -1007,7 +1028,7 @@ Deno.test("fallback contradiction lemmas introduce the purpose and highlight can
 		assert(messages.at(-1) === "Placing A in column 3 leads to a contradiction.");
 		for (const [column, slot] of puzzle.rows[1].slots.entries())
 			assert(slot.possibilityElems[0].classList.contains("hint-current") === (column === 2));
-		puzzle.returnToSuppose();
+		puzzle.showSupposeView();
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === saved);
 		assert(puzzle.proofControls.hidden && !puzzle.supposeControls.hidden);
 	} finally {

@@ -43,7 +43,7 @@ html {
 body {
 	--big-tile-width: 2.65rem;
 	--big-tile-height: 2.65rem;
-	--game-panel-height: 3.7rem;
+	--game-panel-height: max(3.7rem, 60px);
 	--default-cursor: url("images/cursor-stylus.svg") 1 1, default;
 	--action-cursor: url("images/cursor-stylus-active.svg") 1 1, pointer;
 	--discard-cursor: url("images/cursor-ostracon.svg") 2 2, crosshair;
@@ -91,6 +91,8 @@ body {
 body #message {
 	--status-timer-lane: 4.25rem;
 	--status-lane-gap: 0.25rem;
+	--status-tools-lane: var(--status-timer-lane);
+	--status-tools-gap: var(--status-lane-gap);
 	overflow: visible;
 	background: transparent;
 }
@@ -98,7 +100,8 @@ body #message {
 body #status-lane {
 	display: flex;
 	position: absolute;
-	inset: 0 calc(var(--status-timer-lane) + var(--status-lane-gap)) 0 0;
+	inset: 0 calc(var(--status-timer-lane) + var(--status-lane-gap))
+		0 calc(var(--status-tools-lane) + var(--status-tools-gap));
 	align-items: center;
 	justify-content: center;
 	overflow: hidden;
@@ -184,7 +187,7 @@ body.game-paused :is(#board-container, #hclues, #vclues) {
 	user-select: none;
 }
 
-body #timer::before {
+body :is(#timer, #game-tools)::before {
 	content: "";
 	position: absolute;
 	z-index: -1;
@@ -202,7 +205,7 @@ body #timer::before {
 		url("images/stone-texture.png") center / 8rem auto;
 }
 
-body #timer::after {
+body :is(#timer, #game-tools)::after {
 	content: "";
 	position: absolute;
 	z-index: -1;
@@ -270,8 +273,7 @@ body #timer::after {
 			"footer";
 	}
 
-	body:not(.game-started) :is(#hclues, #vclues),
-	body.game-started #logo {
+	body:not(.game-started) :is(#hclues, #vclues) {
 		display: none;
 	}
 
@@ -294,19 +296,13 @@ body #timer::after {
 		display: contents;
 	}
 
-	#board-actions,
-	#suppose-controls,
-	#proof-controls,
-	#friends-roster {
+	#board-actions {
 		grid-area: controls;
 		align-self: start;
 		justify-self: center;
 	}
 
-	#suppose-controls,
-	#proof-controls,
-	#friends-roster,
-	#logo {
+	#game-panel {
 		grid-area: panel;
 		justify-self: center;
 	}
@@ -319,8 +315,9 @@ body #timer::after {
 		margin-top: 0.5rem;
 	}
 
-	body :is(#suppose-controls, #proof-controls, #friends-roster) {
+	body #game-panel {
 		margin-top: 0.5rem;
+		width: 27.5rem;
 	}
 
 	body #board-actions {
@@ -458,7 +455,7 @@ body #timer::after {
  * Use the same scale for the clues and their grid tracks to keep them in sync.
  */
 @media (orientation: portrait) {
-	body:is(.multiplayer, .proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hint-explanation)) :is(#hclues, #vclues) {
+	body.game-started :is(#hclues, #vclues) {
 		justify-self: center;
 		transform: scale(var(--portrait-clue-scale));
 		transform-origin: top center;
@@ -724,9 +721,103 @@ body[data-chalk-cursor="true"][data-discard-cursor="true"]:not([data-custom-curs
 	width: 100%;
 }
 
-/* Portrait places the individual panels in the page grid. */
+/* The changing panel content keeps the same footprint during play. */
 #game-panel {
-	display: contents;
+	position: relative;
+	width: 18rem;
+	max-width: 100%;
+	display: grid;
+	align-items: center;
+	justify-items: center;
+	height: var(--game-panel-height);
+}
+
+#game-panel > * {
+	grid-area: 1 / 1;
+}
+
+#game-tools {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.12rem;
+	width: var(--status-tools-lane);
+	height: 100%;
+	border-radius: 0.2rem;
+	background: transparent;
+	z-index: 1;
+}
+
+#game-tools > :is(button, input) {
+	position: static;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 1.05rem;
+	height: 100%;
+	padding: 0.1rem;
+	border: 0;
+	border-radius: 0.2rem;
+	background: none;
+	box-shadow: none;
+	color: #ece8dd;
+	font-size: 0.9rem;
+	text-shadow: none;
+	pointer-events: auto;
+	cursor: var(--action-cursor);
+}
+
+#game-tools > :is(button, input):not(:disabled):is(:hover, :focus-visible),
+#game-tools > .active,
+#game-tools > [aria-pressed="true"] {
+	background: rgb(255 255 255 / 12%);
+	color: #cfb779;
+}
+
+#game-tools #explain-button {
+	background-image: none;
+	box-shadow: none;
+}
+
+#game-tools #explain-button.active {
+	background-color: rgb(255 255 255 / 12%);
+}
+
+#game-tools #explain-button.proof-available {
+	color: #cfb779;
+}
+
+#game-tools svg {
+	width: 0.85rem;
+	height: 0.85rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+body:not(.multiplayer) #game-tools #multiplayer-tool {
+	visibility: hidden;
+}
+
+#game-tools > :is(button, input):focus-visible { outline: none; }
+
+#game-tools > :disabled {
+	opacity: 0.35;
+	cursor: var(--default-cursor);
+}
+
+#suppose-button, #suppose-tap {
+	display: none;
 }
 
 .deduction-controls {
@@ -886,6 +977,15 @@ body:is(.proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hi
 	display: none;
 }
 
+/* Looking at the roster does not change the tentative board or proof position. */
+body.multiplayer.roster-peek #game-panel #friends-roster:not([hidden]) {
+	display: flex;
+}
+
+body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
+	display: none;
+}
+
 .control-buttons > input,
 .modal-done,
 .option-action,
@@ -983,8 +1083,12 @@ body:is(.proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hi
 }
 
 @media (orientation: landscape) {
+	html:has(#board-actions:not([hidden])) {
+		/* The optional tile selector also needs room below the board. */
+		font-size: min(2.08vw, 3.45vh, calc((100vh - 60px) / 26));
+	}
+
 	body {
-		--game-panel-height: max(3.7rem, 60px);
 		column-gap: 1rem;
 	}
 
@@ -997,18 +1101,6 @@ body:is(.proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hi
 		padding-top: 0;
 	}
 
-	/* Keep the footer anchored as the logo gives way to game information. */
-	#game-panel {
-		display: grid;
-		width: 18rem;
-		max-width: 100%;
-		height: var(--game-panel-height);
-		align-items: center;
-	}
-
-	#game-panel > * {
-		grid-area: 1 / 1;
-	}
 }
 
 .control-buttons > input {
@@ -3850,11 +3942,6 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	margin: 0.5em 0;
 }
 
-/* The roster, proof, and suppose controls share a panel above the footer. */
-body.multiplayer {
-	--game-panel-height: max(3.7rem, 60px);
-}
-
 body.multiplayer #logo {
 	display: none;
 }
@@ -4276,16 +4363,14 @@ body.multiplayer #logo {
 	pointer-events: none;
 }
 
-/* Suppositions and their hints share the same panel and action row. */
-.proof-actions:has(.proof-return[hidden]) { display: none; }
-.suppose-actions, .proof-actions {
+/* Leave space for the branch actions beneath the current deduction. */
+.suppose-actions {
 	display: flex;
 	justify-content: center;
 	gap: 0.35rem;
 }
-#suppose-controls .proof-deduction,
-#proof-controls:has(.proof-return:not([hidden])) .proof-deduction { height: 1.65rem; }
-.deduction-controls :is(.suppose-actions, .proof-actions) button {
+#suppose-controls .proof-deduction { height: 1.65rem; }
+.deduction-controls .suppose-actions button {
 	padding: 0;
 	border: 0;
 	background: none;
@@ -4296,7 +4381,7 @@ body.multiplayer #logo {
 	text-decoration: underline;
 	text-underline-offset: 0.1em;
 }
-.deduction-controls :is(.suppose-actions, .proof-actions) button:disabled { color: rgb(80 48 30 / 28%); }
+.deduction-controls .suppose-actions button:disabled { color: rgb(80 48 30 / 28%); }
 #board .suppose-placed > .single { opacity: 0.6; }
 #board .possibility.suppose-removed {
 	visibility: visible;
@@ -4367,34 +4452,6 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-#suppose-button {
-	left: 100%;
-	top: calc(50% - 2rem);
-	transform: translateY(-50%);
-	width: 1rem;
-	height: 1.8rem;
-}
-#suppose-tap {
-	right: 100%;
-	top: 0;
-	width: var(--eraser-width);
-	height: 100%;
-	padding: 0.1rem;
-}
-#suppose-tap svg { width: 1rem; margin: auto 0.15rem auto auto; }
-#suppose-footer {
-	display: none;
-	right: calc(100% + 0.2rem);
-	top: 0;
-	width: 1.5rem;
-	height: 100%;
-	padding: 0.15rem;
-}
-@media (orientation: portrait) {
-	#suppose-button { display: none; }
-	#suppose-footer:not([hidden]) { display: block; }
-}
-
 /* Presence shares the existing title line; names only appear on demand. */
 .suppose-heading {
 	display: flex;
@@ -4524,6 +4581,39 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 
 /* Retain the final deduction without the controls for an active branch. */
 #suppose-controls.suppose-result :is(.suppose-watchers, .suppose-exit,
-	.suppose-rewind, .suppose-accept, .suppose-reject) {
+	.suppose-actions) {
 	display: none;
 }
+
+#suppose-controls.suppose-result .proof-deduction { height: 2.25rem; }
+
+/* Nested assumptions are actions within the branch, not toolbar navigation. */
+#suppose-controls .suppose-heading { padding-inline: 0.9rem; }
+
+#suppose-controls .suppose-further {
+	position: absolute;
+	right: 0;
+	display: flex;
+	align-items: center;
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: #74191d;
+	font: 0.6rem/1.15 Georgia, serif;
+	text-shadow: none;
+	outline: none;
+}
+#suppose-controls .suppose-further:not(:disabled):is(:hover, :focus-visible) { color: #b44b35; }
+#suppose-controls .suppose-further:disabled { color: rgb(80 48 30 / 28%); }
+#suppose-controls .suppose-further svg {
+	width: 0.65rem;
+	height: 0.65rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+#suppose-controls.suppose-result .suppose-further { display: none; }
