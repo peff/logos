@@ -48,7 +48,7 @@ Deno.test("control and Tap controls combine to select the discard cursor",
 	puzzle.stopTimer();
 });
 
-Deno.test("Control-click fallback discards regardless of other modifiers", function() {
+Deno.test("Control-click fallback discards with or without Alt", function() {
 	const puzzle = makePuzzle(1);
 	const slot = puzzle.rows[0].slots[0];
 	const cell = slot.possibilityElems[slot.value];
@@ -61,7 +61,7 @@ Deno.test("Control-click fallback discards regardless of other modifiers", funct
 		for (const taps of [false, true]) {
 			puzzle.showActionSelector = taps;
 			selectTileAction(puzzle, "place");
-			for (const modifier of [null, "shiftKey", "altKey"]) {
+			for (const modifier of [null, "altKey"]) {
 				const event = {
 					button: 0,
 					ctrlKey: true,
@@ -912,7 +912,7 @@ Deno.test("Help page turns retarget an ongoing smooth scroll", function() {
 	}
 });
 
-Deno.test("Shift and Alt leave ordinary tile actions unchanged", function() {
+Deno.test("modifiers preserve the choice of placement or discard", function() {
 	const puzzle = makePuzzle(1);
 	try {
 		for (const modifier of ["shiftKey", "altKey"]) {
@@ -923,6 +923,76 @@ Deno.test("Shift and Alt leave ordinary tile actions unchanged", function() {
 				assert(puzzle.tileActionForPointer({ [modifier]: true }, true) === "remove");
 			}
 		}
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
+Deno.test("Shift tile gestures start nested suppositions without committing moves", function() {
+	for (const input of ["mouse", "coarse", "expanded", "tray"]) {
+		const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+		puzzle.newGame(0);
+		puzzle.coarsePointer = input === "coarse";
+		puzzle.expandTileChoices = input === "tray" || input === "expanded";
+		selectTileAction(puzzle, "place");
+		const before = JSON.stringify(puzzle.positionSnapshot());
+		try {
+			for (const [row, gesture] of ["click", "right-click", "control-click"].entries()) {
+				const slot = puzzle.rows[row].slots.find(slot => !slot.single);
+				const discard = gesture !== "click";
+				const value = discard ? (slot.value + 1) % 6 : slot.value;
+				const parent = puzzle.suppose;
+				if (input === "tray") puzzle.openSlotTray(slot);
+				const tile = input === "tray" ? puzzle.slotTrayTiles[value] : slot.possibilityElems[value];
+				const event = { shiftKey: true, ctrlKey: gesture === "control-click",
+					button: gesture === "right-click" ? 2 : 0,
+					pointerType: "mouse", currentTarget: tile, preventDefault() {} };
+				tile.listeners.pointerdown(event);
+				if (gesture !== "right-click") {
+					tile.listeners.click(event);
+					if (input === "expanded") slot.elem.listeners.click(event);
+				}
+				if (discard) tile.listeners.contextmenu(event);
+				assert(puzzle.suppose && puzzle.suppose !== parent, input + " " + gesture + " did not fork");
+				assert(puzzle.suppose.parent === parent);
+				assert(puzzle.suppose.assumption.row === row &&
+				       puzzle.suppose.assumption.symbol === value &&
+				       puzzle.suppose.assumption.discard === discard);
+				assert(puzzle.suppose.history.length === 2, "one gesture applied more than one move");
+				assert(JSON.stringify(puzzle.positionSnapshot()) === before);
+				assert(!puzzle.expandedSlot);
+			}
+		} finally {
+			puzzle.stopTimer();
+		}
+	}
+});
+
+Deno.test("blocked Shift gestures never fall back to committed moves", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	const slot = puzzle.rows[0].slots[0];
+	const before = JSON.stringify(puzzle.positionSnapshot());
+	try {
+		for (const [key, value] of [["paused", true], ["gameOver", true],
+		     ["pendingSeed", 1], ["proof", {}], ["supposeReplay", {}],
+		     ["actionController", { joinRequest: "pending" }]]) {
+			const old = puzzle[key];
+			puzzle[key] = value;
+			puzzle.requestPointerTileAction(slot, slot.value, { shiftKey: true });
+			assert(!puzzle.suppose, key + " allowed entry");
+			assert(JSON.stringify(puzzle.positionSnapshot()) === before);
+			puzzle[key] = old;
+		}
+		puzzle.enterSuppose();
+		const empty = puzzle.suppose;
+		puzzle.requestPointerTileAction(slot, slot.value, { shiftKey: true });
+		assert(puzzle.suppose === empty && empty.assumption, "did not fill the empty branch");
+		empty.pending = true;
+		const next = puzzle.rows[1].slots[0];
+		puzzle.requestPointerTileAction(next, next.value, { shiftKey: true });
+		assert(puzzle.suppose === empty && empty.history.length === 2);
+		assert(JSON.stringify(puzzle.positionSnapshot()) === before);
 	} finally {
 		puzzle.stopTimer();
 	}

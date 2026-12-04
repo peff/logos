@@ -1699,3 +1699,39 @@ Deno.test("Suppose hints stay local, mark shared assistance, and follow branch c
 		stopAll(host, guest);
 	}
 });
+
+Deno.test("Shift nesting and its assumption are one shared branch action", function() {
+	const host = makeSession("host", "host"), guest = makeSession("guest", "guest");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	try {
+		host.session.start(0x12345678);
+		network.addGuest(guest.session);
+		const p = guest.puzzle, before = boardState(p);
+		let move = wrongMove(p);
+		p.requestPointerTileAction(move.slot, move.value, { shiftKey: true, ctrlKey: true });
+		assert(p.suppose?.assumption?.discard && !p.suppose.parent);
+		host.session.joinSuppose(guest.session.branchForPlayer().id);
+		const send = guest.session.hostSender, requests = [];
+		guest.session.hostSender = message => requests.push(message);
+		move = wrongMove(p, 1);
+		p.requestPointerTileAction(move.slot, move.value, { shiftKey: true, ctrlKey: true });
+		assert(requests.length === 1 && requests[0].action.type === "nest" &&
+		       requests[0].action.move.type === "remove");
+		assert(!p.suppose.parent, "guest forked before host acceptance");
+		const other = wrongMove(host.puzzle, 2);
+		host.puzzle.requestTileAction(other.slot, other.value, "remove");
+		send(requests.shift());
+		assert(!p.suppose.parent && !host.puzzle.suppose.parent,
+		       "stale nesting request changed the branch");
+		p.requestPointerTileAction(move.slot, move.value, { shiftKey: true, ctrlKey: true });
+		send(requests.shift());
+		assert(p.suppose.parent && host.puzzle.suppose.parent);
+		assert(p.suppose.assumption.row === 1 && p.suppose.assumption.discard);
+		assert(JSON.stringify(p.supposeModel().serialize()) ===
+		       JSON.stringify(host.puzzle.supposeModel().serialize()));
+		assert(boardState(p) === before && boardState(host.puzzle) === before);
+		guest.session.hostSender = send;
+	} finally {
+		stopAll(host, guest);
+	}
+});

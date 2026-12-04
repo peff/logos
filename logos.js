@@ -2726,7 +2726,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return this.supposeModel().snapshot();
 	}
 
-	this.enterSuppose = function(button) {
+	this.enterSuppose = function(button, move) {
 		if (this.actionController?.joinRequest) return;
 		if (this.supposeReplay || this.gameOver || this.paused ||
 		    this.proof || this.pendingSeed !== undefined)
@@ -2735,7 +2735,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			return;
 		this.rosterPeek = false;
 		if (this.suppose && this.actionController)
-			return this.actionController.requestBranchAction({ type: "nest" });
+			return this.actionController.requestBranchAction({ type: "nest", ...(move ? { move } : {}) });
 		this.clearSupposeResult();
 		var parent = this.suppose;
 		this.recordMoveEvent("suppose-enter");
@@ -2753,6 +2753,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.updateSupposeControls();
 		this.updateActionCursor();
 		this.renderSuppose();
+		if (move)
+			this.applySupposeAction(this.rows[move.row].slots[move.column], move.value, move.type);
 	}
 
 	this.updateSupposeControls = function() {
@@ -3377,13 +3379,35 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			replay: !!this.supposeReplay, playerAction });
 	}
 
+	/* Keep the shortcut local to pointer input; replayed moves must not fork. */
+	this.requestPointerTileAction = function(slot, value, ev, contextMenu, selectedAction) {
+		var action = this.tileActionForPointer(ev, contextMenu, selectedAction);
+		if (!ev.shiftKey)
+			return this.requestTileAction(slot, value, action);
+		if (this.gameOver || this.paused || this.proof || this.supposeReplay ||
+		    this.pendingSeed !== undefined || this.actionController?.joinRequest ||
+		    slot.single || !slot.possible[value] ||
+		    this.suppose && (this.suppose.pending || this.hasSupposeConflict()))
+			return;
+		var row = this.rows.indexOf(slot.row), column = slot.row.slots.indexOf(slot);
+		if (this.suppose) {
+			var bits = this.suppose.domains[row][value];
+			if (!(bits & (1 << column)) || bits === (1 << column))
+				return;
+		}
+		/* An empty branch already has room for its first assumption. */
+		if (this.suppose && !this.suppose.assumption)
+			return this.applySupposeAction(slot, value, action);
+		return this.enterSuppose(this.supposeFooter, { type: action, row, column, value });
+	}
+
 	this.applySlotTrayAction = function(value, ev, contextMenu) {
 		var slot = this.expandedSlot;
 		if (!slot || !slot.possible[value])
 			return;
-		var action = this.tileActionForPointer(ev || {}, contextMenu, this.getTileAction());
+		var selectedAction = this.getTileAction();
 		this.closeSlotTray();
-		this.requestTileAction(slot, value, action);
+		this.requestPointerTileAction(slot, value, ev || {}, contextMenu, selectedAction);
 	}
 
 	this.tileActionForPointer = function(ev, contextMenu, action) {
@@ -3394,14 +3418,14 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	this.pressTile = function(cell, ev, slot, value) {
 		if (ev.pointerType == "touch" || this.coarsePointer ||
-		    (this.expandTileChoices && ev.button == 0) ||
+		    (this.expandTileChoices && ev.button == 0 && !ev.shiftKey) ||
 		    (ev.button != 0 && ev.button != 2))
 			return;
 		this.suppressTileClick = null;
 		this.suppressTileContextMenu = null;
 		var contextMenu = ev.button == 2 ||
 			(ev.button == 0 && ev.ctrlKey);
-		this.requestTileAction(slot, value, this.tileActionForPointer(ev, contextMenu));
+		this.requestPointerTileAction(slot, value, ev, contextMenu);
 		if (ev.button == 0)
 			this.suppressTileClick = cell;
 		if (contextMenu)
@@ -8539,9 +8563,8 @@ function bindTileActions(puzzle, elem, slot, value) {
 	function act(ev, contextMenu) {
 		if (!slot)
 			puzzle.applySlotTrayAction(value, ev, contextMenu);
-		else if (contextMenu || !puzzle.expandTileChoices)
-			puzzle.requestTileAction(slot, value,
-				puzzle.tileActionForPointer(ev, contextMenu));
+		else if (contextMenu || ev.shiftKey || !puzzle.expandTileChoices)
+			puzzle.requestPointerTileAction(slot, value, ev, contextMenu);
 	}
 	elem.addEventListener("pointerdown", function(ev) {
 		resetSwipe();
@@ -8611,9 +8634,9 @@ function Slot(row, symbols, display) {
 	this.elem = display;
 	this.elem.className = "slot " + row.familyClass;
 	this.elem.addEventListener("click", function(slot) {
-		return function() {
+		return function(ev) {
 			var puzzle = slot.row.puzzle;
-			if (!puzzle.expandTileChoices)
+			if (!puzzle.expandTileChoices || ev.shiftKey)
 				return;
 			puzzle.openSlotTray(slot);
 		};

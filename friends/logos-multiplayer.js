@@ -699,7 +699,7 @@ class MultiplayerSession {
 			this.puzzle.suppose.pending = true;
 			this.puzzle.renderSuppose();
 		}
-		if (["place", "remove"].includes(action.type))
+		if (["place", "remove"].includes(action.type) || action.type == "nest" && action.move)
 			command.action = { ...action, autoDismissClues: this.puzzle.autoDismissClues };
 		if (action.type == "leave") {
 			this.leavingBranch = true;
@@ -790,9 +790,19 @@ class MultiplayerSession {
 			           action.position >= 0 && action.position < state.history.length) {
 				model.moveSuppose(action.position - state.position);
 				changed = true;
-			} else if (action.type == "nest" && !conflict && state.assumption && steps < 4096 && depth < 64) {
+			} else if (action.type == "nest" && !conflict && !branch.rewinding && state.assumption && steps < 4096 && depth < 64) {
 				model.enter();
-				changed = true;
+				if (action.move) {
+					const move = action.move, target = slotForAction(this.puzzle, move);
+					if (target && !target.single && ["place", "remove"].includes(move.type) &&
+					    move.value >= 0 && move.value < target.possible.length && steps < 4095) {
+						if (typeof action.autoDismissClues == "boolean") model.autoDismissClues = action.autoDismissClues;
+						model.applySupposeAction(target, move.value, move.type);
+						changed = !!model.sound;
+					}
+				} else {
+					changed = true;
+				}
 			} else if (action.type == "rewind" && model.supposeRewindTarget()) {
 				rewind = model.rewindStep();
 				changed = true;
