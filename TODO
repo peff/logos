@@ -14,6 +14,10 @@
      - ordinary puzzles solvable by deduction
      - extreme mode
      - suppose mode
+       - including shift-click
+     - possibly revise hints/mistakes/proofs page; there may be some
+       content overlap
+       - that page certainly needs to stop using the stone hint button
    - online features
      - daily
      - daily scores
