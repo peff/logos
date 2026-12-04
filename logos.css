@@ -274,6 +274,17 @@ body #timer::after {
 		display: none;
 	}
 
+	body.game-started #logo {
+		display: none;
+	}
+
+	body.game-started:not(.multiplayer):not(:has(
+		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
+		grid-template-rows: calc(var(--game-toolbar-height) + 2px) 0;
+		row-gap: 0;
+		height: calc(var(--game-toolbar-height) + 2px);
+	}
+
 	body.game-started #board {
 		margin-inline: auto;
 		zoom: 1.2;
@@ -678,7 +689,7 @@ body[data-discard-cursor="true"] {
 	width: 100%;
 }
 
-/* The changing panel content keeps the same footprint during play. */
+/* Reserve room for panel content; portrait releases it when unused. */
 #game-panel {
 	--game-toolbar-height: max(1.2rem, 32px);
 	position: relative;
