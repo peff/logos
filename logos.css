@@ -43,6 +43,7 @@ html {
 body {
 	--big-tile-width: 2.65rem;
 	--big-tile-height: 2.65rem;
+	--game-panel-height: 3.7rem;
 	--default-cursor: url("images/cursor-stylus.svg") 1 1, default;
 	--action-cursor: url("images/cursor-stylus-active.svg") 1 1, pointer;
 	--discard-cursor: url("images/cursor-ostracon.svg") 2 2, crosshair;
@@ -261,10 +262,11 @@ body #timer::after {
 
 	body:not(.game-started, .multiplayer):has(#logo:not([hidden])) {
 		grid-template-rows:
-			1.15rem max-content max-content;
+			1.15rem max-content max-content max-content;
 		grid-template-areas:
 			"message"
 			"board"
+			"panel"
 			"footer";
 	}
 
@@ -303,8 +305,10 @@ body #timer::after {
 
 	#suppose-controls,
 	#proof-controls,
-	#friends-roster {
+	#friends-roster,
+	#logo {
 		grid-area: panel;
+		justify-self: center;
 	}
 
 	#application-footer {
@@ -719,12 +723,17 @@ body[data-chalk-cursor="true"][data-discard-cursor="true"]:not([data-custom-curs
 	width: 100%;
 }
 
+/* Portrait places the individual panels in the page grid. */
+#game-panel {
+	display: contents;
+}
+
 .deduction-controls {
 	box-sizing: border-box;
 	align-items: stretch;
 	width: 18rem;
 	max-width: 100%;
-	height: 3.7rem;
+	height: var(--game-panel-height);
 	margin: 0 auto;
 }
 
@@ -974,6 +983,7 @@ body:is(.proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hi
 
 @media (orientation: landscape) {
 	body {
+		--game-panel-height: max(3.7rem, 60px);
 		column-gap: 1rem;
 	}
 
@@ -986,8 +996,17 @@ body:is(.proof-active, .suppose-active, .suppose-result, :has(#proof-controls.hi
 		padding-top: 0;
 	}
 
-	#application-footer {
-		gap: 0.4rem;
+	/* Keep the footer anchored as the logo gives way to game information. */
+	#game-panel {
+		display: grid;
+		width: 18rem;
+		max-width: 100%;
+		height: var(--game-panel-height);
+		align-items: center;
+	}
+
+	#game-panel > * {
+		grid-area: 1 / 1;
 	}
 }
 
@@ -3832,11 +3851,7 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 
 /* The roster, proof, and suppose controls share a panel above the footer. */
 body.multiplayer {
-	--friends-panel-height: max(3.7rem, 60px);
-}
-
-body.multiplayer .deduction-controls {
-	height: var(--friends-panel-height);
+	--game-panel-height: max(3.7rem, 60px);
 }
 
 body.multiplayer #logo {
@@ -3848,7 +3863,7 @@ body.multiplayer #logo {
 	display: flex;
 	flex-direction: column;
 	width: 18rem;
-	height: var(--friends-panel-height);
+	height: var(--game-panel-height);
 	max-width: 100%;
 	padding: 0.25rem;
 	border-block: 1px solid #a99c81;
