@@ -642,7 +642,7 @@ function initializePortraitClueLayout() {
 	 * the clue tracks does not feed back into the observer. */
 	var resize = new ResizeObserver(fit);
 	for (var element of document.querySelectorAll(
-		"body, #message, #board-container, #board-actions, " +
+		"body, #message, #board-container, #game-tools, " +
 		"#game-panel, #application-footer"))
 		resize.observe(element);
 	new MutationObserver(fit).observe(body, { attributes: true, attributeFilter: ["class"] });
@@ -953,6 +953,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.slotTrayOptions.appendChild(recess);
 	}
 	this.boardActions = document.querySelector("#board-actions");
+	this.discardMode = false;
 	this.expandedSlot = null;
 	this.coarsePointer = typeof matchMedia != "undefined" &&
 		matchMedia("(pointer: coarse)").matches;
@@ -2752,8 +2753,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.updateSupposeControls = function() {
 		if (this.paused)
 			this.cancelSupposeRewind();
-		this.supposeButton.hidden = this.showActionSelector;
-		this.supposeTap.hidden = !this.showActionSelector;
+		this.supposeButton.hidden = false;
+		this.supposeTap.hidden = true;
 		this.supposeFooter.hidden = false;
 		for (var button of [this.supposeButton, this.supposeTap, this.supposeFurther]) {
 			button.disabled = !!(this.actionController?.joinRequest ||
@@ -3404,7 +3405,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	this.tileActionForPointer = function(ev, contextMenu, action) {
 		if (action === undefined)
-			action = this.showActionSelector ? this.getTileAction() : "place";
+			action = this.getTileAction();
 		return contextMenu || ev.ctrlKey || action == "remove" ? "remove" : "place";
 	}
 
@@ -3425,11 +3426,14 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.getTileAction = function() {
-		return this.boardActions.querySelector(
-			"input[name=tile-operation]:checked").value;
+		return this.discardMode ? "remove" : "place";
 	}
 
 	this.updateActionCursor = function() {
+		this.boardActions.setAttribute("aria-pressed", String(this.discardMode));
+		this.boardActions.title = this.discardMode ?
+			"Taps discard tiles. Turn off to choose." : "Taps choose tiles. Turn on to discard.";
+
 		var action = this.tileActionForPointer({}, this.controlHeld);
 		if (action == "remove")
 			document.body.dataset.discardCursor = "true";
@@ -3437,22 +3441,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			delete document.body.dataset.discardCursor;
 	}
 
-	this.toggleTileAction = function(ev) {
-		ev.preventDefault();
-		var inputs = ev.currentTarget.children;
-		var radios = [];
-		var checked = 0;
-		for (var i = 0; i < inputs.length; i++)
-			if (inputs[i].type == "radio") {
-				if (inputs[i].checked)
-					checked = radios.length;
-				radios.push(inputs[i]);
-			}
-		var next = (checked + 1) % radios.length;
-		for (var i = 0; i < radios.length; i++)
-			radios[i].checked = i == next;
+	this.toggleTileAction = function() {
+		this.discardMode = !this.discardMode;
 		this.updateActionCursor();
-		this.playSound("toggle");
 	}
 
 	this.renderSlotTray = function() {
@@ -4932,6 +4923,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.setShowActionSelector = function(enabled) {
 		this.showActionSelector = enabled;
 		this.options.querySelector("#show-action-selector").checked = enabled;
+		if (!enabled)
+			this.discardMode = false;
 		this.updateActionCursor();
 		this.updateActionControls();
 		this.saveOption("showActionSelector", enabled);
@@ -5024,12 +5017,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	this.updateActionControls = function() {
 		this.updatePauseControl();
-		var show = this.showActionSelector && !this.gameOver;
 		if (this.seed === undefined)
 			document.body.classList.remove("game-started");
 		else
 			document.body.classList.add("game-started");
-		this.boardActions.hidden = !show;
+		this.boardActions.disabled = this.gameOver;
+		this.boardActions.hidden = !this.showActionSelector;
 		this.slotTrayAction.hidden = !this.showActionSelector;
 		var showInvitation = this.dailyResultOpen ||
 			(this.pendingSeed !== undefined && !this.invitationDeclined);

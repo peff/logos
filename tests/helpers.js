@@ -108,14 +108,6 @@ globalThis.document = {
 	body: new FakeElement(),
 };
 globalThis.document.body.dataset = {};
-const boardActions = globalThis.document.querySelector("#board-actions");
-for (const action of ["place", "remove"]) {
-	const input = new FakeElement();
-	input.name = "tile-operation";
-	input.value = action;
-	boardActions.appendChild(input);
-}
-boardActions.children[0].checked = true;
 globalThis.Audio = class {
 	pause() {}
 	play() {}
@@ -174,8 +166,8 @@ function assert(condition, message) {
 }
 
 function selectTileAction(puzzle, action) {
-	for (const input of puzzle.boardActions.children)
-		input.checked = input.value == action;
+	puzzle.discardMode = action == "remove";
+	puzzle.updateActionCursor();
 }
 
 function makePuzzle(numRows, checkWin, puzzleSymbols) {

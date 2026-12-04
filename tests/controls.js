@@ -18,7 +18,7 @@ Deno.test("the custom cursor is a saved boolean option", function() {
 	puzzle.stopTimer();
 });
 
-Deno.test("control and Tap controls combine to select the discard cursor",
+Deno.test("control and the discard toggle combine to select the discard cursor",
 		function() {
 	const puzzle = makePuzzle(6);
 	document.listeners.keydown({
@@ -28,22 +28,18 @@ Deno.test("control and Tap controls combine to select the discard cursor",
 	assert(document.body.dataset.discardCursor == "true",
 	       "pressing control did not enable the discard cursor");
 	selectTileAction(puzzle, "remove");
-	puzzle.setShowActionSelector(true);
 	document.listeners.keyup({ key: "Control" });
 	assert(document.body.dataset.discardCursor == "true",
 	       "releasing control cleared the selected discard mode");
-	puzzle.setShowActionSelector(false);
-	assert(!Object.hasOwn(document.body.dataset, "discardCursor"),
-	       "disabling Tap controls did not restore the regular cursor");
-	puzzle.setShowActionSelector(true);
 	selectTileAction(puzzle, "place");
 	puzzle.updateActionCursor();
 	assert(!Object.hasOwn(document.body.dataset, "discardCursor"),
 	       "selecting choose did not restore the regular cursor");
 	document.listeners.keydown({ key: "Control", ctrlKey: true });
-	puzzle.setShowActionSelector(false);
+	selectTileAction(puzzle, "remove");
+	selectTileAction(puzzle, "place");
 	assert(document.body.dataset.discardCursor == "true",
-	       "disabling Tap controls cleared held control state");
+	       "changing the toggle cleared held control state");
 	document.listeners.keyup({ key: "Control" });
 	puzzle.stopTimer();
 });
@@ -58,27 +54,24 @@ Deno.test("Control-click fallback discards with or without Alt", function() {
 	};
 	for (const coarse of [false, true]) {
 		puzzle.coarsePointer = coarse;
-		for (const taps of [false, true]) {
-			puzzle.showActionSelector = taps;
-			selectTileAction(puzzle, "place");
-			for (const modifier of [null, "altKey"]) {
-				const event = {
-					button: 0,
-					ctrlKey: true,
-					shiftKey: modifier == "shiftKey",
-					altKey: modifier == "altKey",
-					currentTarget: cell,
-				};
-				actions.length = 0;
-				/* Coarse input defers to click; also cover click alone. */
-				if (coarse)
-					cell.listeners.pointerdown(event);
-				cell.listeners.click(event);
-				const expected = "remove";
-				assert(actions.length == 1 && actions[0] == expected,
-				       `coarse=${coarse}, taps=${taps}, ${modifier}: ` +
-				       `expected ${expected}, got ${actions}`);
-			}
+		selectTileAction(puzzle, "place");
+		for (const modifier of [null, "altKey"]) {
+			const event = {
+				button: 0,
+				ctrlKey: true,
+				shiftKey: modifier == "shiftKey",
+				altKey: modifier == "altKey",
+				currentTarget: cell,
+			};
+			actions.length = 0;
+			/* Coarse input defers to click; also cover click alone. */
+			if (coarse)
+				cell.listeners.pointerdown(event);
+			cell.listeners.click(event);
+			const expected = "remove";
+			assert(actions.length == 1 && actions[0] == expected,
+			       `coarse=${coarse}, ${modifier}: ` +
+			       `expected ${expected}, got ${actions}`);
 		}
 	}
 });
@@ -111,7 +104,6 @@ Deno.test("right-click discards when Tap controls select Choose", function() {
 		});
 	}
 
-	puzzle.showActionSelector = true;
 	selectTileAction(puzzle, "place");
 	rightClick();
 	assert(!slot.possible[wrong],
@@ -128,7 +120,6 @@ Deno.test("touch swipes discard board and tray possibilities", function() {
 				const value = (slot.value + 1) % symbols.length;
 				puzzle.coarsePointer = false;
 				puzzle.expandTileChoices = tray;
-				puzzle.showActionSelector = true;
 				selectTileAction(puzzle, action);
 				if (tray)
 					puzzle.expandedSlot = slot;
@@ -257,8 +248,6 @@ Deno.test("tray long-press and modified clicks discard with either selected acti
 			const slot = puzzle.rows[0].slots[0];
 			const wrong = (slot.value + 1) % symbols.length;
 			puzzle.expandTileChoices = true;
-			/* The tray always uses its selector, even if the board's is hidden. */
-			puzzle.showActionSelector = false;
 			selectTileAction(puzzle, action);
 			puzzle.openSlotTray(slot);
 			const tile = puzzle.slotTrayTiles[wrong];
@@ -298,10 +287,9 @@ Deno.test("tray long-press and modified clicks discard with either selected acti
 	}
 });
 
-Deno.test("touch options use independent defaults and saved settings",
+Deno.test("expanded tiles use touch defaults and saved settings",
 		function() {
 	localStorage.removeItem("expandTileChoices");
-	localStorage.removeItem("showActionSelector");
 	let mediaQuery;
 	globalThis.matchMedia = function(query) {
 		mediaQuery = query;
@@ -311,19 +299,17 @@ Deno.test("touch options use independent defaults and saved settings",
 	globalThis.innerHeight = 400;
 	let puzzle = makePuzzle(1);
 	assert(mediaQuery == "(pointer: coarse)" &&
-	       puzzle.expandTileChoices && puzzle.showActionSelector,
+	       puzzle.expandTileChoices,
 	       "touch options did not use coarse/small defaults");
 
 	localStorage.setItem("expandTileChoices", "false");
-	localStorage.setItem("showActionSelector", "false");
 	puzzle = makePuzzle(1);
-	assert(!puzzle.expandTileChoices && !puzzle.showActionSelector,
+	assert(!puzzle.expandTileChoices,
 	       "saved touch preferences did not override defaults");
 	delete globalThis.matchMedia;
 	delete globalThis.innerWidth;
 	delete globalThis.innerHeight;
 	localStorage.removeItem("expandTileChoices");
-	localStorage.removeItem("showActionSelector");
 });
 
 Deno.test("the persistent selector applies actions directly", function() {
@@ -331,7 +317,6 @@ Deno.test("the persistent selector applies actions directly", function() {
 	const slot = puzzle.rows[0].slots[0];
 	const wrong = (slot.value + 1) % symbols.length;
 	puzzle.expandTileChoices = false;
-	puzzle.showActionSelector = true;
 
 	selectTileAction(puzzle, "remove");
 	slot.possibilityElems[wrong].listeners.click({ ctrlKey: false });
@@ -339,64 +324,67 @@ Deno.test("the persistent selector applies actions directly", function() {
 	       "direct removal opened the expanded tray");
 });
 
-Deno.test("tile action groups toggle when clicked anywhere", function() {
+Deno.test("the discard toggle updates its mode, indicator, and cursor", function() {
 	const puzzle = makePuzzle(1);
-	const operation = new FakeElement();
-	const place = new FakeElement();
-	const remove = new FakeElement();
-	place.type = remove.type = "radio";
-	place.checked = true;
-	remove.checked = false;
-	operation.appendChild(place);
-	operation.appendChild(new FakeElement());
-	operation.appendChild(remove);
-	operation.appendChild(new FakeElement());
-	let prevented = false;
-
-	puzzle.toggleTileAction({
-		currentTarget: operation,
-		preventDefault() { prevented = true; },
-	});
-	assert(prevented, "group click retained the label's default action");
-	assert(!place.checked && remove.checked,
-	       "group click did not toggle the selected action");
-	assert(puzzle.sounds.length == 1 && puzzle.sounds[0] == "toggle",
-	       "group click did not play the toggle sound");
-	puzzle.toggleTileAction({
-		currentTarget: operation,
-		preventDefault() {},
-	});
-	assert(place.checked && !remove.checked,
-	       "second group click did not toggle the action back");
+	puzzle.toggleTileAction();
+	assert(puzzle.getTileAction() === "remove");
+	assert(puzzle.boardActions.attributes["aria-pressed"] === "true");
+	assert(document.body.dataset.discardCursor === "true");
+	puzzle.toggleTileAction();
+	assert(puzzle.getTileAction() === "place");
+	assert(puzzle.boardActions.attributes["aria-pressed"] === "false");
+	assert(!document.body.dataset.discardCursor);
 });
 
-Deno.test("game tools follow the game lifecycle independently of the action selector", function() {
+Deno.test("game tools remain visible throughout the game lifecycle", function() {
 	const puzzle = makePuzzle(1);
-	for (const selector of [false, true]) {
-		puzzle.showActionSelector = selector;
-		puzzle.seed = undefined;
-		puzzle.gameOver = true;
-		puzzle.updateActionControls();
-		assert(!puzzle.logoButton.hidden && puzzle.gameTools.disabled);
+	puzzle.showActionSelector = true;
+	puzzle.seed = undefined;
+	puzzle.gameOver = true;
+	puzzle.updateActionControls();
+	assert(puzzle.gameTools.disabled && !puzzle.boardActions.hidden);
 
-		puzzle.seed = 1;
-		puzzle.pendingSeed = 1;
-		puzzle.invitationDeclined = true;
-		puzzle.updateActionControls();
-		assert(!puzzle.logoButton.hidden,
-		       "a declined invitation looked like a started game");
-		assert(puzzle.gameTools.disabled, "pending games should disable the toolbar");
+	puzzle.seed = 1;
+	puzzle.pendingSeed = 1;
+	puzzle.invitationDeclined = true;
+	puzzle.updateActionControls();
+	assert(puzzle.gameTools.disabled && !puzzle.boardActions.hidden);
 
-		puzzle.pendingSeed = undefined;
-		puzzle.gameOver = false;
-		puzzle.updateActionControls();
-		assert(!puzzle.logoButton.hidden && !puzzle.gameTools.disabled);
-		assert(puzzle.boardActions.hidden === !selector);
+	puzzle.pendingSeed = undefined;
+	puzzle.gameOver = false;
+	puzzle.updateActionControls();
+	assert(!puzzle.gameTools.disabled && !puzzle.boardActions.disabled);
+	assert(puzzle.rosterButton.disabled && !puzzle.rosterButton.hidden);
 
-		puzzle.manualPaused = true;
-		puzzle.updatePauseControl();
-		assert(!puzzle.logoButton.hidden);
-		puzzle.manualPaused = false;
+	puzzle.gameOver = true;
+	puzzle.updateActionControls();
+	assert(puzzle.boardActions.disabled && !puzzle.boardActions.hidden);
+});
+
+Deno.test("tap controls respect saved preferences and clear a hidden discard mode", function() {
+	localStorage.removeItem("showActionSelector");
+	try {
+		for (const coarse of [false, true]) {
+			globalThis.matchMedia = () => ({ matches: coarse });
+			localStorage.removeItem("showActionSelector");
+			const puzzle = makePuzzle(1);
+			assert(puzzle.showActionSelector === coarse);
+			assert(puzzle.boardActions.hidden === !coarse);
+			puzzle.setShowActionSelector(!coarse);
+			const restored = makePuzzle(1);
+			assert(restored.showActionSelector === !coarse);
+			assert(restored.boardActions.hidden === coarse);
+			assert(restored.options.querySelector("#show-action-selector").checked === !coarse);
+			restored.setShowActionSelector(true);
+			restored.toggleTileAction();
+			restored.setShowActionSelector(false);
+			assert(restored.boardActions.hidden && restored.slotTrayAction.hidden);
+			assert(restored.getTileAction() === "place");
+			assert(!Object.hasOwn(document.body.dataset, "discardCursor"));
+		}
+	} finally {
+		delete globalThis.matchMedia;
+		localStorage.removeItem("showActionSelector");
 	}
 });
 
@@ -918,7 +906,6 @@ Deno.test("modifiers preserve the choice of placement or discard", function() {
 		for (const modifier of ["shiftKey", "altKey"]) {
 			for (const action of ["place", "remove"]) {
 				selectTileAction(puzzle, action);
-				puzzle.showActionSelector = true;
 				assert(puzzle.tileActionForPointer({ [modifier]: true }, false) === action);
 				assert(puzzle.tileActionForPointer({ [modifier]: true }, true) === "remove");
 			}

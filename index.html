@@ -23,28 +23,6 @@
 			</symbol>
 		</svg>
 		<div id="message" onClick="puzzle.restartMessage()">
-			<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions" onClick="event.stopPropagation()">
-				<input id="explain-button" type="button"
-				       onClick="puzzle.showHintView()" value="∵" disabled
-				       title="Hint / Explain"
-				       aria-label="Hint or explain a mistake" aria-pressed="false">
-				<button id="suppose-footer" class="suppose-launch" type="button"
-				        onClick="puzzle.showSupposeView(this)" title="Suppose: explore tentative moves (experimental)"
-				        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
-					</svg>
-				</button>
-				<button id="multiplayer-tool" type="button"
-				        onClick="puzzle.showRoster()"
-				        aria-label="Show players" title="Show players"
-				        aria-controls="friends-roster suppose-controls proof-controls" aria-pressed="false">
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<circle cx="9" cy="7" r="3"/>
-						<path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 4v3"/>
-					</svg>
-				</button>
-			</fieldset>
 			<span id="status-lane"><span id="status"></span></span>
 			<button id="timer" type="button" disabled aria-label="Pause game"
 			        onClick="event.stopPropagation(); puzzle.togglePause()"><span id="timer-text">0:00</span>
@@ -145,27 +123,43 @@
 		</dialog>
 		<table id="hclues"></table>
 		<div id="controls">
-			<div id="board-actions" class="tile-action-selector" hidden
-			     role="group" aria-label="Tile action">
-				<fieldset class="tile-action-group tile-operation"
-				          aria-label="Deduction"
-				          onClick="puzzle.toggleTileAction(event)">
-					<input id="action-place" type="radio" name="tile-operation"
-					       value="place" checked>
-					<label for="action-place">Choose</label>
-					<input id="action-remove" type="radio" name="tile-operation"
-					       value="remove">
-					<label for="action-remove">Discard</label>
-				</fieldset>
-				<button id="suppose-tap" class="suppose-launch" type="button"
-				        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
-				        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
-					</svg>
-				</button>
-			</div>
+			<button id="suppose-tap" class="suppose-launch" type="button"
+			        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
+			        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
+				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+					<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
+				</svg>
+			</button>
 			<div id="game-panel">
+				<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions">
+					<button id="board-actions" type="button"
+					        onClick="puzzle.toggleTileAction()" aria-pressed="false"
+					        aria-label="Discard mode" title="Taps choose tiles. Turn on to discard.">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<path d="M6 6L18 18M18 6L6 18"/>
+						</svg>
+					</button>
+					<input id="explain-button" type="button"
+					       onClick="puzzle.showHintView()" value="∵" disabled
+					       title="Hint / Explain"
+					       aria-label="Hint or explain a mistake" aria-pressed="false">
+					<button id="suppose-footer" class="suppose-launch" type="button"
+					        onClick="puzzle.showSupposeView(this)" title="Suppose: explore tentative moves (experimental)"
+					        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
+						</svg>
+					</button>
+					<button id="multiplayer-tool" type="button"
+					        onClick="puzzle.showRoster()"
+					        aria-label="Show players" title="Show players"
+					        aria-controls="friends-roster suppose-controls proof-controls" aria-pressed="false">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<circle cx="9" cy="7" r="3"/>
+							<path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 4v3"/>
+						</svg>
+					</button>
+				</fieldset>
 				<button id="logo" type="button" onClick="puzzle.toggleAbout()"
 				        aria-label="About Logos" aria-expanded="false"
 				        aria-controls="about-menu">
@@ -460,7 +454,7 @@
 					       <input id="show-action-selector" type="checkbox"
 					              onChange="puzzle.setShowActionSelector(this.checked)">
 					       <span>Tap controls
-					             <small>Select tap action on touchscreens.</small></span></label>
+					             <small>Show a toggle for choosing or discarding tiles.</small></span></label>
 					<label>
 					       <input id="auto-dismiss-clues" type="checkbox" checked
 					              onChange="puzzle.setAutoDismissClues(this.checked)">
