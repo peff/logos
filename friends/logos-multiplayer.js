@@ -779,7 +779,7 @@ class MultiplayerSession {
 		if (!message.accepted) {
 			this.leavingBranch = false;
 			this.puzzle.say(message.reason == "changed" ?
-				"The supposition changed before that action arrived. Review the current step and try again." :
+				"Supposition changed. Review this step and try again." :
 				"That action is not available now. The supposition is saved.");
 		}
 	}
@@ -1177,7 +1177,7 @@ class MultiplayerSession {
 				this.puzzle.leaveSuppose(true);
 			else {
 				this.puzzle.renderSuppose();
-				this.puzzle.say("The host could not apply these moves. Your supposition is saved; try again when the shared game is ready.");
+				this.puzzle.say("Moves not applied. Your supposition is saved; try again later.");
 			}
 		}
 	}
