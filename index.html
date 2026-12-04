@@ -21,9 +21,6 @@
 				<path d="M6.5 9.5c0-2 4-2 4 0s-4 3-4 0m7 0c0-2 4-2 4 0s-4 3-4 0
 				         M12 12.5l-1.5 3h3Z" fill="currentColor"/>
 			</symbol>
-			<symbol id="chalk-eraser-icon" viewBox="0 0 24 24">
-				<path d="m3 10 12-6 6 4-12 6z M3 10v5l6 5 12-7V8 M9 14v6 M3 13l6 5 12-7"/>
-			</symbol>
 		</svg>
 		<div id="message" onClick="puzzle.restartMessage()">
 			<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions" onClick="event.stopPropagation()">
@@ -80,13 +77,6 @@
 			        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
 				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 					<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
-				</svg>
-			</button>
-			<button id="erase-chalk-board" class="erase-chalk" type="button" hidden
-			        onClick="puzzle.eraseChalkMarks()" title="Erase all chalk marks"
-			        aria-label="Erase all chalk marks">
-				<svg aria-hidden="true" focusable="false">
-					<use href="#chalk-eraser-icon"/>
 				</svg>
 			</button>
 		</div>
@@ -167,27 +157,11 @@
 					       value="remove">
 					<label for="action-remove">Discard</label>
 				</fieldset>
-				<fieldset class="tile-action-group tile-mark" aria-label="Mark"
-				          onClick="puzzle.toggleTileAction(event)">
-					<input id="action-inscribe" type="radio" name="tile-mark"
-					       value="inscribe" checked>
-					<label for="action-inscribe">Declare</label>
-					<input id="action-sketch" type="radio" name="tile-mark"
-					       value="sketch">
-					<label for="action-sketch">Chalk</label>
-				</fieldset>
 				<button id="suppose-tap" class="suppose-launch" type="button"
 				        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
 				        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
 					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 						<path d="M12 21V13M12 13L5 6M5 6v5M5 6h5M12 13l7-7M19 6v5M19 6h-5"/>
-					</svg>
-				</button>
-				<button id="erase-chalk-tap" class="erase-chalk" type="button" hidden
-				        onClick="puzzle.eraseChalkMarks()" title="Erase all chalk marks"
-				        aria-label="Erase all chalk marks">
-					<svg aria-hidden="true" focusable="false">
-						<use href="#chalk-eraser-icon"/>
 					</svg>
 				</button>
 			</div>
@@ -895,18 +869,6 @@
 						<li>Choosing or discarding the wrong possibility ends the game.</li>
 						<li>When a row’s remaining possibilities force a choice, it falls into place automatically.
 					</ul>
-					<h3>Chalk Marks</h3>
-					<p>
-						Hold <strong>Shift</strong> while clicking to make
-						tentative chalk marks:
-					</p>
-					<ul>
-						<li><strong>Left-click</strong> to mark a possibility as chosen.</li>
-						<li><strong>Right-click</strong> to mark a possibility as discarded.</li>
-						<li><strong>Shift-right-click a clue</strong> to dismiss it in chalk. Repeat to restore it, or use the eraser to restore all chalk-dismissed clues. Regular dismissals stay in place. With touch controls, swipe a clue while chalk is selected.</li>
-						<li>Chalk marks automatically affect other possibilities in the same row, but are not checked against clues or the solution.</li>
-						<li>With friends, chalk is shared. Explicit marks use the author's color; their implications use ordinary chalk. Anyone can change or erase marks, and the eraser clears everyone's chalk.</li>
-					</ul>
 					<h3>Touchscreens</h3>
 					<ul>
 						<li><strong>Swiping</strong> replaces
@@ -992,13 +954,6 @@
 					<input id="scores-button" type="button"
 					       onClick="puzzle.toggleScores()" value="Pantheon"
 					       aria-expanded="false" aria-controls="scores-menu">
-					<button id="erase-chalk-footer" class="erase-chalk" type="button" hidden
-					        onClick="puzzle.eraseChalkMarks()" title="Erase all chalk marks"
-					        aria-label="Erase all chalk marks">
-						<svg aria-hidden="true" focusable="false">
-							<use href="#chalk-eraser-icon"/>
-						</svg>
-					</button>
 				</div>
 			</div>
 		</div>

@@ -1302,7 +1302,6 @@ Deno.test("daily browsing restores the original solo position and clock", async 
 				slot.displaySingle();
 				puzzle.rows[1].slots[0].possible[0] = false;
 				puzzle.clues[0].active = false;
-				puzzle.pencilMarks = [{ slot: puzzle.rows[2].slots[0], value: 1, discard: true }];
 				const position = JSON.stringify(puzzle.positionSnapshot());
 				const clues = puzzle.clues.map(clue => clue.active);
 				const identity = puzzle.gameIdentity;

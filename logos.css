@@ -622,16 +622,6 @@ body[data-discard-cursor="true"] {
 	--mode-action-cursor: var(--discard-action-cursor);
 }
 
-body[data-chalk-cursor="true"]:not([data-custom-cursor="false"]) {
-	--mode-cursor: url("images/cursor-chalk.svg") 2 2, default;
-	--mode-action-cursor: url("images/cursor-chalk-active.svg") 2 2, pointer;
-}
-
-body[data-chalk-cursor="true"][data-discard-cursor="true"]:not([data-custom-cursor="false"]) {
-	--mode-cursor: url("images/cursor-chalk-discard.svg") 2 2, crosshair;
-	--mode-action-cursor: url("images/cursor-chalk-discard-active.svg") 2 2, crosshair;
-}
-
 :is(#board tr, #slot-tray).pencil-conflict {
 	--chalk-mark: rgb(229 167 74 / 95%);
 }
@@ -639,12 +629,10 @@ body[data-chalk-cursor="true"][data-discard-cursor="true"]:not([data-custom-curs
 :is(#board, #slot-tray) .pencil-selected,
 :is(#board, #slot-tray) .pencil-removed {
 	position: relative;
-	--chalk-colored: color-mix(in srgb, var(--chalk-author) 70%, white);
 }
 
 :is(#board, #slot-tray) .pencil-selected::after,
 :is(#board, #slot-tray) .pencil-contradiction::before,
-:is(#board, #slot-tray) .pencil-removed::before,
 :is(#board, #slot-tray) .pencil-removed::after {
 	content: "";
 	pointer-events: none;
@@ -665,28 +653,9 @@ body[data-chalk-cursor="true"][data-discard-cursor="true"]:not([data-custom-curs
 	transform: rotate(38deg);
 }
 
-:is(#board, #slot-tray) .pencil-removed.pencil-explicit::before,
-:is(#board, #slot-tray) .pencil-removed.pencil-explicit::after {
-	background-color: var(--chalk-colored, var(--chalk-mark));
-	border: 0;
-	border-radius: 45%;
-	width: 2px;
-	height: 92%;
-	top: 4%;
-	left: calc(50% - 1px);
-}
-
-:is(#board, #slot-tray) .pencil-removed.pencil-explicit::before {
-	transform: rotate(-38deg);
-}
-
-:is(#board, #slot-tray) .pencil-removed.pencil-explicit::after {
-	transform: rotate(38deg);
-}
-
 :is(#board, #slot-tray) .pencil-selected::after {
 	background: none;
-	border: 2px solid var(--chalk-colored, var(--chalk-mark));
+	border: 2px solid var(--chalk-mark);
 	border-radius: 48% 53% 46% 55%;
 	width: auto;
 	height: auto;
@@ -1138,13 +1107,12 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 }
 
 #board-actions {
-	--eraser-width: max(2.2rem, 44px);
 	position: relative;
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
+	grid-template-columns: 1fr;
 	gap: 0.25rem;
 	box-sizing: border-box;
-	width: 18rem;
+	width: 9rem;
 	margin: 0 auto;
 }
 
@@ -1207,10 +1175,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 }
 
 .tile-operation:has(#action-remove:checked)::after {
-	transform: translateX(100%);
-}
-
-.tile-mark:has(#action-sketch:checked)::after {
 	transform: translateX(100%);
 }
 
@@ -3499,24 +3463,6 @@ button.score-entry:focus-visible {
 	opacity: 0.2;
 }
 
-body:not(.proof-active) .clue.chalk-dismissed:not(.proof-current):not(.hint-current):not(.contradiction) > * {
-	opacity: 0.2;
-}
-
-body:not(.proof-active) .clue.chalk-dismissed:not(.proof-current):not(.hint-current):not(.contradiction)::after {
-	content: "";
-	position: absolute;
-	left: 15%;
-	top: 50%;
-	width: 70%;
-	height: 0.1rem;
-	border-radius: 50%;
-	background: var(--chalk-author, #f8f4e9);
-	box-shadow: 0 1px 2px rgb(55 49 38 / 65%), 0 -1px 1px rgb(55 49 38 / 25%);
-	transform: rotate(-12deg);
-	pointer-events: none;
-}
-
 /* Slide a translucent paper cover over stationary symbols. */
 .clue.clue-swiping {
 	clip-path: inset(0 round 0.18rem);
@@ -4241,115 +4187,6 @@ body.multiplayer #logo {
 	overflow: hidden;
 }
 
-/* Erasers sit outside the centered controls and never move their neighbors. */
-.erase-chalk[hidden] {
-	display: block;
-	visibility: hidden;
-}
-
-.erase-chalk {
-	cursor: var(--action-cursor);
-	border: 0;
-	border-radius: 0.2rem;
-	background: transparent;
-	color: #716b60;
-}
-
-#erase-chalk-board {
-	position: absolute;
-	left: 100%;
-	top: 50%;
-	transform: translateY(-50%);
-	box-sizing: border-box;
-	width: 1rem;
-	height: 1.8rem;
-	padding: 0.08rem;
-}
-
-.erase-chalk:is(:hover, :focus-visible) {
-	background: rgb(89 79 66 / 12%);
-	color: #263238;
-}
-
-.erase-chalk svg {
-	display: block;
-	width: 100%;
-	aspect-ratio: 1;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.6;
-	stroke-linejoin: round;
-	stroke-linecap: round;
-}
-
-#erase-chalk-tap {
-	position: absolute;
-	left: 100%;
-	top: 0;
-	width: var(--eraser-width);
-	height: 100%;
-	margin: 0;
-	padding: 0.1rem;
-	font-size: 0.82rem;
-}
-
-#erase-chalk-tap svg {
-	position: relative;
-	width: 1rem;
-	height: 1rem;
-	margin: auto auto auto 0.15rem;
-}
-
-/* Center the highlight on the icon, not on its wider touch target. */
-#erase-chalk-tap:is(:hover, :focus-visible) {
-	background: transparent;
-}
-
-#erase-chalk-tap:is(:hover, :focus-visible)::before {
-	content: "";
-	position: absolute;
-	left: 0.1rem;
-	top: 50%;
-	transform: translateY(-50%);
-	width: 1.3rem;
-	height: 1.3rem;
-	border-radius: 0.2rem;
-	background: rgb(89 79 66 / 12%);
-	pointer-events: none;
-}
-
-#erase-chalk-footer {
-	display: none;
-	position: absolute;
-	left: calc(100% + 0.2rem);
-	top: 0;
-	height: 100%;
-	box-sizing: border-box;
-	width: 1.5rem;
-	padding: 0.15rem;
-}
-
-@media (orientation: landscape) {
-	/* Budget both sides equally, leaving room before the neighboring clues. */
-	#board-actions {
-		width: min(18rem, calc(100% + 1rem - 2 * var(--eraser-width)));
-	}
-}
-
-@media (orientation: portrait) {
-	#erase-chalk-board {
-		display: none;
-	}
-
-	#erase-chalk-footer {
-		display: block;
-	}
-
-	body:has(#board-actions:not([hidden])) #erase-chalk-footer {
-		display: none;
-	}
-}
-
 .daily-completion { color: #746d60; font-family: Forum, Georgia, serif; }
 
 /* Keep touch motion available for discarding in either direction. */
@@ -4423,8 +4260,7 @@ body.suppose-active .clue.suppose-dismissed > * { opacity: 0.2; }
 
 body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 
-/* Experimental entry points follow the eraser's layout without taking
- * space from the centered controls. The fork represents a supposition. */
+/* The fork represents a supposition. */
 .suppose-launch {
 	position: absolute;
 	box-sizing: border-box;

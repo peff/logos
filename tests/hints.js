@@ -367,7 +367,7 @@ Deno.test("walkthroughs still stop when no single-assumption lemma is available"
 	domains[0][0] = 1;
 	const first = Logos.nextHintStep(puzzle, domains, Array(6).fill(0));
 	const steps = Logos.buildHintSteps(puzzle, first);
-	assert(steps.at(-1).stalled && steps.at(-1).message.includes("chalk"));
+	assert(steps.at(-1).stalled && steps.at(-1).message.includes("Suppose"));
 	assert(!steps.some(step => step.lemmaStage));
 	assert(!Logos.buildChalkLemma(puzzle, first.domains, first.placements,
 	       { row: 1, symbol: 0, column: 0 }).length,

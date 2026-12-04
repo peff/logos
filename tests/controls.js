@@ -48,154 +48,7 @@ Deno.test("control and Tap controls combine to select the discard cursor",
 	puzzle.stopTimer();
 });
 
-Deno.test("chalk cursors combine modifiers, Tap controls, and blur", function() {
-	const oldWindow = globalThis.window;
-	globalThis.window = new FakeElement();
-	try {
-		const puzzle = makePuzzle(6);
-		function check(chalk, discard, message) {
-			assert((document.body.dataset.chalkCursor == "true") == chalk &&
-			       (document.body.dataset.discardCursor == "true") == discard,
-			       message);
-		}
-		puzzle.setShowActionSelector(false);
-		document.listeners.keydown({ key: "Shift" });
-		check(true, false, "Shift did not enable the chalk cursor");
-		document.listeners.keydown({ key: "Alt" });
-		document.listeners.keyup({ key: "Shift" });
-		check(true, false, "releasing Shift ignored held Alt");
-		document.listeners.keydown({ key: "Control" });
-		check(true, true, "Control did not preserve chalk mode");
-		document.listeners.keyup({ key: "x" });
-		check(true, true, "an unrelated key cleared the modifiers");
-		document.listeners.keyup({ key: "Alt" });
-		check(false, true, "releasing Alt did not preserve discard mode");
-		document.listeners.keyup({ key: "Control" });
-		check(false, false, "releasing all modifiers did not restore the cursor");
-		selectTileAction(puzzle, "pencil-remove");
-		puzzle.setShowActionSelector(true);
-		document.listeners.keydown({ key: "Shift" });
-		document.listeners.keydown({ key: "Control" });
-		document.listeners.keyup({ key: "Shift" });
-		document.listeners.keyup({ key: "Control" });
-		check(true, true, "key releases cleared the tap selection");
-		puzzle.setShowActionSelector(false);
-		check(false, false, "hidden tap controls still affected the cursor");
-		for (const key of ["Control", "Shift", "Alt"])
-			document.listeners.keydown({ key });
-		window.listeners.blur();
-		check(false, false, "blur did not clear held modifiers");
-		puzzle.setShowActionSelector(true);
-		window.listeners.blur();
-		check(true, true, "blur cleared the tap selection");
-		selectTileAction(puzzle, "place");
-		puzzle.setShowActionSelector(false);
-		puzzle.stopTimer();
-	} finally {
-		if (oldWindow === undefined)
-			delete globalThis.window;
-		else
-			globalThis.window = oldWindow;
-	}
-});
-
-Deno.test("modifier clicks toggle pencil marks", function() {
-	const puzzle = makePuzzle(1);
-	const slot = puzzle.rows[0].slots[0];
-	const value = slot.value;
-	const cell = slot.possibilityElems[value];
-	function pointerAction(target, options) {
-		const event = {
-			button: options.button,
-			ctrlKey: !!options.ctrlKey,
-			altKey: !!options.altKey,
-			shiftKey: !!options.shiftKey,
-			currentTarget: target,
-			preventDefault() {},
-		};
-		target.listeners.pointerdown(event);
-		if (options.button == 2)
-			target.listeners.contextmenu(event);
-	}
-
-	pointerAction(cell, { button: 0, shiftKey: true });
-	assert(puzzle.pencilMarks.length == 1 &&
-	       !puzzle.pencilMarks[0].discard,
-	       "shift-click did not add a pencil selection");
-	assert(!slot.single && puzzle.losses == 0,
-	       "pencil selection made a committed move");
-	pointerAction(cell, { button: 2, shiftKey: true });
-	assert(puzzle.pencilMarks.length == 1 &&
-	       puzzle.pencilMarks[0].discard,
-	       "shift-right-click did not pencil-discard");
-	assert(puzzle.losses == 0,
-	       "pencil elimination checked the hidden solution");
-	pointerAction(cell, { button: 0, altKey: true });
-	assert(puzzle.pencilMarks.length == 1 &&
-	       !puzzle.pencilMarks[0].discard,
-	       "option-click did not retain pencil selection compatibility");
-	pointerAction(cell, { button: 2, altKey: true });
-	assert(puzzle.pencilMarks.length == 1 &&
-	       puzzle.pencilMarks[0].discard,
-	       "option-right-click did not retain pencil discard compatibility");
-
-	const wrong = (value + 1) % symbols.length;
-	pointerAction(slot.possibilityElems[wrong], {
-		button: 0,
-		ctrlKey: true,
-	});
-	assert(!slot.possible[wrong],
-	       "control-click was mistaken for a pencil mark");
-});
-
-Deno.test("chalk modifiers combine with Tap controls", function() {
-	const puzzle = makePuzzle(1);
-	const slot = puzzle.rows[0].slots[0];
-	const cell = slot.possibilityElems[slot.value];
-	const actions = [];
-	puzzle.requestTileAction = function(slot, value, action) {
-		actions.push(action);
-	};
-	for (const tapControls of [false, true]) {
-		puzzle.showActionSelector = tapControls;
-		for (const selected of ["place", "remove", "pencil-select", "pencil-remove"]) {
-			selectTileAction(puzzle, selected);
-			for (const modifier of [null, "shiftKey", "altKey"]) {
-				for (const click of ["left", "right", "control"]) {
-					const discard = click != "left" ||
-						(tapControls && selected.endsWith("remove"));
-					const chalk = modifier ||
-						(tapControls && selected.startsWith("pencil-"));
-					const expected = chalk ?
-						(discard ? "pencil-remove" : "pencil-select") :
-						(discard ? "remove" : "place");
-					const event = {
-						button: click == "right" ? 2 : 0,
-						ctrlKey: click == "control",
-						shiftKey: modifier == "shiftKey",
-						altKey: modifier == "altKey",
-						currentTarget: cell,
-						preventDefault() {},
-					};
-					actions.length = 0;
-					cell.listeners.pointerdown(event);
-					assert(actions.length == 1 && actions[0] == expected,
-					       "mouse action did not commit on press");
-					if (click != "left")
-						cell.listeners.contextmenu(event);
-					if (click != "right")
-						cell.listeners.click(event);
-					assert(actions.length == 1 && actions[0] == expected,
-					       `${selected}, ${modifier}, ${click}, taps=${tapControls}, ` +
-					       `expected ${expected}, got ${actions}`);
-				}
-			}
-		}
-	}
-	puzzle.stopTimer();
-});
-
-Deno.test("Control-click fallback combines discard with chalk modifiers", function() {
+Deno.test("Control-click fallback discards regardless of other modifiers", function() {
 	const puzzle = makePuzzle(1);
 	const slot = puzzle.rows[0].slots[0];
 	const cell = slot.possibilityElems[slot.value];
@@ -221,7 +74,7 @@ Deno.test("Control-click fallback combines discard with chalk modifiers", functi
 				if (coarse)
 					cell.listeners.pointerdown(event);
 				cell.listeners.click(event);
-				const expected = modifier ? "pencil-remove" : "remove";
+				const expected = "remove";
 				assert(actions.length == 1 && actions[0] == expected,
 				       `coarse=${coarse}, taps=${taps}, ${modifier}: ` +
 				       `expected ${expected}, got ${actions}`);
@@ -246,7 +99,7 @@ Deno.test("control-tap falls back to the context-menu event", function() {
 	puzzle.stopTimer();
 });
 
-Deno.test("Tap controls apply the mark selector to right-click", function() {
+Deno.test("right-click discards when Tap controls select Choose", function() {
 	const puzzle = makePuzzle(1);
 	const slot = puzzle.rows[0].slots[0];
 	const wrong = (slot.value + 1) % symbols.length;
@@ -259,12 +112,6 @@ Deno.test("Tap controls apply the mark selector to right-click", function() {
 	}
 
 	puzzle.showActionSelector = true;
-	selectTileAction(puzzle, "pencil-select");
-	rightClick();
-	assert(puzzle.pencilMarks.length == 1 &&
-	       puzzle.pencilMarks[0].discard && slot.possible[wrong],
-	       "right-click did not use chalk discard");
-
 	selectTileAction(puzzle, "place");
 	rightClick();
 	assert(!slot.possible[wrong],
@@ -274,7 +121,7 @@ Deno.test("Tap controls apply the mark selector to right-click", function() {
 
 Deno.test("touch swipes discard board and tray possibilities", function() {
 	for (const tray of [false, true]) {
-		for (const chalk of [false, true]) {
+		for (const action of ["place", "remove"]) {
 			for (const direction of [[45, 0], [-45, 0], [0, 45], [0, -45]]) {
 				const puzzle = makePuzzle(1);
 				const slot = puzzle.rows[0].slots[0];
@@ -282,7 +129,7 @@ Deno.test("touch swipes discard board and tray possibilities", function() {
 				puzzle.coarsePointer = false;
 				puzzle.expandTileChoices = tray;
 				puzzle.showActionSelector = true;
-				selectTileAction(puzzle, chalk ? "pencil-select" : "place");
+				selectTileAction(puzzle, action);
 				if (tray)
 					puzzle.expandedSlot = slot;
 				const tile = tray ? puzzle.slotTrayTiles[value] :
@@ -296,12 +143,11 @@ Deno.test("touch swipes discard board and tray possibilities", function() {
 					clientY: 100 + direction[1] };
 				tile.listeners.pointermove(end);
 				tile.listeners.contextmenu({ preventDefault() {} });
-				assert(slot.possible[value] && !puzzle.pencilMarks.length,
+				assert(slot.possible[value],
 				       "swiping triggered a long-press action");
 				tile.listeners.pointerup(end);
-				assert(chalk ? puzzle.pencilMarks.length == 1 &&
-				       puzzle.pencilMarks[0].discard : !slot.possible[value],
-				       "swipe did not discard with the selected mark");
+				assert(!slot.possible[value],
+				       "swipe did not discard with the selected action");
 				assert(!tile.style.transform && !tile.style.opacity,
 				       "swipe left its preview on a reused tile");
 				selectTileAction(puzzle, "place");
@@ -392,32 +238,6 @@ Deno.test("coarse pointers use an expanded slot tray", function() {
 	assert(puzzle.slotTrayAction.className.includes("slot-tray-action-remove") &&
 	       puzzle.slotTrayAction.className.includes(slot.row.familyClass),
 	       "expanded tray did not identify its Discard action");
-	selectTileAction(puzzle, "pencil-select");
-	tile = puzzle.slotTrayTiles[slot.value];
-	let rerendered = false;
-	const renderSlotTray = puzzle.renderSlotTray;
-	puzzle.renderSlotTray = function() {
-		rerendered = true;
-		renderSlotTray.call(this);
-	};
-	tile.listeners.click({});
-	assert(puzzle.pencilMarks.length == 1 &&
-	       puzzle.expandedSlot === null && puzzle.slotTray.hidden,
-	       "tray pencil action did not close the slot");
-	assert(!rerendered, "tray pencil action rerendered before closing");
-	puzzle.renderSlotTray = renderSlotTray;
-
-	puzzle.openSlotTray(slot);
-	assert(puzzle.slotTrayAction.className.includes(
-		       "slot-tray-action-pencil-select") &&
-	       puzzle.slotTrayActionSample.className.includes("pencil-selected"),
-	       "expanded tray did not identify its chalk Choose action");
-	selectTileAction(puzzle, "pencil-remove");
-	puzzle.renderSlotTray();
-	assert(puzzle.slotTrayAction.className.includes(
-		       "slot-tray-action-pencil-remove") &&
-	       puzzle.slotTrayActionSample.className.includes("pencil-removed"),
-	       "expanded tray did not identify its chalk Discard action");
 	selectTileAction(puzzle, "place");
 	tile = puzzle.slotTrayTiles[slot.value];
 	tile.listeners.click({});
@@ -430,8 +250,8 @@ Deno.test("coarse pointers use an expanded slot tray", function() {
 	delete globalThis.innerHeight;
 });
 
-Deno.test("tray long-press and modified clicks discard with the selected mark", function() {
-	for (const mark of ["place", "pencil-select"]) {
+Deno.test("tray long-press and modified clicks discard with either selected action", function() {
+	for (const action of ["place", "remove"]) {
 		for (const gesture of ["long-press", "right-click", "control-click", "context-only"]) {
 			const puzzle = makePuzzle(1);
 			const slot = puzzle.rows[0].slots[0];
@@ -439,7 +259,7 @@ Deno.test("tray long-press and modified clicks discard with the selected mark", 
 			puzzle.expandTileChoices = true;
 			/* The tray always uses its selector, even if the board's is hidden. */
 			puzzle.showActionSelector = false;
-			selectTileAction(puzzle, mark);
+			selectTileAction(puzzle, action);
 			puzzle.openSlotTray(slot);
 			const tile = puzzle.slotTrayTiles[wrong];
 			let actions = 0;
@@ -468,12 +288,7 @@ Deno.test("tray long-press and modified clicks discard with the selected mark", 
 				assert(prevented, "tray context menu was not suppressed");
 			}
 			assert(actions == 1, "tray did not apply one discard");
-			if (mark == "place")
-				assert(!slot.possible[wrong], "tray did not discard the possibility");
-			else
-				assert(slot.possible[wrong] && puzzle.pencilMarks.length == 1 &&
-				       puzzle.pencilMarks[0].discard,
-				       "tray did not use chalk discard");
+			assert(!slot.possible[wrong], "tray did not discard the possibility");
 			/* A follow-up event on the closed tray must not apply another action. */
 			tile.listeners.contextmenu(event);
 			tile.listeners.click(event);
@@ -517,13 +332,6 @@ Deno.test("the persistent selector applies actions directly", function() {
 	const wrong = (slot.value + 1) % symbols.length;
 	puzzle.expandTileChoices = false;
 	puzzle.showActionSelector = true;
-
-	selectTileAction(puzzle, "pencil-select");
-	assert(puzzle.getTileAction() == "pencil-select",
-	       "persistent selector did not show its selected action");
-	slot.possibilityElems[slot.value].listeners.click({ ctrlKey: false });
-	assert(puzzle.pencilMarks.length == 1 && !slot.single,
-	       "direct pencil action committed a move");
 
 	selectTileAction(puzzle, "remove");
 	slot.possibilityElems[wrong].listeners.click({ ctrlKey: false });
@@ -708,69 +516,6 @@ Deno.test("Hint advances in three clicks and restores covered explanations first
 	}
 });
 
-Deno.test("pencil marks coexist and show row consequences", function() {
-	const puzzle = makePuzzle(2);
-	const selected = puzzle.rows[0].slots[0];
-	const removed = puzzle.rows[1].slots[0];
-	const selectedValue = selected.value;
-	const removedValue = removed.value;
-
-	selected.pencil(selectedValue, false);
-	removed.pencil(removedValue, true);
-	assert(puzzle.pencilMarks.length == 2,
-	       "pencil mark in another row replaced the first mark");
-	assert(selected.possibilityElems[selectedValue].className.includes(
-	       "pencil-selected pencil-explicit"),
-	       "explicit pencil selection was not rendered");
-	assert(puzzle.rows[0].slots[1].possibilityElems[selectedValue]
-	       .className.includes("pencil-removed pencil-derived"),
-	       "pencil selection did not cascade across its row");
-	assert(removed.possibilityElems[removedValue].className.includes(
-	       "pencil-removed pencil-explicit"),
-	       "explicit pencil elimination was not rendered");
-});
-
-Deno.test("pencil marks render only their changed row", function() {
-	const puzzle = makePuzzle(2);
-	const renders = [0, 0];
-	for (let i = 0; i < puzzle.rows.length; i++) {
-		const displayPencil = puzzle.rows[i].displayPencil;
-		puzzle.rows[i].displayPencil = function(...args) {
-			renders[i]++;
-			displayPencil.apply(this, args);
-		};
-	}
-
-	const first = puzzle.rows[0].slots[0];
-	first.pencil(first.value, false);
-	assert(renders[0] == 1 && renders[1] == 0,
-	       "pencil mark rendered an unchanged row");
-
-	const second = puzzle.rows[1].slots[0];
-	second.pencil(second.value, false);
-	assert(renders[0] == 1 && renders[1] == 1,
-	       "second pencil mark rerendered the first row");
-
-	first.choose(first.value);
-	assert(renders[0] == 2 && renders[1] == 1,
-	       "committed move rendered an unchanged row");
-});
-
-Deno.test("clues do not propagate pencil marks", function() {
-	const puzzle = makePuzzle(2);
-	const top = puzzle.rows[0].slots[0];
-	const bottom = puzzle.rows[1].slots[0];
-	const clue = new ColumnClue(puzzle);
-	clue.tRow = top.row;
-	clue.bRow = bottom.row;
-	clue.col = 0;
-	puzzle.clues = [clue];
-
-	top.pencil(top.value, false);
-	assert(bottom.possibilityElems[bottom.value].className == "possibility",
-	       "clue propagated a pencil selection to another row");
-});
-
 Deno.test("right and control presses toggle clues exactly once", function() {
 	for (const control of [false, true]) {
 		const puzzle = makePuzzle(2);
@@ -795,54 +540,6 @@ Deno.test("right and control presses toggle clues exactly once", function() {
 			assert(clue.active == active, "follow-up event toggled the clue again");
 		}
 	}
-});
-
-Deno.test("chalk clue dismissal toggles separately and erases without restoring regular dismissals", function() {
-	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
-	puzzle.newGame(0);
-	const [clue, regular] = puzzle.clues.filter(clue => clue.display);
-	puzzle.applyClueAction(regular, false);
-	const event = { button: 2, pointerType: "mouse", shiftKey: true,
-		preventDefault() {} };
-	clue.display.onpointerdown(event);
-	clue.display.oncontextmenu(event);
-	assert(clue.active && clue.chalkMark);
-	assert(clue.display.classList.contains("chalk-dismissed"));
-	assert(!puzzle.eraseChalkBoard.hidden);
-	clue.display.onpointerdown(event);
-	clue.display.oncontextmenu(event);
-	assert(clue.active && !clue.chalkMark);
-	puzzle.requestChalkClue(clue);
-	const index = puzzle.clues.indexOf(clue);
-	assert(puzzle.positionSnapshot().chalkClues[0] === index);
-	puzzle.saveDailyReturn();
-	const saved = puzzle.dailyReturn;
-	puzzle.newGame(1);
-	puzzle.dailyReturn = saved;
-	puzzle.restoreDailyReturn();
-	assert(puzzle.clues[index].chalkMark);
-	puzzle.eraseChalkMarks();
-	assert(puzzle.clues[index].active && !puzzle.clues[index].chalkMark);
-	assert(!puzzle.clues[index].display.classList.contains("chalk-dismissed"));
-	assert(puzzle.clues.some(clue => clue.display && !clue.active));
-	assert(puzzle.eraseChalkBoard.hidden);
-	puzzle.stopTimer();
-});
-
-Deno.test("touch clue swipes use chalk without changing normal dismissal", function() {
-	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
-	puzzle.newGame(0);
-	puzzle.showActionSelector = true;
-	puzzle.getTileAction = () => "pencil-remove";
-	const clue = puzzle.clues.find(clue => clue.display);
-	const event = { button: 0, pointerType: "touch", pointerId: 4,
-		clientX: 100, clientY: 100, preventDefault() {} };
-	clue.display.onpointerdown(event);
-	clue.display.onpointerup({ ...event, clientX: 150 });
-	assert(clue.active && clue.chalkMark);
-	puzzle.eraseChalkMarks();
-	assert(clue.active && !clue.chalkMark);
-	puzzle.stopTimer();
 });
 
 Deno.test("touch holds highlight clues without dismissing them", async function() {
@@ -1065,118 +762,6 @@ Deno.test("pressing a filled slot highlights its clues", function() {
 	       "a newly filled slot flashed its clue highlights");
 });
 
-Deno.test("an opposite pencil mark replaces the mark on a tile", function() {
-	const puzzle = makePuzzle(1);
-	const slot = puzzle.rows[0].slots[0];
-
-	slot.pencil(slot.value, false);
-	slot.pencil(slot.value, true);
-	assert(puzzle.pencilMarks.length == 1 &&
-	       puzzle.pencilMarks[0].discard,
-	       "pencil elimination did not replace pencil selection");
-	assert(!slot.row.elem.classList.contains("pencil-conflict"),
-	       "replacing a pencil mark created a conflict");
-});
-
-Deno.test("contradicting pencil marks show a conflict", function() {
-	const puzzle = makePuzzle(1);
-	const slot = puzzle.rows[0].slots[0];
-	const other = (slot.value + 1) % symbols.length;
-
-	slot.pencil(slot.value, false);
-	slot.pencil(other, false);
-	assert(puzzle.losses == 0, "contradicting pencil marks caused a loss");
-	assert(slot.row.elem.classList.contains("pencil-conflict"),
-	       "contradicting pencil marks did not mark their row");
-
-	slot.pencil(other, false);
-	assert(!slot.row.elem.classList.contains("pencil-conflict"),
-	       "removing the contradiction did not clear its display");
-});
-
-Deno.test("contradicted selections retain circles rather than discard marks", function() {
-	const puzzle = makePuzzle(1);
-	const [first, second] = puzzle.rows[0].slots;
-	const value = first.value;
-	first.pencil(value, false);
-	second.pencil(value, false);
-	for (const slot of [first, second]) {
-		const classes = slot.possibilityElems[value].className;
-		assert(classes.includes("pencil-selected pencil-explicit") &&
-		       classes.includes("pencil-contradiction") &&
-		       !classes.includes("pencil-removed") && !classes.includes("pencil-derived"),
-		       "contradiction replaced or faded an explicit circle");
-	}
-	puzzle.openSlotTray(first);
-	assert(puzzle.slotTrayTiles[value].className.includes("pencil-contradiction"),
-	       "expanded tile lost the contradiction");
-	second.pencil(value, false);
-	assert(!first.possibilityElems[value].className.includes("pencil-contradiction") &&
-	       !puzzle.slotTrayTiles[value].className.includes("pencil-contradiction"),
-	       "resolving a contradiction left the slash behind");
-});
-
-Deno.test("erase chalk clears every row without changing deductions", function() {
-	const puzzle = makePuzzle(2);
-	puzzle.setShowActionSelector(false);
-	assert(puzzle.eraseChalkBoard.hidden && puzzle.eraseChalkTap.hidden &&
-	       puzzle.eraseChalkFooter.hidden,
-	       "an eraser appeared without chalk");
-	const first = puzzle.rows[0].slots[0];
-	const second = puzzle.rows[1].slots[0];
-	first.pencil(first.value, false);
-	first.pencil((first.value + 1) % symbols.length, false);
-	second.pencil(second.value, true);
-	const state = () => JSON.stringify(puzzle.rows.map(row =>
-		row.slots.map(slot => [slot.single, slot.possible])));
-	const before = state();
-	assert(!puzzle.eraseChalkBoard.hidden && puzzle.eraseChalkTap.hidden &&
-	       !puzzle.eraseChalkFooter.hidden,
-	       "mouse controls did not enable the board and footer erasers");
-	puzzle.setShowActionSelector(true);
-	assert(puzzle.eraseChalkBoard.hidden && !puzzle.eraseChalkTap.hidden &&
-	       puzzle.eraseChalkFooter.hidden,
-	       "Tap controls did not take over the eraser");
-	puzzle.openSlotTray(first);
-	puzzle.eraseChalkMarks();
-	assert(puzzle.pencilMarks.length == 0 &&
-	       puzzle.eraseChalkBoard.hidden && puzzle.eraseChalkTap.hidden &&
-	       puzzle.eraseChalkFooter.hidden,
-	       "erasing did not clear marks and hide all erasers");
-	assert(before == state(),
-	       "erasing changed committed deductions");
-	for (const row of puzzle.rows) {
-		assert(!row.elem.classList.contains("pencil-conflict"),
-		       "erasing left a chalk conflict");
-		for (const slot of row.slots)
-			for (const tile of slot.possibilityElems)
-				assert(!tile.className.includes("pencil-"),
-				       "erasing left a chalk display");
-	}
-	for (const tile of puzzle.slotTrayTiles)
-		assert(!tile.className.includes("pencil-"),
-		       "erasing left chalk in the open tray");
-	puzzle.setShowActionSelector(false);
-});
-
-Deno.test("committed moves remove only affected pencil marks", function() {
-	const puzzle = makePuzzle(2);
-	const committed = puzzle.rows[0].slots[0];
-	const unrelated = puzzle.rows[1].slots[0];
-	const wrong = (committed.value + 1) % symbols.length;
-
-	committed.pencil(wrong, false);
-	unrelated.pencil(unrelated.value, false);
-	committed.choose(committed.value);
-	assert(puzzle.pencilMarks.length == 1,
-	       "committed move removed unrelated pencil marks");
-	assert(puzzle.pencilMarks[0].slot == unrelated,
-	       "committed move retained a conflicting pencil mark");
-	assert(unrelated.possibilityElems[unrelated.value].className.includes(
-	       "pencil-selected pencil-explicit"),
-	       "remaining pencil state was not recomputed");
-});
-
 Deno.test("help pages use stationary folios and switch through hints", function() {
 	const puzzle = makePuzzle(1);
 	const rules = puzzle.help.querySelector(".help-page-rules");
@@ -1324,5 +909,21 @@ Deno.test("Help page turns retarget an ongoing smooth scroll", function() {
 		       "direct manipulation did not take over from the pending turn");
 	} finally {
 		delete globalThis.matchMedia;
+	}
+});
+
+Deno.test("Shift and Alt leave ordinary tile actions unchanged", function() {
+	const puzzle = makePuzzle(1);
+	try {
+		for (const modifier of ["shiftKey", "altKey"]) {
+			for (const action of ["place", "remove"]) {
+				selectTileAction(puzzle, action);
+				puzzle.showActionSelector = true;
+				assert(puzzle.tileActionForPointer({ [modifier]: true }, false) === action);
+				assert(puzzle.tileActionForPointer({ [modifier]: true }, true) === "remove");
+			}
+		}
+	} finally {
+		puzzle.stopTimer();
 	}
 });

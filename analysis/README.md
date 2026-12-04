@@ -93,8 +93,7 @@ This prints the whole puzzle's difficulty, a board-shaped table of candidates
 for each slot, all available clue observations, and the next suggested deduction.
 Placed tiles appear in brackets. An observation groups reductions to one
 symbol from one clue; multiple clues can offer the same reduction. Automatic row placements are separate from
-that count. Chalk marks do not affect the deductions, just as in the game's
-hint interface. Printed column and clue numbers start at one.
+that count. Printed column and clue numbers start at one.
 
 ## Walkthroughs
 

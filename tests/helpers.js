@@ -116,13 +116,6 @@ for (const action of ["place", "remove"]) {
 	boardActions.appendChild(input);
 }
 boardActions.children[0].checked = true;
-for (const mark of ["inscribe", "sketch"]) {
-	const input = new FakeElement();
-	input.name = "tile-mark";
-	input.value = mark;
-	boardActions.appendChild(input);
-}
-boardActions.children[2].checked = true;
 globalThis.Audio = class {
 	pause() {}
 	play() {}
@@ -181,16 +174,8 @@ function assert(condition, message) {
 }
 
 function selectTileAction(puzzle, action) {
-	var operation = action == "remove" || action == "pencil-remove" ?
-		"remove" : "place";
-	var mark = action == "place" || action == "remove" ?
-		"inscribe" : "sketch";
-	for (const input of puzzle.boardActions.children) {
-		if (input.name == "tile-operation")
-			input.checked = input.value == operation;
-		else if (input.name == "tile-mark")
-			input.checked = input.value == mark;
-	}
+	for (const input of puzzle.boardActions.children)
+		input.checked = input.value == action;
 }
 
 function makePuzzle(numRows, checkWin, puzzleSymbols) {

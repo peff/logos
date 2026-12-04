@@ -3,13 +3,7 @@
    card. Should we try to settle on a more consistent look? There are
    some smaller things, too, like some dialog backgrounds (especially
    dailies) having different looks.
- - consider whether chalk should coexist with suppose mode
-   - chalk might still be useful for small conjectures and multiplayer
-     discussion.
-   - consider converting existing chalk into a supposition (the existing
-     button could appear only when there's chalk)
-   - if chalk is retired, consider using shift-click to enter suppose
-     mode
+ - consider using shift-click to enter suppose mode
  - custom tiles
    - future holiday presets
    - let players design their own rows (arbitrary characters? SVG?)

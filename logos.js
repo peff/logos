@@ -709,7 +709,7 @@ class SupposeModel {
 		var domains = this.suppose.domains, bit = 1 << column;
 		if (!(domains[row][symbol] & bit) || domains[row][symbol] === bit)
 			return;
-		var discard = action == "remove" || action == "pencil-remove";
+		var discard = action == "remove";
 		var first = !this.suppose.assumption;
 		if (first)
 			this.suppose.assumption = { row, column, symbol, discard };
@@ -953,9 +953,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.slotTrayOptions.appendChild(recess);
 	}
 	this.boardActions = document.querySelector("#board-actions");
-	this.eraseChalkBoard = document.querySelector("#erase-chalk-board");
-	this.eraseChalkTap = document.querySelector("#erase-chalk-tap");
-	this.eraseChalkFooter = document.querySelector("#erase-chalk-footer");
 	this.expandedSlot = null;
 	this.coarsePointer = typeof matchMedia != "undefined" &&
 		matchMedia("(pointer: coarse)").matches;
@@ -964,8 +961,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		Math.min(innerWidth * 0.0208, innerHeight * 0.0345) < 20;
 	this.showActionSelector = this.coarsePointer;
 	this.controlHeld = false;
-	this.shiftHeld = false;
-	this.altHeld = false;
 	this.timerTimeout = null;
 	this.timerStarted = null;
 	this.timerElapsed = 0;
@@ -1091,7 +1086,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return folio;
 	});
 	this.showMilestones = true;
-	this.pencilMarks = [];
 	this.actionController = null;
 	this.effectsSuppressed = false;
 	this.proof = null;
@@ -1239,7 +1233,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.nextMilestone = 0;
 		this.milestoneMessageIndex = null;
 		this.closeSlotTray();
-		this.clearPencilMarks();
 		this.hClues.classList.remove("solution");
 		this.vClues.classList.remove("solution");
 		this.stopTimer();
@@ -1293,14 +1286,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				timerElapsed: this.timerElapsed,
 				nextMilestone: this.nextMilestone,
 				milestoneMessageIndex: this.milestoneMessageIndex,
-				pencilMarks: this.pencilMarks.map(mark => ({ ...mark })),
 			},
 			rows: this.rows.map(row => row.slots.map(slot => ({
 				single: slot.single, possible: slot.possible.slice(),
 			}))),
 			clues: this.clues.map(clue => clue.active),
-			chalkClues: this.clues.flatMap((clue, index) => clue.chalkMark ?
-				[{ index, ...clue.chalkMark }] : []),
 		};
 	}
 
@@ -1327,8 +1317,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			if (this.clues[index].display)
 				checkClueDisplay(this.clues[index]);
 		}
-		for (var mark of saved.chalkClues || [])
-			this.setChalkClue(this.clues[mark.index], true, mark.actor, mark.color);
 		this.restorePlayDisplay();
 		this.startMoveRecording();
 		this.pendingSeed = undefined;
@@ -1551,7 +1539,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.nextMilestone = 0;
 		this.milestoneMessageIndex = randInt(0, milestoneMessages[0].length);
 		this.closeSlotTray();
-		this.clearPencilMarks();
 		this.stopTimer();
 		this.timerElapsed = 0;
 		this.clearOutcome();
@@ -1867,18 +1854,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			extreme: !!this.extreme,
 			revealedClues: this.revealedClues.slice(),
 			generatorVersion: puzzleGeneratorVersion,
-			...(this.clues.some(clue => clue.chalkMark) ? {
-				chalkClues: this.clues.flatMap((clue, index) => clue.chalkMark ? [index] : []),
-			} : {}),
 			// Indexed by row, then symbol; bits identify possible columns.
 			domains: domainsFromSlots(this),
 			placements: proofPlacementsFromSlots(this),
-			pencilMarks: this.pencilMarks.map(mark => ({
-				row: this.rows.indexOf(mark.slot.row),
-				column: mark.slot.row.slots.indexOf(mark.slot),
-				symbol: mark.value,
-				discard: mark.discard,
-			})),
 		};
 	}
 
@@ -2192,7 +2170,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					if (!(step.chalkBase[row][symbol] & (1 << col)))
 						continue;
 					var elem = slot.possibilityElems[symbol];
-					elem.style.setProperty("--chalk-author", "");
 					var selected = step.chalkSelections.find(mark =>
 						mark.row == row && mark.symbol == symbol && mark.column == col);
 					var removed = !(domains[symbol] & (1 << col));
@@ -2245,7 +2222,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					.possibilityElems[exploration.symbol]]);
 				this.showHintExplanation("Try placing " +
 					proofSymbolReference(this, exploration.row, exploration.symbol) +
-					" in column " + (exploration.column + 1) + " with chalk.");
+					" in column " + (exploration.column + 1) + " in Suppose mode.");
 			} else {
 				this.showHint(this.hintRequest.stalled ? 3 : stage);
 			}
@@ -2315,7 +2292,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 						this.setHintHighlights(this.rows[row].slots.flatMap((slot, c) =>
 							base[row][symbol] & (1 << c) ? [slot.possibilityElems[symbol]] : []));
 						message = "Explore the possible positions of " +
-							proofSymbolReference(this, row, symbol) + " with chalk.";
+							proofSymbolReference(this, row, symbol) + " in Suppose mode.";
 					}
 				}
 				this.showHintExplanation(message);
@@ -2560,7 +2537,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		this.updateSupposeControls();
 		this.updateRevealClueControl(false);
-		this.updateChalkControls();
 		this.proofControls.hidden = false;
 		document.body.classList.add("proof-active");
 		this.explainButton.disabled = false;
@@ -2604,7 +2580,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			document.body.classList.add("suppose-active");
 		}
 		this.updateSupposeControls();
-		this.updateChalkControls();
 		this.proofControls.hidden = true;
 		document.body.classList.remove("proof-active");
 		this.explainButton.classList.remove("active", "proof-available");
@@ -2629,7 +2604,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				else
 					slot.displayPossible();
 			}
-			this.renderPencilMarks(this.rows[i]);
+			this.rows[i].clearPencilDisplay();
 		}
 		if (this.suppose)
 			this.renderSuppose();
@@ -2776,7 +2751,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (!parent)
 			this.actionController?.supposeChanged(true);
 		this.updateSupposeControls();
-		this.updateChalkControls();
 		this.updateActionCursor();
 		this.renderSuppose();
 	}
@@ -2820,10 +2794,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (!this.suppose || this.proof || this.suppose.pending || this.hasSupposeConflict() || this.paused || this.gameOver || slot.single)
 			return;
 		if (this.actionController)
-			return this.actionController.requestBranchAction({ type: action == "remove" || action == "pencil-remove" ? "remove" : "place",
+			return this.actionController.requestBranchAction({ type: action == "remove" ? "remove" : "place",
 				row: this.rows.indexOf(slot.row), column: slot.row.slots.indexOf(slot), value: symbol });
 		var row = this.rows.indexOf(slot.row), column = slot.row.slots.indexOf(slot);
-		var discard = action == "remove" || action == "pencil-remove";
+		var discard = action == "remove";
 		var model = this.supposeModel();
 		model.applySupposeAction(slot, symbol, action);
 		if (!model.sound) return;
@@ -2915,7 +2889,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.clearSupposeResult();
 		this.suppose = state;
 		document.body.classList.add("suppose-active");
-		this.updateChalkControls();
 		this.updateActionCursor();
 		this.reconcileSuppose();
 	}
@@ -3260,45 +3233,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.restorePlayDisplay();
 		this.explainButton.disabled = this.gameOver && !this.pendingProof;
 		this.updateSupposeControls();
-		this.updateChalkControls();
 		this.updateActionCursor();
 		(this.supposeLauncher || this.supposeButton).focus();
-	}
-
-	this.updateChalkControls = function() {
-		var show = (this.pencilMarks.length > 0 || this.clues.some(clue => clue.chalkMark)) && !this.gameOver;
-		this.eraseChalkBoard.hidden = !show || this.showActionSelector;
-		this.eraseChalkTap.hidden = !show || !this.showActionSelector;
-		this.eraseChalkFooter.hidden = this.eraseChalkBoard.hidden;
-		for (var button of [this.eraseChalkBoard, this.eraseChalkTap,
-				   this.eraseChalkFooter])
-			button.disabled = !!(this.manualPaused || this.proof || this.suppose);
-	}
-
-	this.eraseChalkMarks = function() {
-		if (this.suppose)
-			return;
-		if (this.gameOver || this.paused || this.proof ||
-		    (!this.pencilMarks.length && !this.clues.some(clue => clue.chalkMark)))
-			return;
-		if (this.actionController)
-			return this.actionController.requestAction({ type: "chalk-clear" });
-		this.clearPencilMarks();
-		if (this.expandedSlot)
-			this.renderSlotTray();
-	}
-
-	this.clearPencilMarks = function() {
-		this.pencilMarks = [];
-		for (var clue of this.clues) {
-			if (clue.chalkMark) {
-				delete clue.chalkMark;
-				checkClueDisplay(clue);
-			}
-		}
-		for (var i = 0; i < this.rows.length; i++)
-			this.rows[i].clearPencilDisplay();
-		this.updateChalkControls();
 	}
 
 	this.openSlotTray = function(slot) {
@@ -3401,31 +3337,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return this.applyClueAction(clue, active);
 	}
 
-	this.requestChalkClue = function(clue) {
-		if (this.supposeReplay)
-			return;
-		if (this.suppose)
-			return this.toggleSupposeClue(clue);
-		if (this.gameOver || this.paused || this.proof || !clue.display || !clue.active)
-			return false;
-		var marked = !clue.chalkMark;
-		if (this.actionController)
-			return this.actionController.requestAction({ type: "chalk-clue",
-				clue: this.clues.indexOf(clue), marked });
-		this.setChalkClue(clue, marked);
-	}
-
-	this.setChalkClue = function(clue, marked, actor, color) {
-		if (marked && !clue.chalkMark)
-			clue.chalkMark = { actor, color };
-		else if (!marked)
-			delete clue.chalkMark;
-		checkClueDisplay(clue);
-		this.updateChalkControls();
-	}
-
 	this.applyClueAction = function(clue, active) {
-		delete clue.chalkMark;
 		if (clue.active && !active)
 			this.playSound("clue");
 		/* A temporary contradiction reveal must not undo this choice. */
@@ -3435,7 +3347,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					state.active = active;
 		clue.active = active;
 		checkClueDisplay(clue, true);
-		this.updateChalkControls();
 	}
 
 	this.withEffectsSuppressed = function(callback) {
@@ -3457,7 +3368,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		else if (action == "remove")
 			slot.discard(value, playerAction);
 		else
-			slot.pencil(value, action == "pencil-remove");
+			return;
 		if ((action == "place" || action == "remove") &&
 		    !options.deferClueDismissal)
 			this.dismissExhaustedClues();
@@ -3478,12 +3389,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.tileActionForPointer = function(ev, contextMenu, action) {
 		if (action === undefined)
 			action = this.showActionSelector ? this.getTileAction() : "place";
-		var discard = contextMenu || ev.ctrlKey || action == "remove" ||
-			action == "pencil-remove";
-		var chalk = !this.suppose && (ev.altKey || ev.shiftKey || action.indexOf("pencil-") == 0);
-		if (chalk)
-			return discard ? "pencil-remove" : "pencil-select";
-		return discard ? "remove" : "place";
+		return contextMenu || ev.ctrlKey || action == "remove" ? "remove" : "place";
 	}
 
 	this.pressTile = function(cell, ev, slot, value) {
@@ -3503,28 +3409,16 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.getTileAction = function() {
-		var operation = this.boardActions.querySelector(
+		return this.boardActions.querySelector(
 			"input[name=tile-operation]:checked").value;
-		var mark = this.boardActions.querySelector(
-			"input[name=tile-mark]:checked").value;
-		if (this.suppose || mark == "inscribe")
-			return operation;
-		return operation == "place" ? "pencil-select" : "pencil-remove";
 	}
 
 	this.updateActionCursor = function() {
-		var action = this.tileActionForPointer({
-			shiftKey: this.shiftHeld,
-			altKey: this.altHeld,
-		}, this.controlHeld);
-		if (action == "remove" || action == "pencil-remove")
+		var action = this.tileActionForPointer({}, this.controlHeld);
+		if (action == "remove")
 			document.body.dataset.discardCursor = "true";
 		else
 			delete document.body.dataset.discardCursor;
-		if (action.indexOf("pencil-") == 0)
-			document.body.dataset.chalkCursor = "true";
-		else
-			delete document.body.dataset.chalkCursor;
 	}
 
 	this.toggleTileAction = function(ev) {
@@ -3553,12 +3447,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.slotTrayAction.className = "slot-tray-action-" + action +
 			" " + slot.row.familyClass;
 		this.slotTrayActionSample.className = "slot-tray-action-sample";
-		if (action == "pencil-select")
-			this.slotTrayActionSample.className +=
-				" pencil-selected pencil-explicit";
-		else if (action == "pencil-remove")
-			this.slotTrayActionSample.className +=
-				" pencil-removed pencil-explicit";
 		this.slotTray.classList.remove(
 			"pencil-conflict");
 		if (slot.row.elem.classList.contains("pencil-conflict"))
@@ -3568,8 +3456,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		for (var value = 0; value < this.slotTrayTiles.length; value++) {
 			var tile = this.slotTrayTiles[value];
 			tile.className = "slot-tray-symbol " + slot.row.familyClass;
-			var mark = this.pencilMarks.find(mark => mark.slot == slot && mark.value == value);
-			tile.style.setProperty("--chalk-author", mark?.color || "");
 			if (!slot.possible[value] || this.suppose &&
 			    !(this.suppose.domains[this.rows.indexOf(slot.row)][value] & (1 << slot.row.slots.indexOf(slot)))) {
 				tile.className += " eliminated";
@@ -3588,44 +3474,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			var label;
 			if (action == "place")
 				label = "Choose ";
-			else if (action == "remove")
-				label = "Discard ";
-			else if (action == "pencil-select")
-				label = "Mark as chosen: ";
 			else
-				label = "Mark as discarded: ";
+				label = "Discard ";
 			tile.setAttribute("aria-label", label + tileSymbolLabel(slot.symbols[value]));
 		}
 		this.positionSlotTray();
-	}
-
-	this.togglePencilMark = function(slot, value, discard) {
-		if (this.gameOver || this.paused || this.proof || slot.single ||
-		    !slot.possible[value])
-			return;
-		var existing = this.pencilMarks.find(mark => mark.slot == slot && mark.value == value);
-		this.setPencilMark(slot, value, existing?.discard === discard ? "erase" :
-			discard ? "remove" : "select");
-	}
-
-	this.setPencilMark = function(slot, value, kind, actor, color) {
-		var existing = this.pencilMarks.find(mark => mark.slot == slot && mark.value == value);
-		/* Repeated additions retain the original author's color. */
-		if (kind != "erase" && existing?.discard === (kind == "remove"))
-			return;
-		this.pencilMarks = this.pencilMarks.filter(mark => mark.slot != slot || mark.value != value);
-		if (kind != "erase")
-			this.pencilMarks.push({ slot, value, discard: kind == "remove", actor, color });
-		this.renderPencilMarks(slot.row);
-	}
-
-	this.reconcilePencilMarks = function(row) {
-		if (!this.pencilMarks.length)
-			return;
-		this.pencilMarks = this.pencilMarks.filter(function(mark) {
-			return !mark.slot.single && mark.slot.possible[mark.value];
-		});
-		this.renderPencilMarks(row);
 	}
 
 	this.dismissExhaustedClues = function() {
@@ -3640,24 +3493,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			clue.active = false;
 			checkClueDisplay(clue, true);
 		}
-	}
-
-	this.renderPencilMarks = function(row) {
-		this.updateChalkControls();
-		/* Rebuild tentative domains without changing committed slot state. */
-		var domains = domainsFromRow(row);
-		var marks = [];
-		for (var i = 0; i < this.pencilMarks.length; i++) {
-			var mark = this.pencilMarks[i];
-			if (mark.slot.row != row)
-				continue;
-			marks.push(mark);
-			applyPencilMark(domains, mark);
-		}
-		var conflict = propagatePencilRow(domains);
-		row.displayPencil(domains, marks, conflict);
-		if (this.expandedSlot && this.expandedSlot.row == row)
-			this.renderSlotTray();
 	}
 
 	this.findContradictingClues = function(slot, value, discard) {
@@ -3734,7 +3569,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	this.updatePauseControl = function() {
 		this.updateSupposeControls();
-		this.updateChalkControls();
 		var paused = this.manualPaused;
 		document.body.classList[paused ? "add" : "remove"]("game-paused");
 		for (var element of [board, this.hClues, this.vClues, this.boardActions, this.proofControls])
@@ -4535,7 +4369,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.toggleModal(this.about, this.logoButton, "Close");
 	}
 
-
 	this.setPageHidden = function(hidden) {
 		if (hidden == this.pageHidden)
 			return;
@@ -4645,13 +4478,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			puzzle.invitation.querySelector(".invitation-accept").classList.remove("invitation-initial-focus");
 			document.querySelector("#daily-menu .modal-close").classList.remove("invitation-initial-focus");
 		}
-		if (ev.key == "Control" || ev.key == "Shift" || ev.key == "Alt") {
-			if (ev.key == "Control")
-				puzzle.controlHeld = true;
-			else if (ev.key == "Shift")
-				puzzle.shiftHeld = true;
-			else
-				puzzle.altHeld = true;
+		if (ev.key == "Control") {
+			puzzle.controlHeld = true;
 			puzzle.updateActionCursor();
 		}
 		if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey)
@@ -4708,13 +4536,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			puzzle.moveSuppose(direction);
 	});
 	document.addEventListener("keyup", function(ev) {
-		if (ev.key == "Control" || ev.key == "Shift" || ev.key == "Alt") {
-			if (ev.key == "Control")
-				puzzle.controlHeld = false;
-			else if (ev.key == "Shift")
-				puzzle.shiftHeld = false;
-			else
-				puzzle.altHeld = false;
+		if (ev.key == "Control") {
+			puzzle.controlHeld = false;
 			puzzle.updateActionCursor();
 		}
 	});
@@ -4736,8 +4559,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		});
 		window.addEventListener("blur", function() {
 			puzzle.controlHeld = false;
-			puzzle.shiftHeld = false;
-			puzzle.altHeld = false;
 			puzzle.updateActionCursor();
 		});
 	}
@@ -7349,7 +7170,7 @@ function buildHintSteps(puzzle, first, base, basePlacements, firstLemma) {
 			best.push({
 				domains: last.domains, placements: last.placements, clues: [],
 				conclusion: true, stalled: true,
-				message: "No further ordinary deductions. Explore with chalk to make more progress.",
+				message: "No further ordinary deductions. Explore in Suppose mode to make more progress.",
 			});
 	}
 	return best;
@@ -8651,47 +8472,6 @@ function Row(puzzle, symbols, display, family) {
 			this.slots[i].clearPencilDisplay();
 	}
 
-	this.displayPencil = function(domains, marks, conflict) {
-		this.clearPencilDisplay();
-		if (conflict)
-			this.elem.classList.add("pencil-conflict");
-		for (var col = 0; col < this.slots.length; col++) {
-			var slot = this.slots[col];
-			if (slot.single)
-				continue;
-			for (var value = 0; value < domains.length; value++) {
-				if (!slot.possible[value])
-					continue;
-				var selected = false;
-				var removed = false;
-				for (var i = 0; i < marks.length; i++) {
-					if (marks[i].slot != slot ||
-					    marks[i].value != value)
-						continue;
-					slot.possibilityElems[value].style.setProperty("--chalk-author", marks[i].color || "");
-					if (marks[i].discard)
-						removed = true;
-					else
-						selected = true;
-				}
-				var bit = 1 << col;
-				var elem = slot.possibilityElems[value];
-				if (selected)
-					elem.className +=
-						" pencil-selected pencil-explicit";
-				else if (domains[value] == bit)
-					elem.className +=
-						" pencil-selected pencil-derived";
-				if (removed)
-					elem.className +=
-						" pencil-removed pencil-explicit";
-				else if (!(domains[value] & bit))
-					elem.className += selected ? " pencil-contradiction" :
-						" pencil-removed pencil-derived";
-			}
-		}
-	}
-
 	this.removePossible = function(value) {
 		for (var i = 0; i < this.slots.length; i++)
 			this.slots[i].removePossible(value, true);
@@ -8954,7 +8734,6 @@ function Slot(row, symbols, display) {
 			return;
 		for (var i = 0; i < this.possibilityElems.length; i++) {
 			var elem = this.possibilityElems[i];
-			elem.style.setProperty("--chalk-author", "");
 			var discarding = elem.classList.contains("discarding");
 			elem.className = this.possible[i] ? "possibility" :
 				"possibility dead-possibility" + (discarding ? " discarding" : "");
@@ -8977,7 +8756,6 @@ function Slot(row, symbols, display) {
 			this.row.puzzle.placeSoundAllowed = false;
 			this.displaySingle(this.possibilityElems[value]);
 			this.row.removePossible(value);
-			this.row.puzzle.reconcilePencilMarks(this.row);
 			this.row.puzzle.checkWin();
 		} else {
 			var clues = this.row.puzzle.findContradictingClues(
@@ -9012,7 +8790,6 @@ function Slot(row, symbols, display) {
 			if (playerAction && this.row.puzzle.placeSoundAllowed)
 				this.row.puzzle.playSound("discard");
 			this.row.puzzle.placeSoundAllowed = false;
-			this.row.puzzle.reconcilePencilMarks(this.row);
 		}
 	}
 
@@ -9043,11 +8820,6 @@ function Slot(row, symbols, display) {
 		}
 		if (count == 1)
 			this.choose(last);
-	}
-
-	this.pencil = function(value, discard) {
-		this.row.puzzle.clearHint();
-		this.row.puzzle.togglePencilMark(this, value, discard);
 	}
 
 	this.singleElem = document.createElement("div");
@@ -9128,11 +8900,6 @@ function clearClueSlot(slot) {
 }
 
 function checkClueDisplay(clue, animate) {
-	if (clue.chalkMark)
-		clue.display.classList.add("chalk-dismissed");
-	else
-		clue.display.classList.remove("chalk-dismissed");
-	clue.display.style.setProperty("--chalk-author", clue.chalkMark?.color || "");
 	if (!clue.rendered) {
 		clue.render();
 		clue.rendered = true;
@@ -9218,7 +8985,7 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 	}
 	function startCover(swipe) {
 		swipe.size = Math.max(1, swipe.axis == "X" ? slot.clientWidth : slot.clientHeight);
-		swipe.active = clue.active && !clue.chalkMark;
+		swipe.active = clue.active;
 		originalChildren = Array.from(slot.children);
 		swipeCover = document.createElement("div");
 		swipeCover.className = "clue-swipe-cover";
@@ -9257,13 +9024,8 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 		swipe.active = !clue.active;
 		finishSwipe(swipe, true);
 	};
-	function dismiss(ev, chalk) {
-		if (chalk === undefined)
-			chalk = puzzle.tileActionForPointer(ev, true) == "pencil-remove";
-		if (chalk)
-			puzzle.requestChalkClue(clue);
-		else
-			puzzle.requestClueAction(clue, !clue.active);
+	function dismiss() {
+		puzzle.requestClueAction(clue, !clue.active);
 	}
 	slot.cancelCluePress = function() {
 		clearHighlightDelay();
@@ -9276,7 +9038,7 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 		ev.preventDefault();
 		/* Pointer-down already handles physical control-clicks. */
 		if (ev.ctrlKey && !dismissed && pointerType != "touch")
-			dismiss(ev);
+			dismiss();
 	};
 	slot.oncontextmenu = function(ev) {
 		ev.preventDefault();
@@ -9284,7 +9046,7 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 		if (ev.pointerType == "touch" || pointerType == "touch")
 			return;
 		if (!dismissed)
-			dismiss(ev);
+			dismiss();
 	};
 	slot.onpointerdown = function(ev) {
 		if (ev.isPrimary === false) {
@@ -9300,7 +9062,7 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 			return;
 		if (pointerType != "touch" && (ev.button == 2 || ev.ctrlKey)) {
 			ev.preventDefault();
-			dismiss(ev);
+			dismiss();
 			dismissed = true;
 			return;
 		}
@@ -9312,7 +9074,6 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 			x: ev.clientX,
 			y: ev.clientY,
 			touch: pointerType == "touch",
-			chalk: puzzle.tileActionForPointer(ev, true) == "pencil-remove",
 			cancelled: false,
 		};
 		if (press.touch) {
@@ -9362,7 +9123,7 @@ function renderClue(puzzle, clue, slot, type, elements, horizontal) {
 		var committed = swipe.touch && !swipe.cancelled && swipe.axis &&
 			Math.abs(distance) >= 30;
 		if (committed)
-			dismiss(ev, swipe.chalk);
+			dismiss();
 		finishSwipe(swipe, committed);
 	};
 	slot.onpointercancel = function() {

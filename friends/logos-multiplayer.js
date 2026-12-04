@@ -22,10 +22,6 @@ function playerColor(player = {}) {
 	return playerColors[color] || `hsl(${color * 137.508 % 360} 55% 40%)`;
 }
 
-function isChalkAction(action) {
-	return action?.type == "chalk" || action?.type == "chalk-clue" || action?.type == "chalk-clear";
-}
-
 var recentActionLimit = 12;
 
 function copyMessage(message) {
@@ -75,16 +71,7 @@ function applicableAction(puzzle, action) {
 		return Number.isInteger(action.clue) &&
 			typeof action.active == "boolean" &&
 			!!puzzle.clues[action.clue]?.display;
-	if (action.type == "chalk-clue")
-		return !puzzle.gameOver && !puzzle.paused && (!puzzle.proof || !!puzzle.proof.supposeSnapshot) &&
-			Number.isInteger(action.clue) && typeof action.marked == "boolean" &&
-			!!puzzle.clues[action.clue]?.display && !!puzzle.clues[action.clue].active;
-	if (action.type == "chalk-clear")
-		return !puzzle.gameOver && !puzzle.paused && (!puzzle.proof || !!puzzle.proof.supposeSnapshot);
-	if (action.type == "chalk" &&
-	    !["select", "remove", "erase"].includes(action.mark))
-		return false;
-	if (action.type != "chalk" && action.type != "place" && action.type != "remove")
+	if (action.type != "place" && action.type != "remove")
 		return false;
 	var slot = slotForAction(puzzle, action);
 	return !!slot && !puzzle.gameOver && !puzzle.paused && (!puzzle.proof || !!puzzle.proof.supposeSnapshot) &&
@@ -92,24 +79,24 @@ function applicableAction(puzzle, action) {
 		!slot.single && slot.possible[action.value];
 }
 
-function applyAction(puzzle, action, playerAction, actor, actorColor) {
+function applyAction(puzzle, action, playerAction) {
 	if (action.type != "hint" && puzzle.proof?.supposeSnapshot)
 		puzzle.closeProof();
 	try {
-		return applySharedAction(puzzle, action, playerAction, actor, actorColor);
+		return applySharedAction(puzzle, action, playerAction);
 	} finally {
 		puzzle.reconcileSuppose();
 	}
 }
 
-function applySharedAction(puzzle, action, playerAction, actor, actorColor) {
+function applySharedAction(puzzle, action, playerAction) {
 	if (action.type == "suppose-apply") {
 		const applied = [];
 		for (const move of action.moves) {
 			const slot = slotForAction(puzzle, move);
 			if (slot.single || !slot.possible[move.value])
 				continue;
-			applySharedAction(puzzle, move, playerAction, actor, actorColor);
+			applySharedAction(puzzle, move, playerAction);
 			applied.push(move);
 			if ((slot.value == move.value) == (move.type == "remove") || puzzle.gameOver) {
 				action.clues = [];
@@ -121,17 +108,6 @@ function applySharedAction(puzzle, action, playerAction, actor, actorColor) {
 			puzzle.applyClueAction(puzzle.clues[index], false);
 		return;
 	}
-	if (action.type == "chalk-clear") {
-		puzzle.clearPencilMarks();
-		if (puzzle.expandedSlot)
-			puzzle.renderSlotTray();
-		return;
-	}
-	if (action.type == "chalk-clue")
-		return puzzle.setChalkClue(puzzle.clues[action.clue], action.marked, actor, actorColor);
-	if (action.type == "chalk")
-		return puzzle.setPencilMark(slotForAction(puzzle, action), action.value,
-			action.mark, actor, actorColor);
 	if (action.type == "hint") {
 		puzzle.practiceMode = true;
 		puzzle.scoreEligible = false;
@@ -261,18 +237,7 @@ class MultiplayerSession {
 		this.runId = crypto.randomUUID();
 		this.participatingRunId = this.runId;
 		this.gamePlayers = new Map(this.players.map(player => [player.id, player.name]));
-		for (const mark of puzzle.pencilMarks) {
-			mark.actor = this.playerId;
-			mark.color = playerColor(this.players[0]);
-		}
-		for (const clue of puzzle.clues)
-			if (clue.chalkMark) {
-				clue.chalkMark = { actor: this.playerId, color: playerColor(this.players[0]) };
-				puzzle.setChalkClue(clue, true);
-			}
-		for (const row of puzzle.rows)
-			puzzle.renderPencilMarks(row);
-		this.initialPosition = this.capturePosition(this.players[0]);
+		this.initialPosition = this.capturePosition();
 		puzzle.scoreEligible = false;
 		/* Keep the solo menu's pause until hosting setup is closed. Later
 		 * multiplayer dialogs do not set resumeAfterModal.
@@ -285,7 +250,7 @@ class MultiplayerSession {
 		puzzle.updatePauseControl();
 	}
 
-	capturePosition(player) {
+	capturePosition() {
 		const puzzle = this.puzzle;
 		return {
 			rows: puzzle.rows.map(row => row.slots.map(slot => ({
@@ -293,14 +258,6 @@ class MultiplayerSession {
 			}))),
 			clues: puzzle.clues.map(clue => !!clue.active),
 			revealedClues: puzzle.revealedClues.slice(),
-			chalk: puzzle.pencilMarks.map(mark => ({
-				...actionFromSlot(puzzle, mark.slot, mark.value, "chalk"),
-				mark: mark.discard ? "remove" : "select",
-				actor: player.id, color: playerColor(player),
-			})).concat(puzzle.clues.flatMap((clue, index) => clue.chalkMark ? [{
-				type: "chalk-clue", clue: index, marked: true,
-				actor: player.id, color: playerColor(player),
-			}] : [])),
 			practiceMode: puzzle.practiceMode,
 			continuedFromLoss: puzzle.continuedFromLoss,
 			nextMilestone: puzzle.nextMilestone,
@@ -328,8 +285,6 @@ class MultiplayerSession {
 		for (var [index, active] of position.clues.entries())
 			if (puzzle.clues[index].display)
 				puzzle.applyClueAction(puzzle.clues[index], active);
-		for (const mark of position.chalk || [])
-			applyAction(puzzle, mark, false, mark.actor, mark.color);
 		puzzle.practiceMode = position.practiceMode;
 		puzzle.continuedFromLoss = position.continuedFromLoss;
 		puzzle.nextMilestone = position.nextMilestone;
@@ -442,7 +397,7 @@ class MultiplayerSession {
 		try {
 			if (!puzzle.newGame(message.seed, false, false, message.extreme))
 				throw new Error("invalid puzzle");
-			const position = this.validateOfferedPosition(message.position, from);
+			const position = this.validateOfferedPosition(message.position);
 			this.restoreInitialPosition(position);
 			const model = this.restoreOfferedSuppose(message.suppose);
 			this.seed = puzzle.seed;
@@ -477,7 +432,7 @@ class MultiplayerSession {
 		this.onPlayersChanged(copyMessage(this.players));
 	}
 
-	validateOfferedPosition(position, actor) {
+	validateOfferedPosition(position) {
 		const puzzle = this.puzzle;
 		const invalid = () => { throw new Error("invalid offered position"); };
 		if (!position || !Array.isArray(position.rows) || position.rows.length !== puzzle.rows.length)
@@ -498,22 +453,9 @@ class MultiplayerSession {
 		if (!Array.isArray(position.clues) || position.clues.length !== puzzle.clues.length ||
 		    position.clues.some(active => typeof active != "boolean") ||
 		    typeof position.practiceMode != "boolean" || typeof position.continuedFromLoss != "boolean" ||
-		    !Number.isInteger(position.nextMilestone) || position.nextMilestone < 0 ||
-		    !Array.isArray(position.chalk) || position.chalk.length > 4096) invalid();
-		const player = this.players.find(player => player.id === actor);
-		const chalk = position.chalk.map(mark => {
-			if (mark?.type === "chalk-clue") {
-				if (!Number.isInteger(mark.clue) || !puzzle.clues[mark.clue]?.display || mark.marked !== true) invalid();
-				return { type: "chalk-clue", clue: mark.clue, marked: true, actor, color: playerColor(player) };
-			}
-			if (mark?.type !== "chalk" || !slotForAction(puzzle, mark) ||
-			    mark.value < 0 || mark.value >= puzzle.rows[mark.row].slots.length ||
-			    !["remove", "select"].includes(mark.mark)) invalid();
-			return { type: "chalk", row: mark.row, column: mark.column, value: mark.value,
-				mark: mark.mark, actor, color: playerColor(player) };
-		});
+		    !Number.isInteger(position.nextMilestone) || position.nextMilestone < 0) invalid();
 		return { rows: copyMessage(position.rows), clues: position.clues.slice(),
-			revealedClues: position.revealedClues.slice(), chalk,
+			revealedClues: position.revealedClues.slice(),
 			practiceMode: position.practiceMode, continuedFromLoss: position.continuedFromLoss,
 			nextMilestone: position.nextMilestone };
 	}
@@ -1122,16 +1064,6 @@ class MultiplayerSession {
 	requestTileAction(slot, value, type) {
 		if (this.role == "guest" && this.clock?.paused)
 			return false;
-		if (type == "pencil-select" || type == "pencil-remove") {
-			const discard = type == "pencil-remove";
-			const existing = this.puzzle.pencilMarks.find(mark =>
-				mark.slot == slot && mark.value == value);
-			return this.requestAction({
-				...actionFromSlot(this.puzzle, slot, value, "chalk"),
-				mark: existing?.discard === discard ? "erase" :
-					discard ? "remove" : "select",
-			});
-		}
 		return this.requestAction(actionFromSlot(this.puzzle, slot, value, type));
 	}
 
@@ -1251,12 +1183,9 @@ class MultiplayerSession {
 					this.syncMessage() : this.committedCommands.get(commandKey));
 			return true;
 		}
-		/* Chalk expresses intent, so independent concurrent edits can be ordered
-		 * even when their senders have not seen the latest revision yet.
-		 * Branch application also tolerates intervening moves: it rechecks
-		 * each move against the live board and skips resolved tiles.
-		 */
-		const revisionOK = (isChalkAction(message.action) || message.action?.type == "suppose-apply") ?
+		/* Branch application rechecks each move against the live board
+		 * and skips resolved tiles, so it tolerates intervening moves. */
+		const revisionOK = (message.action?.type == "suppose-apply") ?
 			Number.isInteger(message.expectedRevision) && message.expectedRevision >= 0 &&
 			message.expectedRevision <= this.revision : message.expectedRevision == this.revision;
 		if (message.gameId !== this.gameId || this.replay ||
@@ -1274,11 +1203,10 @@ class MultiplayerSession {
 	}
 
 	commitAction(from, commandId, action, remember = true) {
-		const actorColor = playerColor(this.players.find(player => player.id == from));
 		this.updatingTimer = true;
 		try {
 			applyAction(this.puzzle, action,
-				action.type != "hint" || from == this.playerId, from, actorColor);
+				action.type != "hint" || from == this.playerId);
 		} finally {
 			this.updatingTimer = false;
 		}
@@ -1288,8 +1216,6 @@ class MultiplayerSession {
 			revision: ++this.revision,
 			commandId: commandId,
 			actor: from,
-			/* Preserve chalk colors even after their author leaves the roster. */
-			actorColor,
 			committedAt: Date.now(),
 			action: copyMessage(action),
 			clock: this.clockState(),
@@ -1391,7 +1317,7 @@ class MultiplayerSession {
 		this.updatingTimer = true;
 		try {
 			applyAction(this.puzzle, message.action,
-				message.actor == this.playerId, message.actor, message.actorColor);
+				message.actor == this.playerId);
 		} finally {
 			this.updatingTimer = false;
 		}
@@ -1428,7 +1354,7 @@ class MultiplayerSession {
 					if (!player || !this.hostSender) return;
 					this.soloOffer = { type: "offer-game", id: crypto.randomUUID(), gameId: message.gameId,
 						seed: this.puzzle.seed, extreme: !!this.puzzle.extreme,
-						position: this.capturePosition(player),
+						position: this.capturePosition(),
 						suppose: this.puzzle.supposeModel().serialize(),
 						clock: { ...this.clockState(), paused: !!this.puzzle.manualPaused } };
 				}
@@ -1469,8 +1395,7 @@ class MultiplayerSession {
 			session.restoreInitialPosition(message.initialPosition);
 			for (var i = 0; i < message.history.length; i++) {
 				applyAction(session.puzzle,
-					message.history[i].action, false,
-					message.history[i].actor, message.history[i].actorColor);
+					message.history[i].action, false);
 			}
 		});
 		this.seed = message.seed;

@@ -85,7 +85,7 @@ See [README.md](README.md) for command-line reports, stdin position snapshots,
 walkthroughs, and the hidden in-game analysis dialog. Snapshots store
 `domains[row][symbol]` as possible-column bitmasks and `placements[row]` as
 placed-symbol bitmasks. Indices start at zero; the low bit is the leftmost
-column or first symbol. Chalk marks are separate and do not affect reasoning.
+column or first symbol.
 
 Hints also favor immediate placement cascades, but enumerate explainable
 steps, which may split a scorer observation. Ties retain anchored/placement

@@ -35,7 +35,7 @@ name, the host must choose a new name and share its invitation.
 The first arrival shares their current puzzle if they are already playing.
 Otherwise, the room begins in the lobby. A guest arriving with an unfinished
 solo puzzle shares it automatically if the room is still in the lobby,
-including progress, elapsed time, chalk, and any nested supposition. The
+including progress, elapsed time, and any nested supposition. The
 original host continues coordinating the game. If several guests bring
 puzzles, the host accepts the first offer.
 
@@ -64,8 +64,9 @@ preferences, or choose a particular seed in Options. Guests who join a game
 already in progress receive its current state.
 
 Once connected, committed moves and manual clue dismissal/restoration appear
-for every player, including guests who join later. Chalk marks and automatic
-clue dismissal preferences remain local. The same room link accepts additional guests while the invitation is open.
+for every player, including guests who join later. Automatic clue dismissal
+preferences remain local. The same room link accepts additional guests while
+the invitation is open.
 
 Suppose explores a private branch, including nested suppositions. Shared
 moves update every saved step of that branch. When a shared move introduces

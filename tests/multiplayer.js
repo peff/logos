@@ -182,153 +182,6 @@ Deno.test("an accepted mistake loses the multiplayer game for everyone", functio
 	stopAll(host, guest);
 });
 
-Deno.test("chalk clue dismissals survive hosting, late joins, resync and shared erasure", function() {
-	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
-	puzzle.newGame(0);
-	const index = puzzle.clues.findIndex(clue => clue.display);
-	puzzle.requestChalkClue(puzzle.clues[index]);
-	const host = { puzzle, session: new MultiplayerSession(puzzle, { role: "host", playerId: "host" }) };
-	const guest = makeSession("guest", "alice");
-	const late = makeSession("guest", "bob");
-	const network = new InMemoryMultiplayerNetwork(host.session);
-	try {
-		network.addGuest(guest.session);
-		assert(guest.puzzle.clues[index].chalkMark?.actor === "host");
-		guest.puzzle.requestChalkClue(guest.puzzle.clues[index]);
-		assert(!host.puzzle.clues[index].chalkMark);
-		guest.puzzle.requestChalkClue(guest.puzzle.clues[index]);
-		network.addGuest(late.session);
-		guest.session.requestSync();
-		for (const game of [host, guest, late]) {
-			assert(game.puzzle.clues[index].active);
-			assert(game.puzzle.clues[index].chalkMark?.actor === "alice");
-		}
-		guest.puzzle.eraseChalkMarks();
-		for (const game of [host, guest, late])
-			assert(game.puzzle.clues[index].active && !game.puzzle.clues[index].chalkMark);
-	} finally {
-		stopAll(host, guest, late);
-	}
-});
-
-Deno.test("multiplayer chalk shares attribution, replacement, erasure, and resync", function() {
-	const host = makeSession("host", "host");
-	const guest = makeSession("guest", "alice");
-	const network = new InMemoryMultiplayerNetwork(host.session);
-	try {
-		host.session.start(0x31415926);
-		network.addGuest(guest.session);
-		const slot = guest.puzzle.rows[0].slots[0];
-		const hostSlot = host.puzzle.rows[0].slots[0];
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-select");
-		for (const game of [host, guest]) {
-			const mark = game.puzzle.pencilMarks[0];
-			assert(mark.actor == "alice" && !mark.discard && mark.color,
-			       "shared chalk lost its author");
-			assert(mark.slot.possibilityElems[mark.value].style["--chalk-author"] == mark.color,
-			       "explicit mark was not colored");
-		}
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-remove");
-		assert(guest.puzzle.pencilMarks[0].actor == "host" &&
-		       guest.puzzle.pencilMarks[0].discard, "opposing mark did not replace ownership");
-		guest.session.receiveSync(host.session.syncMessage());
-		assert(guest.puzzle.pencilMarks[0].actor == "host" &&
-		       guest.puzzle.pencilMarks[0].color == host.puzzle.pencilMarks[0].color,
-		       "resync lost attribution");
-		guest.puzzle.requestTileAction(guest.puzzle.rows[0].slots[0], slot.value, "pencil-remove");
-		assert(!host.puzzle.pencilMarks.length, "guest could not erase another player's mark");
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-select");
-		guest.puzzle.eraseChalkMarks();
-		assert(!host.puzzle.pencilMarks.length && !guest.puzzle.pencilMarks.length,
-		       "eraser did not clear shared chalk");
-	} finally {
-		stopAll(host, guest);
-	}
-});
-
-Deno.test("concurrent chalk actions preserve intent and host ordering", function() {
-	const host = makeSession("host", "host");
-	const guest = makeSession("guest", "alice");
-	const network = new InMemoryMultiplayerNetwork(host.session);
-	try {
-		host.session.start(0x31415926);
-		network.addGuest(guest.session);
-		const queued = [];
-		guest.session.connectHost(message => queued.push(message));
-		const slot = guest.puzzle.rows[0].slots[0];
-		const hostSlot = host.puzzle.rows[0].slots[0];
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-select");
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-select");
-		host.session.receive("alice", queued.shift());
-		assert(host.puzzle.pencilMarks.length == 1 &&
-		       host.puzzle.pencilMarks[0].actor == "host" && host.session.revision == 2,
-		       "simultaneous circles erased or reassigned the first mark");
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-select");
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-select");
-		host.session.receive("alice", queued.shift());
-		assert(!host.puzzle.pencilMarks.length, "simultaneous erasures restored a mark");
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-remove");
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-select");
-		host.session.receive("alice", queued.shift());
-		assert(host.puzzle.pencilMarks[0].actor == "alice" &&
-		       host.puzzle.pencilMarks[0].discard, "later opposing mark did not win");
-		guest.puzzle.eraseChalkMarks();
-		host.puzzle.requestTileAction(hostSlot, slot.value, "pencil-select");
-		host.session.receive("alice", queued.shift());
-		assert(!host.puzzle.pencilMarks.length, "clear did not erase preceding marks");
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-select");
-		host.session.receive("alice", queued.shift());
-		assert(host.puzzle.pencilMarks[0].actor == "alice", "mark after clear was lost");
-		guest.session.receiveSync(host.session.syncMessage());
-		assert(guest.puzzle.pencilMarks[0].color == host.puzzle.pencilMarks[0].color,
-		       "replay changed first-writer attribution");
-	} finally {
-		stopAll(host, guest);
-	}
-});
-
-Deno.test("late joins retain chalk from players who have left", function() {
-	const host = makeSession("host", "host");
-	const guest = makeSession("guest", "alice");
-	const late = makeSession("guest", "bob");
-	const network = new InMemoryMultiplayerNetwork(host.session);
-	try {
-		host.session.start(0x31415926);
-		network.addGuest(guest.session);
-		const slot = guest.puzzle.rows[0].slots[0];
-		guest.puzzle.requestTileAction(slot, slot.value, "pencil-select");
-		const color = host.puzzle.pencilMarks[0].color;
-		host.session.removePeer("alice");
-		network.addGuest(late.session);
-		assert(late.puzzle.pencilMarks[0].actor == "alice" &&
-		       late.puzzle.pencilMarks[0].color == color,
-		       "late join lost a departed author's chalk color");
-		late.puzzle.requestTileAction(late.puzzle.rows[0].slots[0], slot.value, "place");
-		assert(!host.puzzle.pencilMarks.length && !late.puzzle.pencilMarks.length,
-		       "committing a tile left obsolete chalk");
-	} finally {
-		stopAll(host, guest, late);
-	}
-});
-
-Deno.test("hosting an existing game shares its chalk", function() {
-	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
-	puzzle.newGame(0x31415926);
-	const slot = puzzle.rows[0].slots[0];
-	puzzle.requestTileAction(slot, slot.value, "pencil-select");
-	const host = { puzzle, session: new MultiplayerSession(puzzle, {role: "host", playerId: "host"}) };
-	const guest = makeSession("guest", "alice");
-	try {
-		new InMemoryMultiplayerNetwork(host.session).addGuest(guest.session);
-		assert(guest.puzzle.pencilMarks.length == 1 && guest.puzzle.pencilMarks[0].actor == "host",
-		       "joining an existing game lost its chalk");
-		assert(guest.puzzle.pencilMarks[0].color == host.puzzle.pencilMarks[0].color,
-		       "adopted chalk colors differ");
-	} finally {
-		stopAll(host, guest);
-	}
-});
-
 Deno.test("the host's multiplayer rules override guest preferences", function() {
 	const host = makeSession("host", "host");
 	host.session.rules.continueAfterLoss = false;
@@ -1193,8 +1046,6 @@ Deno.test("a guest shares its solo position and nested supposition with an empty
 	puzzle.newGame(0x12345678);
 	const remove = wrongMove(puzzle);
 	puzzle.requestTileAction(remove.slot, remove.value, "remove");
-	const chalk = wrongMove(puzzle, 1);
-	puzzle.requestTileAction(chalk.slot, chalk.value, "pencil-remove");
 	const clue = puzzle.clues.find(clue => clue.display);
 	const clueIndex = puzzle.clues.indexOf(clue);
 	puzzle.applyClueAction(clue, false);
@@ -1222,7 +1073,6 @@ Deno.test("a guest shares its solo position and nested supposition with an empty
 			assert(!game.puzzle.clues[clueIndex].active);
 			assert(game.session.clockState().elapsed >= 45000 && !game.puzzle.paused,
 			       "import lost elapsed time or retained the solo menu pause");
-			assert(game.puzzle.pencilMarks.length === 1 && game.puzzle.pencilMarks[0].actor === "alice");
 			assert(!game.puzzle.scoreEligible && !game.session.history.length);
 		}
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === suppose, "import lost nested history");
@@ -1355,6 +1205,25 @@ Deno.test("a guest's explicit solo pause carries into the shared game", function
 			       game.puzzle.timerElapsed === 12345, "import resumed an explicit pause");
 		puzzle.togglePause();
 		assert(!puzzle.paused && !host.puzzle.paused && host.puzzle.timerTimeout !== null);
+	} finally {
+		stopAll(host, guest);
+	}
+});
+
+Deno.test("retired chalk actions cannot change the shared game", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "guest");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	try {
+		host.session.start(42);
+		network.addGuest(guest.session);
+		const before = boardState(host.puzzle);
+		const revision = host.session.revision;
+		for (const type of ["chalk", "chalk-clue", "chalk-clear"])
+			guest.session.requestAction({ type, row: 0, column: 0, value: 0,
+				mark: "select", clue: 0, marked: true });
+		assert(host.session.revision === revision);
+		assert(boardState(host.puzzle) === before && boardState(guest.puzzle) === before);
 	} finally {
 		stopAll(host, guest);
 	}
