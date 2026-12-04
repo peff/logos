@@ -3813,6 +3813,23 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	font-size: 0.75em;
 }
 
+.analysis-removed {
+	font-size: 0.85em;
+	margin: 1rem 0;
+}
+
+.analysis-removed h3 {
+	font-size: 1em;
+}
+
+.analysis-removed ul {
+	padding-left: 1.5em;
+}
+
+.analysis-removed li {
+	margin: 0.5em 0;
+}
+
 /* The roster, proof, and suppose controls share a panel above the footer. */
 body.multiplayer {
 	--friends-panel-height: max(3.7rem, 60px);

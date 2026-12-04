@@ -82,6 +82,10 @@ Deno.test("extreme links, restarts and position copies preserve the mode", async
 		puzzle.openAnalysis();
 		assert(!puzzle.analysis.hidden && puzzle.analysisSnapshot === before);
 		assert(puzzle.analysis.querySelector(".analysis-summary").textContent.includes("Extreme"));
+		const removed = puzzle.analysis.querySelector(".analysis-removed");
+		assert(!removed.hidden);
+		assert(removed.querySelector("ul").children.length ===
+			puzzle.originalClues.length - puzzle.clues.length);
 		await puzzle.copyAnalysisPosition();
 		assert(copied === before && JSON.parse(copied).extreme === true);
 		assert(JSON.stringify(puzzle.positionSnapshot()) === before);
@@ -154,12 +158,21 @@ Deno.test("extreme Options ratings stay tied to the original seed after clue ass
 	assert(!puzzle.analysis.hidden && puzzle.analysisUnlocked);
 	localStorage.removeItem("analysisUnlocked");
 	assert(puzzle.analysis.querySelector(".analysis-summary").textContent.includes("Mean bottlenecks: 3.0"));
+	const removed = puzzle.analysis.querySelector(".analysis-removed");
+	assert(removed.querySelector("ul").children.length ===
+		puzzle.originalClues.length - puzzle.clues.length + 1);
+	assert(removed.querySelector("ul").children.filter(item =>
+		item.textContent.includes("(revealed)")).length === 1);
 	puzzle.newGame(0xd40791eb, false, false, true);
 	assert(puzzle.extremeDifficulty().bottlenecks === 0);
 	puzzle.options.hidden = false;
 	puzzle.updateSeedDifficulty();
 	assert(display.innerHTML === "Extreme " + Logos.extremeSkulls({ complete: true, skulls: 2 }));
 	assert(display.title === "Solvable with two-clue deductions; no assumptions needed");
+	puzzle.newGame(0);
+	puzzle.options.hidden = false;
+	puzzle.openAnalysis();
+	assert(removed.hidden && removed.querySelector("ul").children.length === 0);
 	puzzle.stopTimer();
 	puzzle.say("");
 });

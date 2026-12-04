@@ -1955,6 +1955,22 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			"Ten-route averages (placement-first):\n" +
 			"Total scarcity: " + metrics.scarcity.toFixed(2) + "\n" +
 			"Excess discards (3 free per stretch): " + metrics.excessDiscards.toFixed(2));
+		var removed = this.analysis.querySelector(".analysis-removed");
+		removed.hidden = !this.extreme;
+		var list = removed.querySelector("ul");
+		list.replaceChildren();
+		if (this.extreme) {
+			for (var [index, clue] of this.originalClues.entries()) {
+				var revealed = this.revealedClues.includes(index);
+				if (this.clues.includes(clue) && !revealed)
+					continue;
+				var item = document.createElement("li");
+				renderProofMessage(this, item, clueDescription(this, clue) +
+					(revealed ? " (revealed)" : ""));
+				list.appendChild(item);
+			}
+			removed.querySelector("h3").textContent = "Removed clues (" + list.children.length + ")";
+		}
 		this.analysis.querySelector(".analysis-copy").textContent = "Copy position";
 		this.analysis.querySelector(".analysis-copy-moves").textContent = "Copy move history";
 		setDialogOpen(this.options, false);
@@ -8353,6 +8369,20 @@ function clueSlots(clue) {
 			clue.rRow.slots[clue.rCol]];
 	}
 	return [];
+}
+
+function clueDescription(puzzle, clue) {
+	var symbols = clueSlots(clue).map(slot =>
+		proofSymbolReference(puzzle, puzzle.rows.indexOf(slot.row), slot.value));
+	if (clue.slot)
+		return symbols[0] + " is in the " + ordinalName(clue.row.slots.indexOf(clue.slot)) + " column.";
+	if (clue.mRow)
+		return symbols[1] + " is immediately between " + symbols[0] + " and " + symbols[2] + ".";
+	if (clue.tRow)
+		return symbols[0] + " and " + symbols[1] + " are in the same column.";
+	if (clue.constructor == OrderClue)
+		return symbols[0] + " is to the left of " + symbols[1] + ".";
+	return symbols[0] + " and " + symbols[1] + " are next to each other.";
 }
 
 function isClueExhausted(clue) {
