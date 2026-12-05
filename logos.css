@@ -247,14 +247,13 @@ body #timer::after {
 		grid-template-rows:
 			1.15rem max-content max-content
 			calc(var(--portrait-hclues-height) * var(--portrait-clue-scale))
-			calc(5.8rem * var(--portrait-clue-scale)) max-content max-content;
+			calc(5.8rem * var(--portrait-clue-scale)) max-content;
 		grid-template-areas:
 			"message"
 			"board"
-			"controls"
+			"panel"
 			"hclues"
 			"vclues"
-			"panel"
 			"footer";
 		justify-content: center;
 		row-gap: 0.15rem;
@@ -281,7 +280,7 @@ body #timer::after {
 
 	body.game-started:not(.multiplayer):not(:has(
 		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
-		height: 0;
+		height: calc(var(--game-toolbar-height) + 0.22rem + 1px);
 		margin-top: 0;
 	}
 
@@ -301,12 +300,26 @@ body #timer::after {
 	}
 
 	#controls {
+		--tool-count: 2;
+		--tool-width: max(1.3rem, 32px);
+		--tools-width: calc(var(--tool-count) * var(--tool-width));
+		--game-panel-height: calc(var(--game-toolbar-height) + max(3.2rem, 40px));
 		display: contents;
 	}
+	body.multiplayer #controls,
+	#controls:has(#board-actions:not([hidden])) { --tool-count: 3; }
+	body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; }
+	@media (pointer: coarse) {
+		#controls { --tool-width: max(1.3rem, 44px); }
+	}
 
-	#controls > #game-tools {
-		grid-area: controls;
-		justify-self: center;
+	body #controls > #game-tools {
+		grid-area: panel;
+		justify-self: end;
+		align-self: start;
+		margin-top: 0.1rem;
+		margin-right: calc((100% - min(100%, var(--portrait-board-width, 100%))) / 2 + 2.6rem);
+		z-index: 2;
 	}
 
 	#game-panel {
@@ -323,9 +336,40 @@ body #timer::after {
 	}
 
 	body #game-panel {
-		margin-top: 0.5rem;
-		width: 27.5rem;
+		margin-top: 0;
+		width: min(100%, var(--portrait-board-width, 100%));
 	}
+	body:not(.game-started):not(.multiplayer) #game-panel { --game-panel-height: max(3.7rem, 60px); }
+	#controls :is(.deduction-controls, #friends-roster) { width: 100%; }
+	#controls #friends-roster { padding-block: 0.1rem; }
+	body.game-started:not(.multiplayer):not(:has(
+		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
+		content: "LOGOS";
+		position: absolute;
+		inset: 0.1rem 2.6rem auto;
+		height: var(--game-toolbar-height);
+		display: flex;
+		align-items: center;
+		font: max(0.7rem, 12px) Forum, Georgia, serif;
+		letter-spacing: 0.18em;
+		padding-bottom: 0.12rem;
+	}
+	#controls .proof-step { padding-top: 0.1rem; }
+	#controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
+		box-sizing: border-box;
+		min-height: var(--game-toolbar-height);
+		padding-right: var(--tools-width);
+		text-align: left;
+	}
+	#controls .proof-step > .proof-position { display: flex; align-items: center; }
+	#controls #suppose-controls .suppose-heading {
+		justify-content: flex-start;
+		padding-left: 0;
+		padding-right: var(--tools-width);
+	}
+	#controls #suppose-controls .proof-deduction { height: 1.8rem; }
+	#controls #proof-controls .proof-deduction { height: 2.6rem; }
+	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 
 
 	body #status-lane {
@@ -733,7 +777,7 @@ body[data-discard-cursor="true"] {
 	height: 100%;
 	padding: 0;
 	border: 4px solid transparent;
-	border-radius: 8px;
+	border-radius: 0.12rem;
 	background: none;
 	background-clip: padding-box;
 	box-shadow: none;
@@ -1101,7 +1145,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		min-width: 0;
 		font-size: 1rem;
 		border-width: 0.13rem;
-		border-radius: 0.12rem;
 		flex-shrink: 0;
 	}
 

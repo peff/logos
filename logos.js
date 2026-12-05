@@ -619,8 +619,13 @@ function initializePortraitClueLayout() {
 		return;
 	var body = document.body;
 	var footer = document.querySelector("#application-footer");
+	var board = document.querySelector("#board-container");
 	var portrait = window.matchMedia("(orientation: portrait)");
 	function fit() {
+		if (portrait.matches)
+			body.style.setProperty("--portrait-board-width", board.getBoundingClientRect().width + "px");
+		else
+			body.style.removeProperty("--portrait-board-width");
 		if (!portrait.matches || !body.matches(".game-started")) {
 			body.style.removeProperty("--portrait-clue-scale");
 			return;
