@@ -289,7 +289,7 @@ function renderRecentAction(actions, playerId, activeFork) {
 		description = actions.length == 1 ? "Asked for a hint" :
 			"Asked for a hint " + actions.length + " times";
 	} else if (action.type == "suppose-enter" || action.type == "suppose-leave") {
-		var fork = document.querySelector("#suppose-footer svg").cloneNode(true);
+		var fork = document.querySelector("#suppose-button svg").cloneNode(true);
 		if (action.type == "suppose-leave") {
 			var slash = document.createElementNS("http://www.w3.org/2000/svg", "path");
 			slash.setAttribute("d", "M4 3L21 20");

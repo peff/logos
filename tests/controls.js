@@ -434,8 +434,8 @@ Deno.test("Suppose returns from other views and nests only when already visible"
 		puzzle.showSupposeView();
 		assert(!puzzle.rosterPeek && puzzle.suppose === branch);
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === before);
-		assert(!puzzle.supposeFooter.disabled);
-		assert(puzzle.supposeFooter.attributes["aria-pressed"] === "true");
+		assert(!puzzle.supposeButton.disabled);
+		assert(puzzle.supposeButton.attributes["aria-pressed"] === "true");
 
 		puzzle.hintAcknowledged = true;
 		puzzle.hint();
@@ -454,11 +454,11 @@ Deno.test("Suppose returns from other views and nests only when already visible"
 		assert(puzzle.suppose.parent === branch, "the visible Suppose action did not create a nested branch");
 		assert(!puzzle.savedExplanation, "a nested branch retained its parent's explanation");
 		const nested = puzzle.suppose;
-		assert(puzzle.supposeFooter.disabled, "an empty branch allowed further nesting");
+		assert(puzzle.supposeButton.disabled, "an empty branch allowed further nesting");
 		puzzle.showSupposeView();
 		assert(puzzle.suppose === nested);
 		puzzle.showRoster();
-		assert(!puzzle.supposeFooter.disabled, "an empty branch could not be reopened");
+		assert(!puzzle.supposeButton.disabled, "an empty branch could not be reopened");
 		puzzle.showSupposeView();
 		assert(puzzle.suppose === nested && !puzzle.rosterPeek);
 		puzzle.showRoster();
@@ -502,7 +502,7 @@ Deno.test("Hint advances in three clicks and restores covered explanations first
 		puzzle.clearHint();
 		puzzle.leaveSuppose(true);
 		puzzle.hint();
-		assert(puzzle.proof && !puzzle.suppose && !puzzle.supposeFooter.disabled);
+		assert(puzzle.proof && !puzzle.suppose && !puzzle.supposeButton.disabled);
 		puzzle.showSupposeView();
 		assert(puzzle.suppose && !puzzle.proof && !puzzle.suppose.parent,
 		       "Suppose navigation could not start a branch from an ordinary hint");

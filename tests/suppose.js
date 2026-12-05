@@ -187,8 +187,8 @@ Deno.test("the toolbar starts successive suppositions after rejection", function
 			puzzle.rejectSuppose();
 			assert(!puzzle.suppose && puzzle.supposeResult && !puzzle.supposeControls.hidden);
 			assert(!slot.possible[value]);
-			assert(!puzzle.supposeFooter.disabled);
-			assert(puzzle.supposeFooter.attributes["aria-label"] === "Enter suppose mode");
+			assert(!puzzle.supposeButton.disabled);
+			assert(puzzle.supposeButton.attributes["aria-label"] === "Enter suppose mode");
 		}
 	} finally {
 		puzzle.stopTimer();
@@ -386,7 +386,7 @@ Deno.test("nested suppositions fold hierarchical steps into their parent without
 	puzzle.enterSuppose();
 	puzzle.requestTileAction(slots[0], slots[0].value, "place");
 	const root = puzzle.suppose;
-	assert(!puzzle.supposeFooter.hidden && !puzzle.supposeFooter.disabled);
+	assert(!puzzle.supposeButton.hidden && !puzzle.supposeButton.disabled);
 	puzzle.enterSuppose();
 	puzzle.requestTileAction(slots[1], slots[1].value, "place");
 	assert(puzzle.suppose.history[1].label == "1.1");
@@ -449,7 +449,7 @@ Deno.test("Suppose controls recover after hints, pauses, and entering Zen in Opt
 	localStorage.setItem("hintAcknowledged", "true");
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame("5be42607");
-	const disabled = expected => assert(puzzle.supposeFooter.disabled === expected,
+	const disabled = expected => assert(puzzle.supposeButton.disabled === expected,
 		"Suppose controls did not reflect whether exploration is available");
 	puzzle.practiceMode = false;
 	disabled(false);
@@ -571,7 +571,7 @@ Deno.test("Suppose hints use tentative domains and restore nested history after 
 		puzzle.hint(2);
 		assert(!puzzle.proofControls.hidden && !puzzle.proof && puzzle.supposeControls.hidden);
 		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Suppose hint");
-		assert(!puzzle.supposeFooter.disabled, "the upper Suppose button cannot return to the branch");
+		assert(!puzzle.supposeButton.disabled, "the upper Suppose button cannot return to the branch");
 		puzzle.showSupposeView();
 		assert(!puzzle.hintRequest && puzzle.proofControls.hidden && !puzzle.supposeControls.hidden);
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === history);

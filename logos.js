@@ -1095,7 +1095,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.suppose = null;
 	this.supposeReplay = null;
 	this.supposeRewindTimer = null;
-	this.supposeFooter = document.querySelector("#suppose-footer");
+	this.supposeButton = document.querySelector("#suppose-button");
 	this.supposeControls = document.querySelector("#suppose-controls");
 	var watcherPeek = this.supposeControls.querySelector(".suppose-watchers button");
 	var hideWatchers = () => watcherPeek.setAttribute("aria-expanded", "false");
@@ -2731,7 +2731,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.clearSupposeResult();
 		var parent = this.suppose;
 		this.recordMoveEvent("suppose-enter");
-		this.supposeLauncher = button || this.supposeFooter;
+		this.supposeLauncher = button || this.supposeButton;
 		this.clearHint();
 		this.clearPracticeMistake();
 		this.closeSlotTray();
@@ -3214,7 +3214,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.explainButton.disabled = this.gameOver && !this.pendingProof;
 		this.updateSupposeControls();
 		this.updateActionCursor();
-		(this.supposeLauncher || this.supposeFooter).focus();
+		(this.supposeLauncher || this.supposeButton).focus();
 	}
 
 	this.openSlotTray = function(slot) {
@@ -3376,7 +3376,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		/* An empty branch already has room for its first assumption. */
 		if (this.suppose && !this.suppose.assumption)
 			return this.applySupposeAction(slot, value, action);
-		return this.enterSuppose(this.supposeFooter, { type: action, row, column, value });
+		return this.enterSuppose(this.supposeButton, { type: action, row, column, value });
 	}
 
 	this.applySlotTrayAction = function(value, ev, contextMenu) {
@@ -4927,7 +4927,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.showSupposeView = function(button) {
-		if (this.supposeFooter.disabled)
+		if (this.supposeButton.disabled)
 			return;
 		var nesting = this.suppose && !this.supposeControls.hidden && !this.rosterPeek;
 		this.rosterPeek = false;
@@ -4997,14 +4997,14 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var nesting = !!this.suppose && supposing;
 		var supposeLabel = nesting ? "Start a nested supposition" :
 			this.suppose ? "Show supposition" : "Enter suppose mode";
-		this.supposeFooter.title = supposeLabel;
-		this.supposeFooter.setAttribute("aria-label", supposeLabel);
-		this.supposeFooter.disabled = (!this.suppose || nesting) &&
+		this.supposeButton.title = supposeLabel;
+		this.supposeButton.setAttribute("aria-label", supposeLabel);
+		this.supposeButton.disabled = (!this.suppose || nesting) &&
 			!!(this.actionController?.joinRequest || this.gameOver || this.paused ||
 			   this.supposeReplay || this.pendingSeed !== undefined ||
 			   nesting && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
-		this.supposeFooter.setAttribute("aria-pressed", String(supposing));
-		this.supposeFooter.setAttribute("aria-expanded", String(supposing));
+		this.supposeButton.setAttribute("aria-pressed", String(supposing));
+		this.supposeButton.setAttribute("aria-expanded", String(supposing));
 	}
 
 	this.updateActionControls = function() {

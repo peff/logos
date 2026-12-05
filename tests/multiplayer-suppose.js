@@ -402,7 +402,7 @@ Deno.test("shared conflicts offer a rewind that preserves earlier deductions and
 		assert(p.supposeRewindTarget().position == 1);
 		assert(p.supposeControls.querySelector(".suppose-accept").hidden);
 		assert(p.supposeControls.querySelector(".suppose-reject").hidden);
-		assert(p.supposeFooter.disabled);
+		assert(p.supposeButton.disabled);
 		const before = JSON.stringify(state);
 		const next = wrongMove(p, 3);
 		p.requestTileAction(next.slot, next.value, "remove");
@@ -435,7 +435,7 @@ Deno.test("shared conflicts offer a rewind that preserves earlier deductions and
 		assert(!b.slot.possible[b.value], "rewind undid a shared move");
 		assert(!p.supposeControls.querySelector(".suppose-accept").hidden);
 		assert(!p.supposeControls.querySelector(".suppose-reject").hidden);
-		assert(!p.supposeFooter.disabled);
+		assert(!p.supposeButton.disabled);
 		p.moveSuppose(1);
 		assert(state.position == 1, "discarded suffix remained accessible");
 		assert(host.session.revision == 1 && boardState(p) == boardState(host.puzzle));
