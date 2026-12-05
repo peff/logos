@@ -50,13 +50,6 @@
 		</div>
 		<div id="board-container">
 			<table id="board" class="board"></table>
-			<button id="suppose-button" class="suppose-launch" type="button"
-			        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
-			        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
-				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-					<path d="M12 19.5V11.5M12 11.5L5 4.5M5 4.5v5M5 4.5h5M12 11.5l7-7M19 4.5v5M19 4.5h-5"/>
-				</svg>
-			</button>
 		</div>
 		<dialog id="invitation-menu" class="modal invitation-panel" hidden
 		     aria-labelledby="invitation-title">
@@ -123,13 +116,6 @@
 		</dialog>
 		<table id="hclues"></table>
 		<div id="controls">
-			<button id="suppose-tap" class="suppose-launch" type="button"
-			        onClick="puzzle.enterSuppose(this)" title="Suppose: explore tentative moves (experimental)"
-			        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
-				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-					<path d="M12 19.5V11.5M12 11.5L5 4.5M5 4.5v5M5 4.5h5M12 11.5l7-7M19 4.5v5M19 4.5h-5"/>
-				</svg>
-			</button>
 			<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions">
 				<button id="board-actions" type="button"
 				        onClick="puzzle.toggleTileAction()" aria-pressed="false"
@@ -143,7 +129,7 @@
 				       onClick="puzzle.showHintView()" value="∵" disabled
 				       title="Hint / Explain"
 				       aria-label="Hint or explain a mistake" aria-pressed="false">
-				<button id="suppose-footer" class="suppose-launch" type="button"
+				<button id="suppose-footer" type="button"
 				        onClick="puzzle.showSupposeView(this)" title="Suppose: explore tentative moves (experimental)"
 				        aria-label="Enter suppose mode" aria-controls="suppose-controls" aria-expanded="false">
 					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

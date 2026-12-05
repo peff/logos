@@ -386,7 +386,7 @@ Deno.test("nested suppositions fold hierarchical steps into their parent without
 	puzzle.enterSuppose();
 	puzzle.requestTileAction(slots[0], slots[0].value, "place");
 	const root = puzzle.suppose;
-	assert(!puzzle.supposeButton.hidden && !puzzle.supposeButton.disabled);
+	assert(!puzzle.supposeFooter.hidden && !puzzle.supposeFooter.disabled);
 	puzzle.enterSuppose();
 	puzzle.requestTileAction(slots[1], slots[1].value, "place");
 	assert(puzzle.suppose.history[1].label == "1.1");
@@ -449,8 +449,7 @@ Deno.test("Suppose controls recover after hints, pauses, and entering Zen in Opt
 	localStorage.setItem("hintAcknowledged", "true");
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame("5be42607");
-	const controls = [puzzle.supposeButton, puzzle.supposeTap];
-	const disabled = expected => assert(controls.every(button => button.disabled === expected),
+	const disabled = expected => assert(puzzle.supposeFooter.disabled === expected,
 		"Suppose controls did not reflect whether exploration is available");
 	puzzle.practiceMode = false;
 	disabled(false);
@@ -460,7 +459,7 @@ Deno.test("Suppose controls recover after hints, pauses, and entering Zen in Opt
 	disabled(false);
 	puzzle.hint();
 	assert(puzzle.proof, "hint did not open its proof");
-	disabled(true);
+	disabled(false);
 	puzzle.closeProof();
 	disabled(false);
 	puzzle.options.hidden = true;

@@ -1095,8 +1095,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.suppose = null;
 	this.supposeReplay = null;
 	this.supposeRewindTimer = null;
-	this.supposeButton = document.querySelector("#suppose-button");
-	this.supposeTap = document.querySelector("#suppose-tap");
 	this.supposeFooter = document.querySelector("#suppose-footer");
 	this.supposeControls = document.querySelector("#suppose-controls");
 	var watcherPeek = this.supposeControls.querySelector(".suppose-watchers button");
@@ -2733,7 +2731,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.clearSupposeResult();
 		var parent = this.suppose;
 		this.recordMoveEvent("suppose-enter");
-		this.supposeLauncher = button || this.supposeButton;
+		this.supposeLauncher = button || this.supposeFooter;
 		this.clearHint();
 		this.clearPracticeMistake();
 		this.closeSlotTray();
@@ -2754,16 +2752,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.updateSupposeControls = function() {
 		if (this.paused)
 			this.cancelSupposeRewind();
-		this.supposeButton.hidden = false;
-		this.supposeTap.hidden = true;
-		this.supposeFooter.hidden = false;
-		for (var button of [this.supposeButton, this.supposeTap]) {
-			button.disabled = !!(this.actionController?.joinRequest ||
-				this.gameOver || this.paused || this.proof || this.supposeReplay ||
-				this.pendingSeed !== undefined ||
-				this.suppose && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
-			button.setAttribute("aria-expanded", String(!!this.suppose));
-		}
 		this.supposeControls.hidden = !!this.proof ||
 			!!this.hintRequest?.supposeSnapshot && !this.proofControls.hidden ||
 			!this.suppose && !this.supposeResult;
@@ -3226,7 +3214,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.explainButton.disabled = this.gameOver && !this.pendingProof;
 		this.updateSupposeControls();
 		this.updateActionCursor();
-		(this.supposeLauncher || this.supposeButton).focus();
+		(this.supposeLauncher || this.supposeFooter).focus();
 	}
 
 	this.openSlotTray = function(slot) {

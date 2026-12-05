@@ -864,10 +864,6 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	#game-tools > :is(button, input) { min-width: 44px; }
 }
 
-#suppose-button, #suppose-tap {
-	display: none;
-}
-
 .deduction-controls {
 	box-sizing: border-box;
 	align-items: stretch;
@@ -4348,24 +4344,7 @@ body.suppose-active .clue.suppose-dismissed > * { opacity: 0.2; }
 body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 
 /* The fork represents a supposition. */
-.suppose-launch {
-	position: absolute;
-	box-sizing: border-box;
-	border: 0;
-	border-radius: 0.2rem;
-	background: transparent;
-	color: #716b60;
-	cursor: var(--action-cursor);
-	padding: 0.08rem;
-}
-.suppose-launch[hidden] { display: none; }
-.suppose-launch:disabled { opacity: 0.35; }
-.suppose-launch:not(:disabled):is(:hover, :focus-visible) {
-	background: rgb(89 79 66 / 12%);
-	color: #263238;
-}
-.friends-roster-action:is([data-action="suppose-enter"], [data-action="suppose-leave"]) svg,
-.suppose-launch svg {
+.friends-roster-action:is([data-action="suppose-enter"], [data-action="suppose-leave"]) svg {
 	display: block;
 	width: 100%;
 	aspect-ratio: 1;
