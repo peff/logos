@@ -353,7 +353,7 @@ body #timer::after {
 		height: var(--game-toolbar-height);
 		display: flex;
 		align-items: center;
-		font: max(0.7rem, 12px) Forum, Georgia, serif;
+		font: max(0.8rem, 12px) Forum, Georgia, serif;
 		letter-spacing: 0.18em;
 		padding-bottom: 0.12rem;
 	}
@@ -372,6 +372,7 @@ body #timer::after {
 	}
 	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 	#controls :is(.proof-position, .suppose-label) { font-size: 0.8rem; }
+	#controls :is(.proof-alternative, .proof-reveal, .suppose-actions button) { font-size: 0.8rem; }
 	#controls .proof-deduction { font-size: var(--panel-prose-size); }
 	#controls .proof-deduction .proof-tile {
 		font-size: 0.89em;
@@ -767,6 +768,17 @@ body[data-discard-cursor="true"] {
 }
 #controls #proof-controls .proof-deduction {
 	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 0.8rem);
+}
+
+@media (orientation: portrait) {
+	#controls .proof-step {
+		min-height: 0;
+		display: grid;
+		grid-template-rows: var(--game-toolbar-height) minmax(0, 1fr) auto;
+	}
+	#controls :is(#proof-controls, #suppose-controls) .proof-deduction {
+		height: auto;
+	}
 }
 
 #controls > #game-tools {
