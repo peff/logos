@@ -303,7 +303,10 @@ body #timer::after {
 		--tool-count: 2;
 		--tool-width: max(1.3rem, 32px);
 		--tools-width: calc(var(--tool-count) * var(--tool-width));
-		--game-panel-height: calc(var(--game-toolbar-height) + max(3.2rem, 40px));
+		--panel-prose-size: max(0.63rem, 12px);
+		/* Budget three lines at the 12px minimum, including inline tiles. */
+		--game-panel-height: calc(var(--game-toolbar-height) +
+			max(3.2rem, calc(46.8px + 1.1rem)));
 		display: contents;
 	}
 	body.multiplayer #controls,
@@ -368,6 +371,12 @@ body #timer::after {
 		padding-right: var(--tools-width);
 	}
 	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
+	#controls .proof-deduction { font-size: var(--panel-prose-size); }
+	#controls .proof-deduction .proof-tile {
+		font-size: 0.89em;
+		width: 1.24em;
+		height: 1.24em;
+	}
 
 
 	body #status-lane {
