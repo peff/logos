@@ -1094,7 +1094,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.supposeTap = document.querySelector("#suppose-tap");
 	this.supposeFooter = document.querySelector("#suppose-footer");
 	this.supposeControls = document.querySelector("#suppose-controls");
-	this.supposeFurther = this.supposeControls.querySelector(".suppose-further");
 	var watcherPeek = this.supposeControls.querySelector(".suppose-watchers button");
 	var hideWatchers = () => watcherPeek.setAttribute("aria-expanded", "false");
 	watcherPeek.addEventListener("pointerenter", function(ev) {
@@ -2753,17 +2752,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.supposeButton.hidden = false;
 		this.supposeTap.hidden = true;
 		this.supposeFooter.hidden = false;
-		for (var button of [this.supposeButton, this.supposeTap, this.supposeFurther]) {
+		for (var button of [this.supposeButton, this.supposeTap]) {
 			button.disabled = !!(this.actionController?.joinRequest ||
 				this.gameOver || this.paused || this.proof || this.supposeReplay ||
 				this.pendingSeed !== undefined ||
 				this.suppose && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
 			button.setAttribute("aria-expanded", String(!!this.suppose));
 		}
-		this.supposeFurther.disabled ||= !this.suppose;
-		this.supposeFooter.disabled = !this.suppose &&
-			!!(this.actionController?.joinRequest || this.gameOver || this.paused ||
-			   this.supposeReplay || this.pendingSeed !== undefined);
 		this.supposeControls.hidden = !!this.proof ||
 			!!this.hintRequest?.supposeSnapshot && !this.proofControls.hidden ||
 			!this.suppose && !this.supposeResult;
@@ -4941,6 +4936,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.showSupposeView = function(button) {
 		if (this.supposeFooter.disabled)
 			return;
+		var nesting = this.suppose && !this.supposeControls.hidden && !this.rosterPeek;
 		this.rosterPeek = false;
 		if (this.suppose && (this.proof || this.hintRequest)) {
 			var saved = { proof: this.proof, request: this.hintRequest,
@@ -4951,7 +4947,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			saved.position = this.explanationPosition();
 			this.savedExplanation = saved;
 		}
-		if (!this.suppose) {
+		if (!this.suppose || nesting) {
 			if (this.proof) this.closeProof();
 			this.enterSuppose(button);
 		}
@@ -4987,9 +4983,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.savedExplanation = null;
 		var started = this.seed !== undefined && this.pendingSeed === undefined;
 		this.gameTools.disabled = !started;
-		var supposeLabel = this.suppose ? "Show supposition" : "Enter suppose mode";
-		this.supposeFooter.title = supposeLabel;
-		this.supposeFooter.setAttribute("aria-label", supposeLabel);
 		var hintLabel = this.savedExplanation || this.rosterPeek && (this.proof || this.hintRequest) ?
 			"Show explanation" : this.proof ? "Close proof" : this.pendingProof ? "Explain mistake" : "Hint";
 		this.explainButton.title = hintLabel;
@@ -5008,6 +5001,15 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.explainButton.setAttribute("aria-pressed", String(explanation && !this.rosterPeek));
 		this.explainButton.classList[explanation && !this.rosterPeek ? "add" : "remove"]("active");
 		var supposing = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;
+		var nesting = !!this.suppose && supposing;
+		var supposeLabel = nesting ? "Start a nested supposition" :
+			this.suppose ? "Show supposition" : "Enter suppose mode";
+		this.supposeFooter.title = supposeLabel;
+		this.supposeFooter.setAttribute("aria-label", supposeLabel);
+		this.supposeFooter.disabled = (!this.suppose || nesting) &&
+			!!(this.actionController?.joinRequest || this.gameOver || this.paused ||
+			   this.supposeReplay || this.pendingSeed !== undefined ||
+			   nesting && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
 		this.supposeFooter.setAttribute("aria-pressed", String(supposing));
 		this.supposeFooter.setAttribute("aria-expanded", String(supposing));
 	}

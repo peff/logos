@@ -1049,40 +1049,106 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 
 @media (orientation: landscape) {
 	html {
-		/* Leave a touch-sized gutter between the board and clues. */
-		font-size: min(calc((100vw - 52px) / 47.5), 3.45vh, calc((100vh - 60px) / 26));
+		font-size: min(2.08vw, 3.45vh);
 	}
 
 	body {
-		column-gap: max(1.8rem, 52px);
+		--game-panel-height: 4.4rem;
+		column-gap: 1rem;
 	}
 
 	#controls {
-		display: flex;
-		flex-direction: column;
+		--game-panel-width: 18.8rem;
+		--tool-count: 2;
+		--tool-width: 1.3rem;
+		--game-toolbar-height: 1.2rem;
+		--tools-width: calc(var(--tool-count) * var(--tool-width));
+		display: grid;
+		grid-template-columns: 1fr;
+		grid-template-rows: var(--game-panel-height) auto;
+		justify-items: center;
 		align-items: center;
-		gap: 0.3rem;
-		box-sizing: border-box;
-		padding-top: 0;
+		row-gap: 0.3rem;
 	}
 
+	body.multiplayer #controls,
+	#controls:has(#board-actions:not([hidden])) { --tool-count: 3; }
+	body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; }
+
 	#controls > #game-tools {
-		position: absolute;
-		left: calc(100% + max(1.8rem, 52px) / 2);
-		/* Match the clue cell, including its padding and border. */
-		top: calc(5.92rem + 4px);
-		transform: translate(-50%, -100%);
-		flex-direction: column;
-		justify-content: flex-start;
-		box-sizing: border-box;
-		height: calc(5.8rem + 4px);
-		min-height: calc(4 * var(--game-toolbar-height) + 2px);
+		grid-area: 1 / 1;
+		align-self: start;
+		justify-self: end;
+		margin-top: 0.1rem;
+		margin-right: calc((100% - var(--game-panel-width)) / 2 + 2.6rem);
+		z-index: 2;
 	}
 
 	#game-tools > :is(button, input) {
 		height: var(--game-toolbar-height);
+		width: var(--tool-width);
+		min-width: 0;
+		font-size: 1rem;
+		border-width: 0.13rem;
+		border-radius: 0.27rem;
 		flex-shrink: 0;
 	}
+
+	#game-panel { grid-area: 1 / 1; width: var(--game-panel-width); }
+	#controls :is(.deduction-controls, #friends-roster) { width: 100%; }
+	#application-footer { grid-area: 2 / 1; }
+	body.game-started #logo { display: none; }
+	body:not(.game-started) #game-tools { visibility: hidden; }
+
+	body.game-started:not(.multiplayer):not(:has(
+		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
+		box-sizing: border-box;
+		border-block: 1px solid #a99c81;
+		background: rgb(239 233 219 / 45%);
+	}
+
+	body.game-started:not(.multiplayer):not(:has(
+		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
+		content: "LOGOS";
+		align-self: start;
+		justify-self: start;
+		margin-left: 2.6rem;
+		height: var(--game-toolbar-height);
+		display: flex;
+		align-items: center;
+		font: 0.7rem Forum, Georgia, serif;
+		letter-spacing: 0.18em;
+	}
+
+	#controls .proof-step { padding-top: 0.1rem; }
+	#controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
+		box-sizing: border-box;
+		min-height: var(--game-toolbar-height);
+		padding-right: var(--tools-width);
+		text-align: left;
+	}
+	#controls .proof-step > .proof-position {
+		display: flex;
+		align-items: center;
+	}
+	#controls #suppose-controls .suppose-heading {
+		justify-content: flex-start;
+		padding-left: 0;
+		padding-right: var(--tools-width);
+	}
+	#controls #suppose-controls .proof-deduction {
+		height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 1.1rem);
+	}
+	#controls #proof-controls .proof-deduction {
+		height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 0.8rem);
+	}
+	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
+
+	#game-tools svg { width: 0.85rem; height: 0.85rem; }
+	#controls :is(.friends-roster-heading, #friends-roster-title, #friends-roster-players li) {
+		font-size: 0.7rem;
+	}
+	#controls #friends-roster-status { font-size: 0.6rem; text-align: left; }
 }
 
 /* Taller landscape viewports can trade clue columns for a larger board. */
@@ -4362,33 +4428,4 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 
 #suppose-controls.suppose-result .proof-deduction { height: 2.25rem; }
 
-/* Nested assumptions are actions within the branch, not toolbar navigation. */
 #suppose-controls .suppose-heading { padding-inline: 0.9rem; }
-
-#suppose-controls .suppose-further {
-	position: absolute;
-	right: 0;
-	display: flex;
-	align-items: center;
-	flex: none;
-	padding: 0;
-	border: 0;
-	background: none;
-	box-shadow: none;
-	color: #74191d;
-	font: 0.6rem/1.15 Georgia, serif;
-	text-shadow: none;
-	outline: none;
-}
-#suppose-controls .suppose-further:not(:disabled):is(:hover, :focus-visible) { color: #b44b35; }
-#suppose-controls .suppose-further:disabled { color: rgb(80 48 30 / 28%); }
-#suppose-controls .suppose-further svg {
-	width: 0.65rem;
-	height: 0.65rem;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.6;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-#suppose-controls.suppose-result .suppose-further { display: none; }

@@ -415,7 +415,7 @@ Deno.test("finished games show the logo and still allow mistake proofs", functio
 	}
 });
 
-Deno.test("view buttons select without nesting or losing the current explanation", function() {
+Deno.test("Suppose returns from other views and nests only when already visible", function() {
 	const puzzle = makePuzzle(6);
 	puzzle.newGame(1);
 	document.body.classList.add("multiplayer");
@@ -432,10 +432,9 @@ Deno.test("view buttons select without nesting or losing the current explanation
 		assert(puzzle.rosterPeek && document.body.classList.contains("roster-peek"));
 		assert(puzzle.rosterButton.attributes["aria-pressed"] === "true");
 		puzzle.showSupposeView();
-		puzzle.showSupposeView();
 		assert(!puzzle.rosterPeek && puzzle.suppose === branch);
 		assert(JSON.stringify(puzzle.supposeModel().serialize()) === before);
-		assert(!puzzle.supposeFurther.disabled);
+		assert(!puzzle.supposeFooter.disabled);
 		assert(puzzle.supposeFooter.attributes["aria-pressed"] === "true");
 
 		puzzle.hintAcknowledged = true;
@@ -451,9 +450,17 @@ Deno.test("view buttons select without nesting or losing the current explanation
 		puzzle.showHintView();
 		assert(puzzle.proof === proof && proof.position === position && puzzle.suppose === branch);
 		puzzle.showSupposeView();
-		puzzle.enterSuppose(puzzle.supposeFurther);
-		assert(puzzle.suppose.parent === branch, "the inner action did not create a nested branch");
+		puzzle.showSupposeView();
+		assert(puzzle.suppose.parent === branch, "the visible Suppose action did not create a nested branch");
 		assert(!puzzle.savedExplanation, "a nested branch retained its parent's explanation");
+		const nested = puzzle.suppose;
+		assert(puzzle.supposeFooter.disabled, "an empty branch allowed further nesting");
+		puzzle.showSupposeView();
+		assert(puzzle.suppose === nested);
+		puzzle.showRoster();
+		assert(!puzzle.supposeFooter.disabled, "an empty branch could not be reopened");
+		puzzle.showSupposeView();
+		assert(puzzle.suppose === nested && !puzzle.rosterPeek);
 		puzzle.showRoster();
 		document.body.classList.remove("multiplayer");
 		puzzle.updateGameTools();
