@@ -357,20 +357,6 @@ body #timer::after {
 		letter-spacing: 0.18em;
 		padding-bottom: 0.12rem;
 	}
-	#controls .proof-step { padding-top: 0.1rem; }
-	#controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
-		box-sizing: border-box;
-		min-height: var(--game-toolbar-height);
-		padding-right: var(--tools-width);
-		text-align: left;
-	}
-	#controls .proof-step > .proof-position { display: flex; align-items: center; }
-	#controls #suppose-controls .suppose-heading {
-		justify-content: flex-start;
-		padding-left: 0;
-		padding-right: var(--tools-width);
-	}
-	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 	#controls :is(.proof-position, .suppose-label) { font-size: 0.8rem; }
 	#controls :is(.proof-alternative, .proof-reveal, .suppose-actions button) { font-size: 0.8rem; }
 	#controls .proof-deduction { font-size: var(--panel-prose-size); }
@@ -763,6 +749,21 @@ body[data-discard-cursor="true"] {
 
 #game-panel .game-panel-logo { display: none; }
 
+#controls .proof-step { padding-top: 0.1rem; }
+#controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
+	box-sizing: border-box;
+	min-height: var(--game-toolbar-height);
+	padding-right: var(--tools-width);
+	text-align: left;
+}
+#controls .proof-step > .proof-position { display: flex; align-items: center; }
+#controls #suppose-controls .suppose-heading {
+	justify-content: flex-start;
+	padding-left: 0;
+	padding-right: var(--tools-width);
+}
+#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
+
 #controls #suppose-controls .proof-deduction {
 	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 1.1rem);
 }
@@ -958,10 +959,6 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 
 .proof-alternative:has(.proof-reveal[hidden]) {
 	display: none;
-}
-
-.proof-step:has(.proof-reveal:not([hidden])) .proof-deduction {
-	height: 1.65rem;
 }
 
 #proof-controls .proof-reveal {
@@ -1203,24 +1200,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		font-family: Forum, Georgia, "Times New Roman", serif;
 		pointer-events: none;
 	}
-
-	#controls .proof-step { padding-top: 0.1rem; }
-	#controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
-		box-sizing: border-box;
-		min-height: var(--game-toolbar-height);
-		padding-right: var(--tools-width);
-		text-align: left;
-	}
-	#controls .proof-step > .proof-position {
-		display: flex;
-		align-items: center;
-	}
-	#controls #suppose-controls .suppose-heading {
-		justify-content: flex-start;
-		padding-left: 0;
-		padding-right: var(--tools-width);
-	}
-	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 
 	#game-tools svg { width: 0.85rem; height: 0.85rem; }
 	#controls :is(.friends-roster-heading, #friends-roster-title, #friends-roster-players li) {
@@ -4220,12 +4199,6 @@ body.multiplayer #logo {
 	opacity: 0.55;
 }
 
-@media (orientation: portrait) {
-	#friends-roster {
-		width: 27.5rem;
-	}
-}
-
 .friends-room-controls {
 	margin-block: .35rem .15rem;
 }
@@ -4289,7 +4262,6 @@ body.multiplayer #logo {
 	justify-content: center;
 	gap: 0.35rem;
 }
-#suppose-controls .proof-deduction { height: 1.65rem; }
 .deduction-controls .suppose-actions button {
 	padding: 0;
 	border: 0;
@@ -4486,7 +4458,5 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	.suppose-actions) {
 	display: none;
 }
-
-#suppose-controls.suppose-result .proof-deduction { height: 2.25rem; }
 
 #suppose-controls .suppose-heading { padding-inline: 0.9rem; }
