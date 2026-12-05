@@ -708,6 +708,8 @@ body[data-discard-cursor="true"] {
 
 #game-panel > * { grid-area: 1 / 1; }
 
+#game-panel .game-panel-logo { display: none; }
+
 #controls > #game-tools {
 	margin: 0;
 	padding: 0;
@@ -1123,6 +1125,17 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		letter-spacing: 0.18em;
 		border-bottom: 1px solid #b9ae98;
 		padding-bottom: 0.12rem;
+	}
+
+	body.game-started:not(.multiplayer):not(:has(
+		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel .game-panel-logo {
+		position: absolute;
+		inset: calc(var(--game-toolbar-height) + 0.22rem + 1px) 0 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: Forum, Georgia, "Times New Roman", serif;
+		pointer-events: none;
 	}
 
 	#controls .proof-step { padding-top: 0.1rem; }
