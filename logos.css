@@ -1113,6 +1113,7 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		align-self: start;
 		justify-self: start;
 		margin-left: 2.6rem;
+		margin-top: 0.1rem;
 		height: var(--game-toolbar-height);
 		display: flex;
 		align-items: center;
