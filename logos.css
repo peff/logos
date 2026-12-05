@@ -1085,6 +1085,43 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 	}
 }
 
+/* Taller landscape viewports can trade clue columns for a larger board. */
+@media (orientation: landscape) and (max-aspect-ratio: 7 / 5) {
+	html { font-size: min(1.87vw, 2.35vh); }
+	body {
+		grid-template-columns: max-content 18.12rem;
+		grid-template-rows: 1.15rem 27.06rem 5.8rem 6.3rem;
+		grid-template-areas:
+			"message message"
+			"board hclues"
+			"board vclues"
+			"controls vclues";
+	}
+	#board { zoom: 1.75; }
+	#board-container { align-self: center; }
+	body #hclues {
+		display: grid;
+		grid-template-columns: repeat(2, 9rem);
+		grid-template-rows: repeat(9, 2.9rem);
+		gap: 0.12rem;
+		justify-self: center;
+		width: 18.12rem;
+		height: 27.06rem;
+		border-spacing: 0;
+	}
+	#hclues tbody, #hclues tr { display: contents; }
+	body #vclues {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		grid-template-rows: repeat(2, 5.8rem);
+		gap: 0.12rem;
+		width: 18.12rem;
+		border-spacing: 0;
+	}
+	#vclues tbody, #vclues tr { display: contents; }
+	body #vclues .clue { width: auto; }
+}
+
 .control-buttons > input {
 	padding: 0.28rem 0.38rem;
 	font-size: 0.78rem;
