@@ -735,18 +735,23 @@ body[data-discard-cursor="true"] {
 	background: none;
 	background-clip: padding-box;
 	box-shadow: none;
-	color: #716b60;
+	color: #594f42;
 	font-size: max(1rem, 24px);
 	text-shadow: none;
 	pointer-events: auto;
 	cursor: var(--action-cursor);
 }
 
-#game-tools > :is(button, input):not(:disabled):is(:hover, :focus-visible),
-#game-tools > .active,
-#game-tools > [aria-pressed="true"] {
+#game-tools > :is(button, input):not(:disabled, .active, [aria-pressed="true"]):is(:hover, :focus-visible) {
 	background-color: rgb(89 79 66 / 12%);
 	color: #74191d;
+}
+
+#game-tools > .active,
+#game-tools > [aria-pressed="true"] {
+	background: none;
+	color: #74191d;
+	box-shadow: inset 0 -0.06rem #74191d;
 }
 
 #game-tools #explain-button {
@@ -754,11 +759,15 @@ body[data-discard-cursor="true"] {
 	box-shadow: none;
 }
 
-#game-tools #explain-button.active { background-color: rgb(89 79 66 / 12%); }
+#game-tools #explain-button.active {
+	background-color: transparent;
+	box-shadow: inset 0 -0.06rem #74191d;
+}
 
 #game-tools #board-actions[aria-pressed="true"] {
 	background-color: #74191d;
 	color: #fff4e5;
+	box-shadow: none;
 }
 
 #game-tools svg {
@@ -1090,7 +1099,7 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		min-width: 0;
 		font-size: 1rem;
 		border-width: 0.13rem;
-		border-radius: 0.27rem;
+		border-radius: 0.12rem;
 		flex-shrink: 0;
 	}
 
@@ -1101,24 +1110,19 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 	body:not(.game-started) #game-tools { visibility: hidden; }
 
 	body.game-started:not(.multiplayer):not(:has(
-		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
-		box-sizing: border-box;
-		border-block: 1px solid #a99c81;
-		background: rgb(239 233 219 / 45%);
-	}
-
-	body.game-started:not(.multiplayer):not(:has(
 		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
 		content: "LOGOS";
-		align-self: start;
-		justify-self: start;
-		margin-left: 2.6rem;
-		margin-top: 0.1rem;
+		position: absolute;
+		left: 2.6rem;
+		right: 2.6rem;
+		top: 0.1rem;
 		height: var(--game-toolbar-height);
 		display: flex;
 		align-items: center;
 		font: 0.7rem Forum, Georgia, serif;
 		letter-spacing: 0.18em;
+		border-bottom: 1px solid #b9ae98;
+		padding-bottom: 0.12rem;
 	}
 
 	#controls .proof-step { padding-top: 0.1rem; }
