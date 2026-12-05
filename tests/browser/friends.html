@@ -63,12 +63,12 @@ var browserTestsDone = (async function() {
 	try {
 		const host = await open("host", "Helen");
 		const inviteStatus = host.document.querySelector('#friends-roster-status');
-		await waitFor(() => inviteStatus.textContent == "Invite friends" &&
-			host.document.querySelector('#online-menu').hidden, "host invitation prompt");
-		inviteStatus.click();
+		await waitFor(() => inviteStatus.hidden &&
+			host.document.querySelector('#online-menu').hidden, "host roster");
+		host.document.querySelector("#friends-roster-button").click();
 		assert(!host.document.querySelector('#online-menu').hidden &&
 			host.document.querySelector('#friends-roster-button').getAttribute('aria-expanded') == "true",
-			"clicking Invite friends did not open the friends dialog");
+			"clicking the roster heading did not open the friends dialog");
 		host.document.querySelector('#online-menu .modal-close').click();
 		const alice = await open("guest", "Alice");
 		const bob = await open("guest", "Bob");
@@ -425,6 +425,9 @@ var browserTestsDone = (async function() {
 		host.document.querySelector("#friends-leave").click();
 		await waitFor(() => bob.document.querySelector("#friends-roster-status").textContent === "Host disconnected",
 			"host departure remains visible to the guest");
+		assert(!bob.document.querySelector("#friends-roster-status").hidden &&
+		       bob.document.querySelector("#friends-roster-players").hidden,
+		       "disconnected roster did not replace names with its status");
 		assert(!bob.document.querySelector("#friends-roster").hidden &&
 		       bob.document.body.classList.contains("multiplayer") &&
 		       !bob.document.querySelector("#new-game-button").disabled,

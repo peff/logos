@@ -3850,8 +3850,8 @@ body.multiplayer #logo {
 }
 
 #friends-roster-status {
-	margin: 0;
-	text-align: right;
+	margin: 0.2rem 0 0;
+	text-align: left;
 	font-size: max(0.6rem, 11px);
 	color: #68685f;
 }
@@ -3866,6 +3866,8 @@ body.multiplayer #logo {
 	padding: 0;
 	list-style: none;
 }
+
+#friends-roster-players[hidden] { display: none; }
 
 #friends-roster-players[data-columns="2"] {
 	grid-template-columns: repeat(2, minmax(0, 1fr));

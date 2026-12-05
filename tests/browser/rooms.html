@@ -197,6 +197,9 @@ var browserTestsDone = (async function() {
 			"renewal joined the other game");
 		assert(host.document.querySelector("#friends-roster-status").textContent == "Reopen invitation",
 			"automatic renewal failure is invisible outside the dialog");
+		assert(!host.document.querySelector("#friends-roster-status").hidden &&
+		       !host.document.querySelector("#friends-roster-players").hidden,
+		       "invitation failure hid players who are still connected");
 		host.document.querySelector("#friends-room-name").value = room + "-again";
 		host.document.querySelector("#friends-renew-room").click();
 		await waitFor(() => host.document.querySelector("#online-menu .online-status").textContent.startsWith("You’re hosting."),

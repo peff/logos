@@ -401,14 +401,13 @@ function renderPlayers(players) {
 		rosterStatus.textContent = "Host disconnected";
 	else if (invitationNeedsAttention)
 		rosterStatus.textContent = "Reopen invitation";
-	else if (!players.length)
+	else if (rosterConnection == "connecting" || !players.length)
 		rosterStatus.textContent = "Connecting…";
-	else if (players.length == 1)
-		rosterStatus.textContent = "Invite friends";
-	else if (session?.seed === null)
-		rosterStatus.textContent = "Ready to start";
 	else
 		rosterStatus.textContent = "";
+	rosterStatus.hidden = !rosterStatus.textContent;
+	rosterPlayers.hidden = rosterConnection != "connected" ||
+		!players.length || invitationNeedsAttention && players.length == 1;
 }
 
 function playerName(role) {
