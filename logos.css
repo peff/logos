@@ -367,8 +367,6 @@ body #timer::after {
 		padding-left: 0;
 		padding-right: var(--tools-width);
 	}
-	#controls #suppose-controls .proof-deduction { height: 1.8rem; }
-	#controls #proof-controls .proof-deduction { height: 2.6rem; }
 	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 
 
@@ -753,6 +751,13 @@ body[data-discard-cursor="true"] {
 #game-panel > * { grid-area: 1 / 1; }
 
 #game-panel .game-panel-logo { display: none; }
+
+#controls #suppose-controls .proof-deduction {
+	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 1.1rem);
+}
+#controls #proof-controls .proof-deduction {
+	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 0.8rem);
+}
 
 #controls > #game-tools {
 	margin: 0;
@@ -1196,12 +1201,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		justify-content: flex-start;
 		padding-left: 0;
 		padding-right: var(--tools-width);
-	}
-	#controls #suppose-controls .proof-deduction {
-		height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 1.1rem);
-	}
-	#controls #proof-controls .proof-deduction {
-		height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 0.8rem);
 	}
 	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
 
