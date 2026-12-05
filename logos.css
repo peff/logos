@@ -303,7 +303,7 @@ body #timer::after {
 		--tool-count: 2;
 		--tool-width: max(1.3rem, 32px);
 		--tools-width: calc(var(--tool-count) * var(--tool-width));
-		--panel-prose-size: max(0.63rem, 12px);
+		--panel-prose-size: max(0.8rem, 12px);
 		/* Budget three lines at the 12px minimum, including inline tiles. */
 		--game-panel-height: calc(var(--game-toolbar-height) +
 			max(3.2rem, calc(46.8px + 1.1rem)));
@@ -371,6 +371,7 @@ body #timer::after {
 		padding-right: var(--tools-width);
 	}
 	#controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
+	#controls :is(.proof-position, .suppose-label) { font-size: 0.8rem; }
 	#controls .proof-deduction { font-size: var(--panel-prose-size); }
 	#controls .proof-deduction .proof-tile {
 		font-size: 0.89em;
