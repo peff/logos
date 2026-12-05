@@ -300,18 +300,13 @@ body #timer::after {
 	}
 
 	#controls {
-		--tool-count: 2;
 		--tool-width: max(1.3rem, 32px);
-		--tools-width: calc(var(--tool-count) * var(--tool-width));
 		--panel-prose-size: max(0.8rem, 12px);
 		/* Budget three lines at the 12px minimum, including inline tiles. */
 		--game-panel-height: calc(var(--game-toolbar-height) +
 			max(3.2rem, calc(46.8px + 1.1rem)));
 		display: contents;
 	}
-	body.multiplayer #controls,
-	#controls:has(#board-actions:not([hidden])) { --tool-count: 3; }
-	body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; }
 	@media (pointer: coarse) {
 		#controls { --tool-width: max(1.3rem, 44px); }
 	}
@@ -343,7 +338,6 @@ body #timer::after {
 		width: min(100%, var(--portrait-board-width, 100%));
 	}
 	body:not(.game-started):not(.multiplayer) #game-panel { --game-panel-height: max(3.7rem, 60px); }
-	#controls :is(.deduction-controls, #friends-roster) { width: 100%; }
 	#controls #friends-roster { padding-block: 0.1rem; }
 	body.game-started:not(.multiplayer):not(:has(
 		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
@@ -726,6 +720,8 @@ body[data-discard-cursor="true"] {
 }
 
 #controls {
+	--tool-count: 2;
+	--tools-width: calc(var(--tool-count) * var(--tool-width));
 	--game-toolbar-height: max(1.2rem, 32px);
 	grid-area: controls;
 	position: relative;
@@ -733,6 +729,12 @@ body[data-discard-cursor="true"] {
 	min-width: 0;
 	width: 100%;
 }
+
+body.multiplayer #controls,
+#controls:has(#board-actions:not([hidden])) { --tool-count: 3; }
+body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; }
+
+#controls :is(.deduction-controls, #friends-roster) { width: 100%; }
 
 /* Reserve room for panel content; portrait releases it when unused. */
 #game-panel {
@@ -872,9 +874,6 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	max-width: 100%;
 	height: var(--game-panel-height);
 	margin: 0 auto;
-}
-
-.deduction-controls {
 	display: grid;
 	grid-template-columns: 2rem 1fr 2rem;
 	gap: 0.18rem;
@@ -1134,10 +1133,8 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 
 	#controls {
 		--game-panel-width: 18.8rem;
-		--tool-count: 2;
 		--tool-width: 1.3rem;
 		--game-toolbar-height: 1.2rem;
-		--tools-width: calc(var(--tool-count) * var(--tool-width));
 		display: grid;
 		grid-template-columns: 1fr;
 		grid-template-rows: var(--game-panel-height) auto;
@@ -1145,10 +1142,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 		align-items: center;
 		row-gap: 0.3rem;
 	}
-
-	body.multiplayer #controls,
-	#controls:has(#board-actions:not([hidden])) { --tool-count: 3; }
-	body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; }
 
 	#controls > #game-tools {
 		grid-area: 1 / 1;
@@ -1169,7 +1162,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 	}
 
 	#game-panel { grid-area: 1 / 1; width: var(--game-panel-width); }
-	#controls :is(.deduction-controls, #friends-roster) { width: 100%; }
 	#application-footer { grid-area: 2 / 1; }
 	body.game-started #logo { display: none; }
 	body:not(.game-started) #game-tools { visibility: hidden; }
@@ -4458,5 +4450,3 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	.suppose-actions) {
 	display: none;
 }
-
-#suppose-controls .suppose-heading { padding-inline: 0.9rem; }
