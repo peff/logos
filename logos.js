@@ -59,10 +59,9 @@ const symbolRows = {
 			label: label, src: "images/tiles/thanksgiving/" + name + ".svg",
 		})),
 	},
-	winter: {
+	christmasWinter: {
 		group: "Seasonal",
-		name: "Winter",
-		hidden: true,
+		name: "Winter Approaches",
 		symbols: [
 			["snowman", "Snowman"],
 			["holly", "Holly"],
@@ -74,10 +73,9 @@ const symbolRows = {
 			label: label, src: "images/tiles/christmas/" + name + ".svg",
 		})),
 	},
-	christmas: {
+	christmasTree: {
 		group: "Seasonal",
-		name: "Christmas",
-		hidden: true,
+		name: "Trimming the tree",
 		symbols: [
 			["tree", "Christmas tree"],
 			["lights", "Christmas lights"],
@@ -145,9 +143,9 @@ const seasonalMasks = {
 		.map(row => row || Array(6).fill(null)),
 	thanksgiving: [null, null, null, symbolRows.thanksgiving.symbols, null, null]
 		.map(row => row || Array(6).fill(null)),
-	winter: [null, null, null, symbolRows.winter.symbols, null, null]
+	christmasWinter: [null, null, null, symbolRows.christmasWinter.symbols, null, null]
 		.map(row => row || Array(6).fill(null)),
-	christmas: [null, null, null, symbolRows.christmas.symbols, null, null]
+	christmasTree: [null, null, null, symbolRows.christmasTree.symbols, null, null]
 		.map(row => row || Array(6).fill(null)),
 	christmasTreats: [null, null, null, symbolRows.christmasTreats.symbols, null, null]
 		.map(row => row || Array(6).fill(null)),
@@ -255,8 +253,8 @@ function seasonalMaskForDate(date = new Date()) {
 	return seasonalMaskForHoliday(date, 10, 31, seasonalMasks.halloween) ||
 		seasonalMaskForHoliday(date, 11, thanksgiving, seasonalMasks.thanksgiving) ||
 		/* Start the same row fresh for each six-day December reveal. */
-		seasonalMaskForHoliday(date, 12, 6, seasonalMasks.winter) ||
-		seasonalMaskForHoliday(date, 12, 12, seasonalMasks.christmas) ||
+		seasonalMaskForHoliday(date, 12, 6, seasonalMasks.christmasWinter) ||
+		seasonalMaskForHoliday(date, 12, 12, seasonalMasks.christmasTree) ||
 		seasonalMaskForHoliday(date, 12, 18, seasonalMasks.christmasTreats) ||
 		seasonalMaskForHoliday(date, 12, 24, seasonalMasks.christmasSanta);
 }

@@ -275,20 +275,20 @@ Deno.test("hidden seasonal rows do not leak through Automatic customization", fu
 
 Deno.test("existing custom selections can still use a hidden seasonal row", function() {
 	const config = Logos.defaultSymbolConfig();
-	config.rows[3].set = "winter";
+	config.rows[3].set = "christmasSanta";
 	try {
 		localStorage.setItem("customSymbols", JSON.stringify({ version: 2,
-			sets: [{ name: "Winter", config }] }));
-		localStorage.setItem("tileSet", "custom:Winter");
+			sets: [{ name: "Santa", config }] }));
+		localStorage.setItem("tileSet", "custom:Santa");
 		const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
-		assert(puzzle.symbols[3] === Logos.symbolRows.winter.symbols);
+		assert(puzzle.symbols[3] === Logos.symbolRows.christmasSanta.symbols);
 		puzzle.options.hidden = false;
 		puzzle.openSymbolConfig();
 		const selects = puzzle.symbolConfigDialog.querySelector(".symbol-config-rows")
 			.querySelectorAll(".symbol-row-select");
-		assert(selects[3].value == "winter" &&
-			selects[3].children.flatMap(group => group.children).some(option => option.value == "winter"));
-		assert(!selects[0].children.flatMap(group => group.children).some(option => option.value == "winter"));
+		assert(selects[3].value == "christmasSanta" &&
+			selects[3].children.flatMap(group => group.children).some(option => option.value == "christmasSanta"));
+		assert(!selects[0].children.flatMap(group => group.children).some(option => option.value == "christmasSanta"));
 	} finally {
 		clearSettings();
 	}
