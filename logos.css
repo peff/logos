@@ -751,7 +751,6 @@ body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; 
 
 #game-panel .game-panel-logo { display: none; }
 
-#controls .proof-step { padding-top: 0.1rem; }
 #controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
 	box-sizing: border-box;
 	min-height: var(--game-toolbar-height);
@@ -765,24 +764,6 @@ body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; 
 	padding-right: var(--tools-width);
 }
 #controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
-
-#controls #suppose-controls .proof-deduction {
-	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 1.1rem);
-}
-#controls #proof-controls .proof-deduction {
-	height: calc(var(--game-panel-height) - var(--game-toolbar-height) - 0.8rem);
-}
-
-@media (orientation: portrait) {
-	#controls .proof-step {
-		min-height: 0;
-		display: grid;
-		grid-template-rows: var(--game-toolbar-height) minmax(0, 1fr) auto;
-	}
-	#controls :is(#proof-controls, #suppose-controls) .proof-deduction {
-		height: auto;
-	}
-}
 
 #controls > #game-tools {
 	margin: 0;
@@ -948,7 +929,10 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	box-sizing: border-box;
 	min-width: 0;
 	border-radius: 0.18rem;
-	padding: 0.28rem 0.38rem;
+	min-height: 0;
+	display: grid;
+	grid-template-rows: var(--game-toolbar-height) minmax(0, 1fr) auto;
+	padding: 0.1rem 0.38rem 0.28rem;
 	text-align: center;
 }
 
@@ -982,7 +966,6 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 2.25rem;
 	font: 0.63rem/1.15 Georgia, "Times New Roman", serif;
 }
 
