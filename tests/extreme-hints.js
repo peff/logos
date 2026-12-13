@@ -178,7 +178,7 @@ Deno.test("stalled extreme hints choose the narrower exploration, then explain t
 				assert(!slot.elem.classList.contains("hint-current"));
 			}
 			assert(explanation.textContent === "Explore the possible positions of " +
-				puzzle.rows[row].slots[0].symbols[symbol] + " in Suppose mode.");
+				puzzle.rows[row].slots[0].symbols[symbol] + ".");
 			const tile = explanation.children[0].children[1];
 			assert(tile.className === "proof-tile " + puzzle.rows[row].familyClass);
 			assert(tile.textContent === puzzle.rows[row].slots[0].symbols[symbol]);
@@ -193,9 +193,9 @@ Deno.test("stalled extreme hints choose the narrower exploration, then explain t
 			for (const [s, tile] of slot.possibilityElems.entries())
 				assert(tile.classList.contains("hint-current") === (c === column && s === symbol));
 		}
-		assert(explanation.textContent === "Try placing " +
+		assert(explanation.textContent === "Suppose " +
 			puzzle.rows[suggestion.row].slots[0].symbols[suggestion.symbol] +
-			" in column " + (suggestion.column + 1) + " in Suppose mode.");
+			" is in column " + (suggestion.column + 1) + ".");
 		assert(explanation.children[0].children[1].className === "proof-tile " + puzzle.rows[row].familyClass);
 		assert(JSON.stringify(puzzle.positionSnapshot()) === before);
 		puzzle.explainLoss();

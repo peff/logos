@@ -2217,9 +2217,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				this.hintRequest.stage = 2;
 				this.setHintHighlights([this.rows[exploration.row].slots[exploration.column]
 					.possibilityElems[exploration.symbol]]);
-				this.showHintExplanation("Try placing " +
+				this.showHintExplanation("Suppose " +
 					proofSymbolReference(this, exploration.row, exploration.symbol) +
-					" in column " + (exploration.column + 1) + " in Suppose mode.");
+					" is in column " + (exploration.column + 1) + ".");
 			} else {
 				this.showHint(this.hintRequest.stalled ? 3 : stage);
 			}
@@ -2289,7 +2289,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 						this.setHintHighlights(this.rows[row].slots.flatMap((slot, c) =>
 							base[row][symbol] & (1 << c) ? [slot.possibilityElems[symbol]] : []));
 						message = "Explore the possible positions of " +
-							proofSymbolReference(this, row, symbol) + " in Suppose mode.";
+							proofSymbolReference(this, row, symbol) + ".";
 					}
 				}
 				this.showHintExplanation(message);
