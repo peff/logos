@@ -971,6 +971,7 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 
 .proof-message {
 	max-width: 100%;
+	text-wrap: balance;
 }
 
 .proof-tile {
