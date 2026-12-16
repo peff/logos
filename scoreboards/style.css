@@ -10,11 +10,9 @@
 #online-menu legend + .online-help { margin-top: 0; }
 .online-panel table { width: 100%; border-collapse: collapse; font-size: .75rem; }
 .online-panel th, .online-panel td { text-align: left; padding: .3rem; border-bottom: 1px solid #c8c0b2; overflow-wrap: anywhere; }
-.forum-results td:last-child { font-size: .55rem; color: #746d60; }
 .scoreboards-date { font: 1.4rem Forum, Georgia, serif; color: #70572a; }
 .online-status { min-height: 1.3em; color: #746d60; }
 #online-menu .online-status { min-height: 1.3em; border-top: 1px solid #c8c0b2; padding-top: .3rem; margin: .2rem 0 0; font-size: .6rem; text-align: center; }
-.scoreboards-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .online-toolbar button, .scoreboards-editor button, .scoreboards-row-actions :is(a, button) {
 	border: 0;
 	padding: .12rem .2rem;
@@ -101,15 +99,14 @@
 	font: .65rem Forum, Georgia, serif;
 }
 .forum-results table { table-layout: fixed; }
-.forum-results th:nth-child(1) { width: 34%; }
+.forum-results th:nth-child(1) { width: 42%; }
 .forum-results th:nth-child(2) { width: 24%; }
-.forum-results th:nth-child(3) { width: 30%; }
+.forum-results th:nth-child(3) { width: 34%; }
 .forum-results td:nth-child(3) { white-space: nowrap; }
 .forum-completion { margin-left: .25em; color: #746d60; }
 .forum-completion .history-infinity { width: 1.25em; height: .7em; }
 .forum-chronicle { border: 0; background: none; box-shadow: none; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .forum-chronicle:hover { color: #9a7d3d; }
-.forum-results th:last-child { width: 12%; }
 
 .forum-difficulty { min-height: 1.3em; }
 .forum-attempt {

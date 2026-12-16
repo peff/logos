@@ -107,8 +107,8 @@ var browserTestsDone = (async function() {
 			       uploads[1].record.continuationOf === uploads[0].record.id &&
 			       uploads[1].record.elapsed === null && continuedRuns[1].elapsed === 45000,
 			       "continuation did not reference the already shared loss"); checks++;
-			const grouped = groupScores(uploads.map(item => ({ ...item.record, pending: !item.sent })));
-			assert(grouped.length === 1 && grouped[0].completed && grouped[0].pending &&
+			const grouped = groupScores(uploads.map(item => item.record));
+			assert(grouped.length === 1 && grouped[0].completed &&
 			       grouped[0].outcome === "lost" && grouped[0].elapsed === 123000 && grouped[0].name === "Grace",
 			       "pending completion changed the original score or was not grouped"); checks++;
 		}
@@ -141,10 +141,10 @@ var browserTestsDone = (async function() {
 		assert(backfilled.length === 2 && backfilled[1].record.continuationOf === backfilled[0].record.id,
 		       "explicit backfill did not queue the loss and its completion together"); checks++;
 		const score = { id: "one", date: localDate(), name: "Ada", outcome: "lost", elapsed: 123000, generatorVersion: 1 };
-		const combined = combineScores([score, { ...score, id: "two", completed: true, pending: true, runId: 42 }]);
-		assert(combined.length === 1 && combined[0].completed && combined[0].pending && combined[0].runId === 42,
-		       "combined score lost completion, pending status, or Chronicle link"); checks++;
-		assert(!score.completed && !score.pending, "combining mutated a group score"); checks++;
+		const combined = combineScores([score, { ...score, id: "two", completed: true, runId: 42 }]);
+		assert(combined.length === 1 && combined[0].completed && combined[0].runId === 42,
+		       "combined score lost completion or Chronicle link"); checks++;
+		assert(!score.completed && score.runId === undefined, "combining mutated a group score"); checks++;
 		for (const different of [{ name: "Grace" }, { date: "19990101" }, { outcome: "won" },
 			{ elapsed: 123001 }, { elapsed: null }, { generatorVersion: 2 }]) {
 			assert(combineScores([score, { ...score, ...different }]).length === 2,
@@ -203,6 +203,8 @@ async function testForum(assert) {
 		await openDaily();
 		assert(current() === "All" && rows().length === 4, "daily entry did not combine all boards");
 		assert(rows()[0].cells[0].textContent === "Shared", "combined scores not ranked");
+		assert(rows().every(row => row.cells.length === 3), "unexpected Forum score columns");
+		assert(!doc.querySelector("#forum-menu .online-status").hidden, "offline error missing from Forum");
 		assert(doc.querySelector(".forum-groups").classList.contains("forum-groups-circular"), "All missing from circular navigation");
 		const navigation = doc.querySelector(".forum-groups");
 		const center = navigation.querySelector('[aria-current="true"]').getBoundingClientRect();

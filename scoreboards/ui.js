@@ -187,7 +187,7 @@
 			const ids = new Set(records.map(record => record.id));
 			const localRuns = new Map(uploads.map(item => [item.record.id, item.runId]));
 			const entries = records.concat(uploads.filter(item => !ids.has(item.record.id))
-				.map(item => ({ ...item.record, pending: !item.sent })));
+				.map(item => item.record));
 			return groupScores(entries.filter(r => r.date === date))
 				.map(record => ({ ...record, runId: localRuns.get(record.id) }));
 		}))).flat();
@@ -196,7 +196,7 @@
 		for (const record of (selected === "all" ? combineScores(scores) : scores).sort(compareScores)) {
 			const row = document.createElement("tr");
 			for (const text of [record.name, record.outcome === "won" ? "Win" : "Loss",
-				record.elapsed === null ? "" : formatTime(record.elapsed), ""]) {
+				record.elapsed === null ? "" : formatTime(record.elapsed)]) {
 				const cell = document.createElement("td"); cell.textContent = text; row.append(cell);
 			}
 			if (record.completed) {
@@ -208,10 +208,6 @@
 					'<use href="#infinity-shape"/></svg>';
 				row.children[1].append(completion);
 			}
-			const pending = document.createElement("span");
-			pending.textContent = "Awaiting sync";
-			pending.hidden = !record.pending;
-			row.lastElementChild.append(pending);
 			if (record.elapsed === null) {
 				row.children[2].title = "Untimed completion";
 				row.children[2].innerHTML = '<svg class="history-infinity" viewBox="0 0 40 20" ' +

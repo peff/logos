@@ -81,7 +81,6 @@
 				record.elapsed !== null || record.date !== original.date ||
 				record.generatorVersion !== original.generatorVersion) continue;
 			original.completed = true;
-			original.pending ||= record.pending;
 		}
 		return [...scores.values()];
 	}
@@ -96,7 +95,6 @@
 			if (!existing) scores.set(key, { ...record });
 			else {
 				existing.completed ||= record.completed;
-				existing.pending ||= record.pending;
 				existing.runId ??= record.runId;
 			}
 		}
