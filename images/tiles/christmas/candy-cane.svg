@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
   <title id="title">Candy cane</title>
   <defs>
-    <path id="cane" d="M35 88V32 A21 21 0 0 1 77 32V42H62V32 A6 6 0 0 0 50 32V88Z"/>
+    <path id="cane" d="M35 80.5V32 A21 21 0 0 1 77 32V34.5 a7.5 7.5 0 0 1 -15 0V32 A6 6 0 0 0 50 32V80.5 a7.5 7.5 0 0 1 -15 0Z"/>
     <clipPath id="cane-interior"><use href="#cane"/></clipPath>
   </defs>
   <g transform="rotate(17 50 50)" stroke-linejoin="round">
