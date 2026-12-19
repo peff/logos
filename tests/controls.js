@@ -44,6 +44,23 @@ Deno.test("control and the discard toggle combine to select the discard cursor",
 	puzzle.stopTimer();
 });
 
+Deno.test("Shift previews a supposition independently of discard mode", function() {
+	const puzzle = makePuzzle(6);
+	const cursor = document.body.dataset;
+	document.listeners.keydown({ key: "Shift", shiftKey: true });
+	assert(cursor.supposeCursor == "true" && !cursor.discardCursor);
+	document.listeners.keydown({ key: "Control", ctrlKey: true, shiftKey: true });
+	assert(cursor.supposeCursor == "true" && cursor.discardCursor == "true");
+	document.listeners.keyup({ key: "Control", shiftKey: true });
+	assert(cursor.supposeCursor == "true" && !cursor.discardCursor);
+	selectTileAction(puzzle, "remove");
+	assert(cursor.supposeCursor == "true" && cursor.discardCursor == "true");
+	document.listeners.keyup({ key: "Shift" });
+	assert(!cursor.supposeCursor && cursor.discardCursor == "true");
+	selectTileAction(puzzle, "place");
+	puzzle.stopTimer();
+});
+
 Deno.test("Control-click fallback discards with or without Alt", function() {
 	const puzzle = makePuzzle(1);
 	const slot = puzzle.rows[0].slots[0];

@@ -648,7 +648,7 @@ body[data-custom-cursor="false"] {
 	height: 0.85rem;
 }
 
-#board .possibility {
+#board .possibility, .slot-tray-symbol {
 	cursor: var(--mode-action-cursor, var(--action-cursor));
 }
 
@@ -657,6 +657,17 @@ body[data-custom-cursor="false"] {
 body[data-discard-cursor="true"] {
 	--mode-cursor: var(--discard-cursor);
 	--mode-action-cursor: var(--discard-action-cursor);
+}
+
+/* Shift starts a supposition only on tiles. Clue clicks are unchanged. */
+body[data-suppose-cursor="true"]:not([data-custom-cursor="false"]) :is(#board, #slot-tray-options) {
+	--mode-cursor: url("images/cursor-chalk.svg") 2 2, default;
+	--mode-action-cursor: url("images/cursor-chalk-active.svg") 2 2, pointer;
+}
+
+body[data-suppose-cursor="true"][data-discard-cursor="true"]:not([data-custom-cursor="false"]) :is(#board, #slot-tray-options) {
+	--mode-cursor: url("images/cursor-chalk-discard.svg") 2 2, crosshair;
+	--mode-action-cursor: url("images/cursor-chalk-discard-active.svg") 2 2, crosshair;
 }
 
 :is(#board tr, #slot-tray).pencil-conflict {
@@ -1344,6 +1355,7 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 }
 
 #slot-tray-options {
+	cursor: var(--mode-cursor, var(--default-cursor));
 	display: grid;
 	grid-template-columns: repeat(3, 80px);
 	gap: 6px;
@@ -1356,7 +1368,6 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 	border-radius: 4px;
 	background-color: var(--tile-bg);
 	color: var(--tile-fg);
-	cursor: var(--default-cursor);
 	font-family: "Logos Tiles";
 	font-size: 32px;
 	line-height: 1;

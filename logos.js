@@ -965,6 +965,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		Math.min(innerWidth * 0.0208, innerHeight * 0.0345) < 20;
 	this.showActionSelector = this.coarsePointer;
 	this.controlHeld = false;
+	this.shiftHeld = false;
 	this.timerTimeout = null;
 	this.timerStarted = null;
 	this.timerElapsed = 0;
@@ -3422,6 +3423,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			document.body.dataset.discardCursor = "true";
 		else
 			delete document.body.dataset.discardCursor;
+		if (this.shiftHeld)
+			document.body.dataset.supposeCursor = "true";
+		else
+			delete document.body.dataset.supposeCursor;
 	}
 
 	this.toggleTileAction = function() {
@@ -4463,15 +4468,22 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	document.addEventListener("fullscreenchange", function() {
 		puzzle.updateFullscreenButton();
 	});
+	function updateCursorModifier(key, held) {
+		if (key == "Control")
+			puzzle.controlHeld = held;
+		else if (key == "Shift")
+			puzzle.shiftHeld = held;
+		else
+			return;
+		puzzle.updateActionCursor();
+	}
+
 	document.addEventListener("keydown", function(ev) {
 		if (ev.key != "ArrowLeft" && ev.key != "ArrowRight") {
 			puzzle.invitation.querySelector(".invitation-accept").classList.remove("invitation-initial-focus");
 			document.querySelector("#daily-menu .modal-close").classList.remove("invitation-initial-focus");
 		}
-		if (ev.key == "Control") {
-			puzzle.controlHeld = true;
-			puzzle.updateActionCursor();
-		}
+		updateCursorModifier(ev.key, true);
 		if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey)
 			return;
 		var direction;
@@ -4526,10 +4538,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			puzzle.moveSuppose(direction);
 	});
 	document.addEventListener("keyup", function(ev) {
-		if (ev.key == "Control") {
-			puzzle.controlHeld = false;
-			puzzle.updateActionCursor();
-		}
+		updateCursorModifier(ev.key, false);
 	});
 	document.addEventListener("visibilitychange", function() {
 		puzzle.setPageHidden(document.hidden);
@@ -4549,6 +4558,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		});
 		window.addEventListener("blur", function() {
 			puzzle.controlHeld = false;
+			puzzle.shiftHeld = false;
 			puzzle.updateActionCursor();
 		});
 	}
