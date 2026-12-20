@@ -379,12 +379,23 @@ var browserTestsDone = (async function() {
 			'[data-self="' + self + '"] [data-action="suppose-enter"]');
 		await waitFor(() => fork(true) && fork(false), "separate suppositions in the roster");
 		const session = alice.puzzle.actionController;
+		const original = session.branchForPlayer();
 		function checkSupposeHistory(icon) {
 			assert(icon.matches('span[role="img"]') && icon.title == "Entered suppose mode" &&
 				icon.getAttribute("aria-label") == icon.title && icon.parentElement.title == icon.title,
 				"current supposition should show history without offering to join");
 		}
 		checkSupposeHistory(fork(true));
+		const blocked = fork(false);
+		assert(blocked.disabled && alice.getComputedStyle(blocked).opacity < 1,
+			"another supposition should be visibly disabled");
+		const rect = blocked.getBoundingClientRect();
+		const target = alice.document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+		assert(target === blocked.parentElement, "disabled button intercepted the tap");
+		target.click();
+		assert(alice.puzzle.messages.textContent.includes("Leave your current supposition") &&
+			session.branchForPlayer() === original && !session.joinRequest && alice.puzzle.rosterPeek,
+			"blocked join did not explain how to switch while preserving the current supposition");
 		alice.document.querySelector("#suppose-button").click();
 		alice.document.querySelector(".suppose-leave").click();
 		await waitFor(() => fork(false)?.matches("button:enabled") && !session.branchForPlayer(),

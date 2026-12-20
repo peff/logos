@@ -267,11 +267,6 @@ function renderRecentAction(actions, playerId, activeFork) {
 	var join = action === activeFork && action.type == "suppose-enter" &&
 		branch && action.branchId === branch.id && !branch.participants.includes(session.playerId);
 	var icon = document.createElement(join ? "button" : "span");
-	if (join) {
-		icon.type = "button";
-		icon.disabled = !session.canJoinSuppose(branch.id);
-		icon.addEventListener("click", () => session.joinSuppose(branch.id));
-	}
 	icon.className = "friends-roster-action";
 	icon.dataset.action = action.type;
 	var description;
@@ -311,7 +306,19 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.append(columns);
 		description = action.type == "pause" ? "Paused the game" : "Resumed the game";
 	}
-	if (join) description = "Join " + (session.players.find(player => player.id == playerId)?.name || "player") + "'s supposition";
+	if (join) {
+		icon.type = "button";
+		var joinStatus = session.supposeJoinStatus(branch.id);
+		icon.disabled = joinStatus != "join";
+		if (joinStatus == "leave-first") {
+			description = "Leave your current supposition before joining another.";
+			event.addEventListener("click", () => puzzle.say(description));
+		} else {
+			var name = session.players.find(player => player.id == playerId)?.name || "player";
+			description = "Join " + name + "'s supposition";
+			icon.addEventListener("click", () => session.joinSuppose(branch.id));
+		}
+	}
 	icon.title = description;
 	if (!join) icon.setAttribute("role", "img");
 	icon.setAttribute("aria-label", description);

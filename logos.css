@@ -4434,7 +4434,11 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	padding: 0;
 	cursor: pointer;
 }
-.friends-roster-event button.friends-roster-action:disabled { cursor: default; }
+.friends-roster-event button.friends-roster-action:disabled {
+	opacity: 0.5;
+	/* Let the enclosing event explain why joining is unavailable. */
+	pointer-events: none;
+}
 .friends-roster-event button.friends-roster-action:focus-visible {
 	outline: 2px solid #cfb779;
 	outline-offset: 1px;

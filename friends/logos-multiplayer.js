@@ -870,15 +870,18 @@ class MultiplayerSession {
 		}, 300));
 	}
 
-	canJoinSuppose(branchId) {
-		const branch = this.branches.get(branchId);
-		return !!(this.ready && branch && !this.branchForPlayer() && !this.joinRequest &&
-			!this.puzzle.suppose && !this.puzzle.proof && !this.puzzle.gameOver &&
-			!this.puzzle.paused && !this.replay);
+	supposeJoinStatus(branchId) {
+		if (!this.ready || !this.branches.has(branchId) || this.joinRequest ||
+		    this.puzzle.proof || this.puzzle.gameOver || this.puzzle.paused || this.replay)
+			return "disabled";
+		const current = this.branchForPlayer();
+		if (current && current.id !== branchId && this.puzzle.suppose)
+			return "leave-first";
+		return current || this.puzzle.suppose ? "disabled" : "join";
 	}
 
 	joinSuppose(branchId) {
-		if (!this.canJoinSuppose(branchId)) return false;
+		if (this.supposeJoinStatus(branchId) !== "join") return false;
 		this.joinRequest = branchId;
 		this.puzzle.updateSupposeControls();
 		this.sendBranchRequest({ type: "branch-join", gameId: this.gameId, branchId });
