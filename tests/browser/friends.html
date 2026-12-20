@@ -404,7 +404,34 @@ var browserTestsDone = (async function() {
 		await waitFor(() => session.branchForPlayer()?.participants.length == 2,
 			"joined the host's supposition");
 		checkSupposeHistory(fork(false));
-		alice.puzzle.leaveSuppose(true);
+		const actions = alice.document.querySelector(".suppose-actions");
+		const leave = actions.querySelector(".suppose-exit");
+		const backOut = actions.querySelector(".suppose-leave");
+		assert(leave.textContent == "Leave" && leave.offsetWidth && backOut.hidden,
+			"Leave should replace Back out at the top of a shared supposition");
+		const tentative = alice.puzzle.rows[1].slots.find(slot => !slot.single);
+		alice.puzzle.requestTileAction(tentative, tentative.value, "place");
+		await waitFor(() => alice.puzzle.suppose.assumption, "shared assumption");
+		alice.puzzle.enterSuppose();
+		await waitFor(() => alice.puzzle.suppose.parent, "nested shared supposition");
+		assert(backOut.title == "Return everyone to the enclosing supposition",
+			"Back out should explain its effect on the group");
+		for (const width of [320, 1280, 390]) {
+			alice.frameElement.style.width = width + "px";
+			await settleLayout(alice);
+			const line = parseFloat(alice.getComputedStyle(leave).lineHeight);
+			assert(backOut.offsetWidth && leave.offsetWidth && actions.scrollWidth <= actions.clientWidth &&
+				actions.offsetHeight <= Math.ceil(line),
+				"nested shared actions should fit on one line at " + width + "px");
+		}
+		alice.frameElement.style.width = "";
+		leave.click();
+		await waitFor(() => !alice.puzzle.suppose && host.document.querySelector(".suppose-exit").hidden,
+			"leaving a shared supposition");
+		assert(host.puzzle.suppose.parent && !host.document.querySelector(".suppose-leave").hidden,
+			"Leave should preserve the other player's nested supposition");
+		assert(!host.document.querySelector(".suppose-leave").title,
+			"Back out still describes a group after the other player left");
 		host.puzzle.leaveSuppose(true);
 		await waitFor(() => !session.branches.size, "both players left their suppositions");
 		const carol = await open("guest", "Carol");

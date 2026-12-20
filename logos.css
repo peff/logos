@@ -4345,8 +4345,7 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 }
 .suppose-watchers { flex: none; }
 .suppose-watchers[hidden] { display: none; }
-#suppose-controls .suppose-watchers button,
-#suppose-controls .suppose-exit {
+#suppose-controls .suppose-watchers button {
 	display: flex;
 	align-items: center;
 	gap: 0.12rem;
@@ -4361,28 +4360,6 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	touch-action: none;
 	user-select: none;
 	-webkit-touch-callout: none;
-}
-#suppose-controls .suppose-exit {
-	flex: none;
-	margin-left: -0.3rem;
-	/* Let the hit padding extend beyond the title's line box. */
-	margin-block: -0.2rem;
-	padding: 0.2rem;
-	touch-action: manipulation;
-}
-#suppose-controls .suppose-exit[hidden] { display: none; }
-.suppose-exit svg {
-	width: 0.85rem;
-	height: 0.62rem;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.6;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-#suppose-controls .suppose-exit:focus-visible {
-	outline: 2px solid #cfb779;
-	outline-offset: 1px;
 }
 #suppose-controls .suppose-watchers button::before {
 	content: "·";
@@ -4445,7 +4422,6 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 }
 
 /* Retain the final deduction without the controls for an active branch. */
-#suppose-controls.suppose-result :is(.suppose-watchers, .suppose-exit,
-	.suppose-actions) {
+#suppose-controls.suppose-result :is(.suppose-watchers, .suppose-actions) {
 	display: none;
 }

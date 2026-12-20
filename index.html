@@ -181,11 +181,6 @@
 								</button>
 								<span id="suppose-watcher-names" class="suppose-watcher-names" role="tooltip"></span>
 							</span>
-							<button class="suppose-exit" type="button" onClick="puzzle.leaveSuppose(true)" aria-label="Leave shared supposition" title="Leave this supposition without changing the group's position" hidden>
-								<svg viewBox="0 0 24 18" aria-hidden="true" focusable="false">
-									<path d="M7 4L17 14M17 4L7 14"/>
-								</svg>
-							</button>
 						</div>
 						<div class="proof-deduction suppose-assumption">Choose or discard a tile to begin your supposition.</div>
 						<div class="suppose-actions">
@@ -193,6 +188,7 @@
 							<button class="suppose-accept" type="button" onClick="puzzle.acceptSuppose()" title="Apply the moves through this step to the real board">Apply moves</button>
 							<button class="suppose-reject" type="button" onClick="puzzle.rejectSuppose()" title="Back out and commit the opposite of the initial assumption">Reject assumption</button>
 							<button class="suppose-leave" type="button" onClick="puzzle.leaveSuppose()">Back out</button>
+							<button class="suppose-exit" type="button" onClick="puzzle.leaveSuppose(true)" aria-label="Leave shared supposition" title="Leave this supposition without changing the group's position" hidden>Leave</button>
 						</div>
 					</div>
 					<button class="proof-next" type="button" onClick="puzzle.moveSuppose(1)" aria-label="Next supposed move">→</button>

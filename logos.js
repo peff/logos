@@ -3038,8 +3038,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		accept.disabled = !!state.pending || !state.parent && !!this.actionController?.replay || !state.position && !state.dismissed.length;
 		this.supposeControls.querySelector(".suppose-reject").hidden = this.hasSupposeConflict();
 		this.supposeControls.querySelector(".suppose-reject").disabled = !!state.pending || !state.parent && !!this.actionController?.replay || !state.assumption;
-		this.supposeControls.querySelector(".suppose-leave").disabled = !!state.pending;
-		this.supposeControls.querySelector(".suppose-leave").textContent = "Back out";
+		var backOut = this.supposeControls.querySelector(".suppose-leave");
+		backOut.hidden = shared && !state.parent;
+		backOut.title = shared && state.parent ? "Return everyone to the enclosing supposition" : "";
+		backOut.disabled = !!state.pending;
 		if (this.expandedSlot)
 			this.renderSlotTray();
 		for (var elem of this.hintRequest?.highlights || [])
