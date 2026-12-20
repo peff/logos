@@ -9,6 +9,11 @@
    - export/import custom sets for sharing
    - symbols are currently local in multiplayer. Consider an opt-in
      "use host's symbols" action to make discussing moves easier.
+ - multiplayer game end info
+   - rank players by contributions
+     - placement value vs discards?
+   - call out mistakes, especially the first mistake
+   - probably could use each player's history area to show stats
  - howto/help improvements
    - tips
      - ordinary puzzles solvable by deduction
