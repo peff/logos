@@ -393,7 +393,8 @@ var browserTestsDone = (async function() {
 		const target = alice.document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
 		assert(target === blocked.parentElement, "disabled button intercepted the tap");
 		target.click();
-		assert(alice.puzzle.messages.textContent.includes("Leave your current supposition") &&
+		assert(blocked.title.includes("Leave your current supposition") &&
+			alice.puzzle.messages.textContent.includes("leave one supposition before joining another") &&
 			session.branchForPlayer() === original && !session.joinRequest && alice.puzzle.rosterPeek,
 			"blocked join did not explain how to switch while preserving the current supposition");
 		alice.document.querySelector("#suppose-button").click();

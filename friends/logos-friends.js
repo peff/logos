@@ -312,7 +312,8 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.disabled = joinStatus != "join";
 		if (joinStatus == "leave-first") {
 			description = "Leave your current supposition before joining another.";
-			event.addEventListener("click", () => puzzle.say(description));
+			event.addEventListener("click", () =>
+				puzzle.say("Even the oracle must leave one supposition before joining another."));
 		} else {
 			var name = session.players.find(player => player.id == playerId)?.name || "player";
 			description = "Join " + name + "'s supposition";
