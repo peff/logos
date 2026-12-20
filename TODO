@@ -9,6 +9,8 @@
    - export/import custom sets for sharing
    - symbols are currently local in multiplayer. Consider an opt-in
      "use host's symbols" action to make discussing moves easier.
+ - single player game end info
+   - could/should we show something in the logo area? Reveal difficulty?
  - multiplayer game end info
    - rank players by contributions
      - placement value vs discards?
