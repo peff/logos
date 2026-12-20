@@ -264,7 +264,8 @@ function renderRecentAction(actions, playerId, activeFork) {
 	var event = document.createElement("span");
 	event.className = "friends-roster-event";
 	var branch = session?.branchForPlayer(playerId);
-	var join = action === activeFork && action.type == "suppose-enter" && action.branchId === branch?.id;
+	var join = action === activeFork && action.type == "suppose-enter" &&
+		branch && action.branchId === branch.id && !branch.participants.includes(session.playerId);
 	var icon = document.createElement(join ? "button" : "span");
 	if (join) {
 		icon.type = "button";

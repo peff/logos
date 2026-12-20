@@ -372,6 +372,30 @@ var browserTestsDone = (async function() {
 			buttonTop) < 1, "closing the proof moved the buttons");
 		assert(alice.getComputedStyle(alice.document.querySelector('#friends-roster')).display != "none",
 			"closing the proof did not restore the roster");
+		host.puzzle.enterSuppose();
+		alice.puzzle.enterSuppose();
+		alice.puzzle.showRoster();
+		const fork = self => players(alice).querySelector(
+			'[data-self="' + self + '"] [data-action="suppose-enter"]');
+		await waitFor(() => fork(true) && fork(false), "separate suppositions in the roster");
+		const session = alice.puzzle.actionController;
+		function checkSupposeHistory(icon) {
+			assert(icon.matches('span[role="img"]') && icon.title == "Entered suppose mode" &&
+				icon.getAttribute("aria-label") == icon.title && icon.parentElement.title == icon.title,
+				"current supposition should show history without offering to join");
+		}
+		checkSupposeHistory(fork(true));
+		alice.document.querySelector("#suppose-button").click();
+		alice.document.querySelector(".suppose-leave").click();
+		await waitFor(() => fork(false)?.matches("button:enabled") && !session.branchForPlayer(),
+			"leaving enables joining another supposition");
+		fork(false).click();
+		await waitFor(() => session.branchForPlayer()?.participants.length == 2,
+			"joined the host's supposition");
+		checkSupposeHistory(fork(false));
+		alice.puzzle.leaveSuppose(true);
+		host.puzzle.leaveSuppose(true);
+		await waitFor(() => !session.branches.size, "both players left their suppositions");
 		const carol = await open("guest", "Carol");
 		await waitFor(() => [host, alice, bob, carol].every(app => players(app).children.length == 4),
 			"four-player roster");
