@@ -3039,8 +3039,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.supposeControls.querySelector(".suppose-reject").hidden = this.hasSupposeConflict();
 		this.supposeControls.querySelector(".suppose-reject").disabled = !!state.pending || !state.parent && !!this.actionController?.replay || !state.assumption;
 		var backOut = this.supposeControls.querySelector(".suppose-leave");
-		backOut.hidden = shared && !state.parent;
-		backOut.title = shared && state.parent ? "Return everyone to the enclosing supposition" : "";
+		backOut.title = !shared ? "" : state.parent ? "Return everyone to the enclosing supposition" :
+			"Return everyone to the real board with no changes";
 		backOut.disabled = !!state.pending;
 		if (this.expandedSlot)
 			this.renderSlotTray();
@@ -3181,8 +3181,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.closeProof();
 		this.clearHint();
 		this.clearSupposeResult();
-		if (this.actionController?.ready && !this.actionController.updatingBranches && this.suppose)
-			return this.actionController.requestBranchAction({ type: !all && this.suppose.parent ? "back-out" : "leave" });
+		if (this.actionController?.ready && !this.actionController.updatingBranches && this.suppose) {
+			var shared = this.actionController.branchForPlayer()?.participants.length > 1;
+			return this.actionController.requestBranchAction({
+				type: !all && (this.suppose.parent || shared) ? "back-out" : "leave"
+			});
+		}
 		this.cancelSupposeRewind();
 		if (!this.suppose || this.suppose.pending && !all)
 			return;

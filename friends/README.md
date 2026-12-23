@@ -115,11 +115,11 @@ before joining another one.
 Participants are equals: tentative moves, clue dismissals, history navigation,
 nesting, and conflict rewinds all change one shared state. **Apply moves** and
 **Reject** resolve it for everyone (or keep/reject an inner supposition into
-its parent). **Back out** abandons the current nested supposition for everyone,
-returning to its parent just as in local play. **Leave** exits the group at
-any depth without changing the others' position. At the outermost level,
-**Leave** replaces **Back out** while the supposition is shared.
-The branch survives until its last participant leaves or disconnects.
+its parent). **Back out** discards the current level for everyone. It returns
+the group to the enclosing supposition or, at the outermost level, to the
+real board without applying any changes. **Leave** exits the group at any
+depth without changing the others' position. The branch closes when its
+last participant leaves or disconnects.
 
 The eye beside **Suppose** identifies a shared group. Hover or press and hold
 for a compact roster of the other participants, with a dot beside each name

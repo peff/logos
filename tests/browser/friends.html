@@ -408,8 +408,9 @@ var browserTestsDone = (async function() {
 		const actions = alice.document.querySelector(".suppose-actions");
 		const leave = actions.querySelector(".suppose-exit");
 		const backOut = actions.querySelector(".suppose-leave");
-		assert(leave.textContent == "Leave" && leave.offsetWidth && backOut.hidden,
-			"Leave should replace Back out at the top of a shared supposition");
+		assert(leave.textContent == "Leave" && leave.offsetWidth && backOut.offsetWidth &&
+			backOut.title == "Return everyone to the real board with no changes",
+			"top-level shared supposition should offer both Leave and Back out");
 		const tentative = alice.puzzle.rows[1].slots.find(slot => !slot.single);
 		alice.puzzle.requestTileAction(tentative, tentative.value, "place");
 		await waitFor(() => alice.puzzle.suppose.assumption, "shared assumption");

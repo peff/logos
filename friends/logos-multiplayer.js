@@ -783,9 +783,14 @@ class MultiplayerSession {
 						changed = true;
 					}
 				}
-			} else if (action.type == "back-out" && state.parent) {
-				model.suppose = state.parent;
-				changed = true;
+			} else if (action.type == "back-out") {
+				if (state.parent) {
+					model.suppose = state.parent;
+					changed = true;
+				} else {
+					result.accepted = true;
+					this.closeBranch(branch);
+				}
 			} else if (action.type == "navigate" && Number.isInteger(action.position) &&
 			           action.position >= 0 && action.position < state.history.length) {
 				model.moveSuppose(action.position - state.position);

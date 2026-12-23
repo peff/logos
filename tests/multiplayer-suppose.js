@@ -343,7 +343,7 @@ Deno.test("branch participants share hover highlights without leaking to other v
 			const move = wrongMove(owner.puzzle);
 			owner.puzzle.requestTileAction(move.slot, move.value, "remove");
 			assert(owner.session.hoverForPlayer("bob")?.clue === clue, "branch update cleared watcher hover");
-			watcher.puzzle.leaveSuppose();
+			watcher.puzzle.leaveSuppose(true);
 			assert(!owner.session.hoverForPlayer("bob"), "departed watcher kept a branch highlight");
 			assert(!watcher.session.hoverForPlayer(owner.session.playerId), "leaving exposed branch highlights");
 			watcher.session.requestHover(target);
@@ -351,7 +351,6 @@ Deno.test("branch participants share hover highlights without leaking to other v
 			host.session.receive("bob", { type: "hover", gameId: host.session.gameId, branchId, target: { clue } });
 			assert(owner.session.hoverForPlayer("bob")?.value === 2, "stale branch hover was accepted");
 			owner.puzzle.leaveSuppose();
-			other.puzzle.leaveSuppose();
 			for (const game of [host, guest, watcher, outsider]) {
 				assert(!game.session.hoverForPlayer(owner.session.playerId), "closing branch retained owner hover");
 				assert(!game.session.hoverForPlayer(other.session.playerId), "closing branch retained watcher hover");
@@ -1343,7 +1342,7 @@ Deno.test("equal participants share moves, navigation, nesting and resolution", 
 			await third.puzzle.acceptSuppose();
 			same();
 			assert(!peer.puzzle.suppose.parent && peer.puzzle.suppose.position === 2);
-			creator.puzzle.leaveSuppose();
+			creator.puzzle.leaveSuppose(true);
 			assert(!creator.puzzle.suppose && peer.puzzle.suppose && third.puzzle.suppose);
 			assert(peer.session.branchForPlayer().participants.length === 2);
 			await peer.puzzle.acceptSuppose();
@@ -1389,10 +1388,12 @@ Deno.test("watching requires the shared board and survives resync and late joins
 		host.session.receive("alice", { type: "command", gameId: host.session.gameId,
 			commandId: "watcher-edit", expectedRevision: 0, action });
 		assert(host.session.revision === 0 && !!guest.session.branchForPlayer(), "watcher sent a shared edit");
-		host.puzzle.leaveSuppose();
+		const beforeBackOut = boardState(host.puzzle);
 		guest.puzzle.leaveSuppose();
-		late.puzzle.leaveSuppose();
-		assert(!guest.puzzle.suppose && !late.puzzle.suppose && !host.session.branches.size);
+		for (const game of [host, guest, late]) {
+			assert(!game.puzzle.suppose && !game.session.branches.size);
+			assert(game.session.revision === 0 && boardState(game.puzzle) === beforeBackOut);
+		}
 		assert(!guest.session.joinSuppose(branchId), "historical fork remained joinable");
 		host.session.receive("alice", { type: "branch-join", gameId: host.session.gameId, branchId });
 		assert(!host.session.branches.size, "stale request resurrected a branch");
@@ -1572,7 +1573,7 @@ Deno.test("moves made before branch registration reach watchers and stale update
 		assert(update && host.session.branches.get(branchId).snapshot.position === 1);
 		host.session.joinSuppose(branchId);
 		assert(host.puzzle.suppose.position === 1);
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.leaveSuppose(true);
 		while (outbound.length) host.session.receive("alice", outbound.shift());
 		assert(host.puzzle.suppose, "creator departure closed the branch");
 		host.puzzle.leaveSuppose();
@@ -1636,7 +1637,7 @@ Deno.test("a delayed leave acknowledgment does not reopen the watched view", fun
 		guest.session.joinSuppose(host.session.branchForPlayer().id);
 		const requests = [];
 		guest.session.connectHost(message => requests.push(message));
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.leaveSuppose(true);
 		assert(!guest.puzzle.suppose);
 		const move = wrongMove(host.puzzle);
 		host.puzzle.requestTileAction(move.slot, move.value, "remove");
@@ -1687,7 +1688,7 @@ Deno.test("Suppose hints stay local, mark shared assistance, and follow branch c
 		assert(host.puzzle.proof && !p.proof);
 		host.puzzle.closeProof();
 		assert(host.puzzle.suppose);
-		p.leaveSuppose();
+		p.leaveSuppose(true);
 		host.puzzle.hint(3);
 		assert(host.puzzle.proof);
 		const real = p.rows[2].slots[0];
