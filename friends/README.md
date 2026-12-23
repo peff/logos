@@ -109,8 +109,9 @@ private branches.
 
 From the shared board, click a player's active fork tile to join their
 supposition. Every participant has a fork tile leading to the same branch;
-historical forks are not join links. You must leave your current supposition
-before joining another one.
+historical forks are not join links. While in a supposition, click your own
+active fork or another participant's to return to the supposition panel.
+Leave your current supposition before joining another one.
 
 Participants are equals: tentative moves, clue dismissals, history navigation,
 nesting, and conflict rewinds all change one shared state. **Apply moves** and

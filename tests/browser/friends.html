@@ -380,12 +380,16 @@ var browserTestsDone = (async function() {
 		await waitFor(() => fork(true) && fork(false), "separate suppositions in the roster");
 		const session = alice.puzzle.actionController;
 		const original = session.branchForPlayer();
-		function checkSupposeHistory(icon) {
-			assert(icon.matches('span[role="img"]') && icon.title == "Entered suppose mode" &&
+		function showSupposition(icon) {
+			const state = alice.puzzle.suppose;
+			assert(icon.matches("button:enabled") && icon.title == "Show supposition" &&
 				icon.getAttribute("aria-label") == icon.title && icon.parentElement.title == icon.title,
-				"current supposition should show history without offering to join");
+				"current fork should offer to show the supposition");
+			icon.click();
+			assert(!alice.puzzle.rosterPeek && alice.puzzle.supposeControls.offsetWidth &&
+				alice.puzzle.suppose === state && !session.joinRequest,
+				"current fork should return to the same supposition");
 		}
-		checkSupposeHistory(fork(true));
 		const blocked = fork(false);
 		assert(blocked.disabled && alice.getComputedStyle(blocked).opacity < 1,
 			"another supposition should be visibly disabled");
@@ -397,14 +401,15 @@ var browserTestsDone = (async function() {
 			alice.puzzle.messages.textContent.includes("leave one supposition before joining another") &&
 			session.branchForPlayer() === original && !session.joinRequest && alice.puzzle.rosterPeek,
 			"blocked join did not explain how to switch while preserving the current supposition");
-		alice.document.querySelector("#suppose-button").click();
+		showSupposition(fork(true));
 		alice.document.querySelector(".suppose-leave").click();
 		await waitFor(() => fork(false)?.matches("button:enabled") && !session.branchForPlayer(),
 			"leaving enables joining another supposition");
 		fork(false).click();
 		await waitFor(() => session.branchForPlayer()?.participants.length == 2,
 			"joined the host's supposition");
-		checkSupposeHistory(fork(false));
+		alice.puzzle.showRoster();
+		showSupposition(fork(false));
 		const actions = alice.document.querySelector(".suppose-actions");
 		const leave = actions.querySelector(".suppose-exit");
 		const backOut = actions.querySelector(".suppose-leave");
