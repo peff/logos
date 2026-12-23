@@ -124,7 +124,7 @@ Deno.test("custom symbols refresh active suppositions and survive daily returns"
 		puzzle.symbolSets.Custom = customConfig();
 		puzzle.setTileSet("custom");
 		assert(puzzle.suppose === suppose && slot.singleElem.textContent == Logos.symbolRows.math.symbols[wrong]);
-		puzzle.leaveSuppose(true);
+		puzzle.leaveSuppose();
 		puzzle.saveDailyReturn();
 		puzzle.newGame("20261031", true, true);
 		puzzle.setTileSet("classic");

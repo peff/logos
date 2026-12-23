@@ -517,7 +517,7 @@ Deno.test("Hint advances in three clicks and restores covered explanations first
 		assert(puzzle.hintRequest !== previous && puzzle.hintRequest.stage === 1,
 		       "a changed branch reused an obsolete hint");
 		puzzle.clearHint();
-		puzzle.leaveSuppose(true);
+		puzzle.leaveSuppose();
 		puzzle.hint();
 		assert(puzzle.proof && !puzzle.suppose && !puzzle.supposeButton.disabled);
 		puzzle.showSupposeView();

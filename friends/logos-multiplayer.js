@@ -600,15 +600,11 @@ class MultiplayerSession {
 		return [...this.branches.values()].find(branch => branch.participants.includes(id));
 	}
 
-	supposeChanged(active) {
+	startBranch() {
 		if (!this.ready || this.seed === null || this.updatingBranches) return;
-		if (!active && this.viewingBranch) this.leavingBranch = true;
-		const message = { type: "suppose", gameId: this.gameId, active };
-		if (active) {
-			message.branchId = this.playerId + ":" + this.nextBranch++;
-			this.startingBranch = message.branchId;
-		}
-		this.sendBranchRequest(message);
+		this.startingBranch = this.playerId + ":" + this.nextBranch++;
+		this.sendBranchRequest({ type: "suppose", gameId: this.gameId,
+			active: true, branchId: this.startingBranch });
 		if (this.role == "host") this.startingBranch = null;
 	}
 
@@ -703,9 +699,7 @@ class MultiplayerSession {
 			command.action = { ...action, autoDismissClues: this.puzzle.autoDismissClues };
 		if (action.type == "leave") {
 			this.leavingBranch = true;
-			this.updatingBranches = true;
-			try { this.puzzle.leaveSuppose(true); }
-			finally { this.updatingBranches = false; }
+			this.puzzle.clearSuppose();
 		}
 		this.sendBranchRequest(command);
 		return true;
@@ -990,7 +984,7 @@ class MultiplayerSession {
 					this.puzzle.restoreSuppose(state);
 				}
 			} else if (this.viewingBranch) {
-				this.puzzle.leaveSuppose(true);
+				this.puzzle.clearSuppose();
 				this.viewingBranch = null;
 				this.leavingBranch = false;
 				if (this.pendingSuppose) delete this.pendingSuppose.state.pending;
@@ -1124,7 +1118,7 @@ class MultiplayerSession {
 		delete pending.state.pending;
 		if (this.puzzle.suppose === pending.state) {
 			if (accepted)
-				this.puzzle.leaveSuppose(true);
+				this.puzzle.clearSuppose();
 			else {
 				this.puzzle.renderSuppose();
 				this.puzzle.say("Moves not applied. Your supposition is saved; try again later.");

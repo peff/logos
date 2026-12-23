@@ -402,7 +402,7 @@ var browserTestsDone = (async function() {
 			session.branchForPlayer() === original && !session.joinRequest && alice.puzzle.rosterPeek,
 			"blocked join did not explain how to switch while preserving the current supposition");
 		showSupposition(fork(true));
-		alice.document.querySelector(".suppose-leave").click();
+		alice.document.querySelector(".suppose-back-out").click();
 		await waitFor(() => fork(false)?.matches("button:enabled") && !session.branchForPlayer(),
 			"leaving enables joining another supposition");
 		fork(false).click();
@@ -411,8 +411,8 @@ var browserTestsDone = (async function() {
 		alice.puzzle.showRoster();
 		showSupposition(fork(false));
 		const actions = alice.document.querySelector(".suppose-actions");
-		const leave = actions.querySelector(".suppose-exit");
-		const backOut = actions.querySelector(".suppose-leave");
+		const leave = actions.querySelector(".suppose-leave");
+		const backOut = actions.querySelector(".suppose-back-out");
 		function checkParticipants() {
 			const eye = alice.document.querySelector(".suppose-watchers button");
 			const list = alice.document.querySelector(".suppose-watcher-names");
@@ -451,13 +451,13 @@ var browserTestsDone = (async function() {
 		}
 		alice.frameElement.style.width = "";
 		leave.click();
-		await waitFor(() => !alice.puzzle.suppose && host.document.querySelector(".suppose-exit").hidden,
+		await waitFor(() => !alice.puzzle.suppose && host.document.querySelector(".suppose-leave").hidden,
 			"leaving a shared supposition");
-		assert(host.puzzle.suppose.parent && !host.document.querySelector(".suppose-leave").hidden,
+		assert(host.puzzle.suppose.parent && !host.document.querySelector(".suppose-back-out").hidden,
 			"Leave should preserve the other player's nested supposition");
-		assert(!host.document.querySelector(".suppose-leave").title,
+		assert(!host.document.querySelector(".suppose-back-out").title,
 			"Back out still describes a group after the other player left");
-		host.puzzle.leaveSuppose(true);
+		host.puzzle.leaveSuppose();
 		await waitFor(() => !session.branches.size, "both players left their suppositions");
 		const carol = await open("guest", "Carol");
 		await waitFor(() => [host, alice, bob, carol].every(app => players(app).children.length == 4),

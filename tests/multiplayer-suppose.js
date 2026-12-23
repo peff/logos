@@ -67,11 +67,11 @@ Deno.test("multiplayer suppositions stay private and incorporate shared moves wh
 		assert(p.suppose.parent == root, "shared update closed a private branch");
 		assert(!(root.domains[row][move.value] & (1 << column)));
 		assert(move.slot.row.elem.classList.contains("pencil-conflict"), "conflict was not highlighted");
-		p.leaveSuppose();
+		p.backOutSuppose();
 		p.moveSuppose(-1);
 		assert(!(root.domains[row][move.value] & (1 << column)), "rewind resurrected a shared discard");
 		assert(!move.slot.row.elem.classList.contains("pencil-conflict"));
-		p.leaveSuppose();
+		p.backOutSuppose();
 		assert(boardState(p) == boardState(host.puzzle));
 	} finally {
 		stopAll(host, guest);
@@ -209,7 +209,7 @@ Deno.test("branch application retains and locks the exploration until its own ac
 		p.requestTileAction(b.slot, b.value, "remove");
 		p.moveSuppose(-1);
 		p.rejectSuppose();
-		p.leaveSuppose();
+		p.backOutSuppose();
 		assert(commands.length == 1 && branch.position == 1 && branch.history.length == 2);
 		assert(p.supposeControls.querySelector(".suppose-accept").disabled);
 		const move = wrongMove(host.puzzle, 2);
@@ -306,7 +306,7 @@ Deno.test("private suppositions clear outgoing hover but still receive other pla
 			assert(!other.session.hoverForPlayer(explorer.session.playerId), "private hover escaped");
 			other.session.requestHover(target);
 			assert(explorer.session.hovers.has(other.session.playerId), "incoming highlight was suppressed");
-			explorer.puzzle.leaveSuppose();
+			explorer.puzzle.backOutSuppose();
 			explorer.session.requestHover(target);
 			assert(other.session.hovers.has(explorer.session.playerId), "hover did not resume");
 		}
@@ -343,14 +343,14 @@ Deno.test("branch participants share hover highlights without leaking to other v
 			const move = wrongMove(owner.puzzle);
 			owner.puzzle.requestTileAction(move.slot, move.value, "remove");
 			assert(owner.session.hoverForPlayer("bob")?.clue === clue, "branch update cleared watcher hover");
-			watcher.puzzle.leaveSuppose(true);
+			watcher.puzzle.leaveSuppose();
 			assert(!owner.session.hoverForPlayer("bob"), "departed watcher kept a branch highlight");
 			assert(!watcher.session.hoverForPlayer(owner.session.playerId), "leaving exposed branch highlights");
 			watcher.session.requestHover(target);
 			assert(owner.session.hoverForPlayer("bob")?.value === 2, "shared-board pointing no longer reaches suppositions");
 			host.session.receive("bob", { type: "hover", gameId: host.session.gameId, branchId, target: { clue } });
 			assert(owner.session.hoverForPlayer("bob")?.value === 2, "stale branch hover was accepted");
-			owner.puzzle.leaveSuppose();
+			owner.puzzle.backOutSuppose();
 			for (const game of [host, guest, watcher, outsider]) {
 				assert(!game.session.hoverForPlayer(owner.session.playerId), "closing branch retained owner hover");
 				assert(!game.session.hoverForPlayer(other.session.playerId), "closing branch retained watcher hover");
@@ -524,7 +524,7 @@ Deno.test("conflicting shared placements stay visible and later moves survive ba
 		guest.session.receiveSync(host.session.syncMessage());
 		const slot = p.rows[row].slots[column];
 		assert(slot.singleElem.classList.contains("suppose-conflict"), "resync lost the conflicting tile");
-		p.leaveSuppose();
+		p.backOutSuppose();
 		assert(slot.single && !slot.singleElem.hidden);
 		assert(!slot.singleElem.classList.contains("suppose-conflict"));
 		assert(boardState(p) == boardState(host.puzzle));
@@ -734,7 +734,7 @@ Deno.test("suppose activity logs outer transitions and survives resync and late 
 		for (const game of [host, guest, late])
 			assert(JSON.stringify(actions(game)) === '["suppose-enter"]',
 			       "private moves, nesting or resync added log entries");
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.backOutSuppose();
 		for (const game of [host, guest, late])
 			assert(JSON.stringify(actions(game)) === '["suppose-enter","suppose-leave"]');
 		assert(host.session.revision === 0, "presence changed the board revision");
@@ -743,7 +743,7 @@ Deno.test("suppose activity logs outer transitions and survives resync and late 
 		host.session.receive("unknown", { type: "suppose", gameId: host.session.gameId, active: true });
 		assert(actions(host).length === 2, "duplicate or stale presence was logged");
 		host.puzzle.enterSuppose();
-		host.puzzle.leaveSuppose();
+		host.puzzle.backOutSuppose();
 		for (const game of [host, guest, late])
 			assert(game.session.recentActions.get("host").slice(-2).map(a => a.type).join() ===
 			       "suppose-enter,suppose-leave");
@@ -794,7 +794,7 @@ Deno.test("rejected suppose applications do not log departure", async function()
 		assert(guest.puzzle.suppose && !guest.puzzle.suppose.pending);
 		for (const game of [host, guest])
 			assert(game.session.recentActions.get("alice").map(a => a.type).join() === "suppose-enter");
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.backOutSuppose();
 		assert(host.session.recentActions.get("alice").at(-1).type === "suppose-leave");
 	} finally {
 		host.puzzle.proof = null;
@@ -883,7 +883,7 @@ Deno.test("suppose replay blocks shared edits but permits pointing and private e
 		host.session.advanceSupposeReplay();
 		assert(!host.session.replay && host.session.revision === 2);
 		assert(host.puzzle.suppose, "another player's replay closed private exploration");
-		host.puzzle.leaveSuppose();
+		host.puzzle.backOutSuppose();
 		assert(host.session.requestTileAction(move.slot, move.value, "remove"));
 	} finally {
 		stopAll(host, guest);
@@ -1136,13 +1136,13 @@ Deno.test("leaving cancels branch rewind while resync follows the host animation
 			p.rewindSupposeConflict();
 			assert(p.suppose.position === 1 && guest.session.branchForPlayer().rewinding);
 			if (exit === "resync") guest.session.requestSync();
-			else if (exit === "leave") p.leaveSuppose();
+			else if (exit === "leave") p.backOutSuppose();
 			else host.session.start(0x12345678);
 			assert(p.supposeRewindTimer === null);
 			const state = p.suppose;
 			await timers.tick(350);
 			assert(p.suppose === state && (!state || state.position === (exit === "resync" ? 0 : 1)));
-			p.leaveSuppose();
+			p.backOutSuppose();
 		}
 	} finally {
 		stopAll(host, guest);
@@ -1264,26 +1264,26 @@ Deno.test("Back out abandons a nested branch while leaving the group preserves i
 		bob.puzzle.enterSuppose();
 		const abandoned = wrongMove(bob.puzzle, 2);
 		bob.puzzle.requestTileAction(abandoned.slot, abandoned.value, "remove");
-		alice.puzzle.leaveSuppose();
+		alice.puzzle.backOutSuppose();
 		assert(alice.puzzle.suppose && !bob.puzzle.suppose.parent && bob.puzzle.suppose.position === 1,
 		       "Back out did not return the group to the enclosing branch");
 		assert(bob.session.branchForPlayer().participants.length === 2);
 		const column = abandoned.slot.row.slots.indexOf(abandoned.slot);
 		assert(bob.puzzle.suppose.domains[2][abandoned.value] & (1 << column),
 		       "Back out retained the abandoned deductions");
-		assert(!alice.puzzle.supposeControls.querySelector(".suppose-exit").hidden);
+		assert(!alice.puzzle.supposeControls.querySelector(".suppose-leave").hidden);
 		bob.puzzle.enterSuppose();
 		const b = wrongMove(bob.puzzle, 1);
 		bob.puzzle.requestTileAction(b.slot, b.value, "place");
-		alice.puzzle.leaveSuppose(true);
+		alice.puzzle.leaveSuppose();
 		assert(!alice.puzzle.suppose && bob.puzzle.suppose.parent && bob.puzzle.suppose.position === 1);
 		assert(bob.puzzle.supposeControls.querySelector(".proof-position").textContent === "· Step 1.1");
 		assert(bob.puzzle.supposeControls.querySelector(".suppose-watchers").hidden);
-		assert(bob.puzzle.supposeControls.querySelector(".suppose-exit").hidden);
+		assert(bob.puzzle.supposeControls.querySelector(".suppose-leave").hidden);
 		alice.session.joinSuppose(id);
 		assert(bob.puzzle.supposeControls.querySelector(".proof-position").textContent === "· Step 1.1");
-		assert(!bob.puzzle.supposeControls.querySelector(".suppose-exit").hidden);
-		alice.puzzle.leaveSuppose(true);
+		assert(!bob.puzzle.supposeControls.querySelector(".suppose-leave").hidden);
+		alice.puzzle.leaveSuppose();
 		bob.puzzle.rejectSuppose();
 		assert(!bob.puzzle.suppose.parent && bob.puzzle.suppose.position === 2);
 		assert(host.session.revision === 0, "nested rejection affected the shared board");
@@ -1342,7 +1342,7 @@ Deno.test("equal participants share moves, navigation, nesting and resolution", 
 			await third.puzzle.acceptSuppose();
 			same();
 			assert(!peer.puzzle.suppose.parent && peer.puzzle.suppose.position === 2);
-			creator.puzzle.leaveSuppose(true);
+			creator.puzzle.leaveSuppose();
 			assert(!creator.puzzle.suppose && peer.puzzle.suppose && third.puzzle.suppose);
 			assert(peer.session.branchForPlayer().participants.length === 2);
 			await peer.puzzle.acceptSuppose();
@@ -1366,7 +1366,7 @@ Deno.test("watching requires the shared board and survives resync and late joins
 		const branchId = host.session.branchForPlayer().id;
 		guest.puzzle.enterSuppose();
 		assert(!guest.session.joinSuppose(branchId), "watching replaced a private branch");
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.backOutSuppose();
 		host.puzzle.togglePause();
 		assert(!guest.session.joinSuppose(branchId));
 		host.puzzle.togglePause();
@@ -1389,7 +1389,7 @@ Deno.test("watching requires the shared board and survives resync and late joins
 			commandId: "watcher-edit", expectedRevision: 0, action });
 		assert(host.session.revision === 0 && !!guest.session.branchForPlayer(), "watcher sent a shared edit");
 		const beforeBackOut = boardState(host.puzzle);
-		guest.puzzle.leaveSuppose();
+		guest.puzzle.backOutSuppose();
 		for (const game of [host, guest, late]) {
 			assert(!game.puzzle.suppose && !game.session.branches.size);
 			assert(game.session.revision === 0 && boardState(game.puzzle) === beforeBackOut);
@@ -1516,7 +1516,7 @@ Deno.test("watched branch membership closes on rejection, disconnect and replace
 				host.session.removePeer("alice");
 				assert(third.puzzle.suppose && third.session.branchForPlayer().participants.length === 1,
 				       "creator departure closed the shared branch");
-				third.puzzle.leaveSuppose();
+				third.puzzle.backOutSuppose();
 			}
 			assert(!third.puzzle.suppose && !third.session.viewingBranch && !host.session.branches.size);
 		}
@@ -1541,7 +1541,7 @@ Deno.test("pending watch requests block private entry until the host replies", f
 		assert(guest.session.joinRequest === branchId, "an unrelated branch update acknowledged the join");
 		guest.puzzle.enterSuppose();
 		assert(!guest.puzzle.suppose, "private entry raced with joining");
-		host.puzzle.leaveSuppose();
+		host.puzzle.backOutSuppose();
 		host.session.receive("alice", request);
 		assert(!guest.session.joinRequest && !guest.puzzle.suppose);
 		guest.puzzle.enterSuppose();
@@ -1573,10 +1573,10 @@ Deno.test("moves made before branch registration reach watchers and stale update
 		assert(update && host.session.branches.get(branchId).snapshot.position === 1);
 		host.session.joinSuppose(branchId);
 		assert(host.puzzle.suppose.position === 1);
-		guest.puzzle.leaveSuppose(true);
+		guest.puzzle.leaveSuppose();
 		while (outbound.length) host.session.receive("alice", outbound.shift());
 		assert(host.puzzle.suppose, "creator departure closed the branch");
-		host.puzzle.leaveSuppose();
+		host.puzzle.backOutSuppose();
 		assert(!host.puzzle.suppose && !host.session.branches.size);
 		host.session.receive("alice", update);
 		assert(!host.session.branches.size, "stale update resurrected a branch");
@@ -1627,6 +1627,27 @@ Deno.test("client snapshots cannot overwrite host-owned branch history", functio
 	}
 });
 
+Deno.test("backing out of a new private branch does not wait for pending moves", function() {
+	const host = makeSession("host", "host"), guest = makeSession("guest", "alice");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	try {
+		host.session.start(0x12345678);
+		network.addGuest(guest.session);
+		const requests = [];
+		guest.session.connectHost(message => requests.push(message));
+		guest.puzzle.enterSuppose();
+		const move = wrongMove(guest.puzzle);
+		guest.puzzle.requestTileAction(move.slot, move.value, "remove");
+		guest.puzzle.backOutSuppose();
+		for (const message of requests.splice(0)) host.session.receive("alice", message);
+		assert(!guest.puzzle.suppose, "still waiting for the tentative move");
+		for (const message of requests) host.session.receive("alice", message);
+		assert(!host.session.branches.size && !guest.session.leavingBranch);
+	} finally {
+		stopAll(host, guest);
+	}
+});
+
 Deno.test("a delayed leave acknowledgment does not reopen the watched view", function() {
 	const host = makeSession("host", "host"), guest = makeSession("guest", "alice");
 	const network = new InMemoryMultiplayerNetwork(host.session);
@@ -1637,7 +1658,7 @@ Deno.test("a delayed leave acknowledgment does not reopen the watched view", fun
 		guest.session.joinSuppose(host.session.branchForPlayer().id);
 		const requests = [];
 		guest.session.connectHost(message => requests.push(message));
-		guest.puzzle.leaveSuppose(true);
+		guest.puzzle.leaveSuppose();
 		assert(!guest.puzzle.suppose);
 		const move = wrongMove(host.puzzle);
 		host.puzzle.requestTileAction(move.slot, move.value, "remove");
@@ -1688,7 +1709,7 @@ Deno.test("Suppose hints stay local, mark shared assistance, and follow branch c
 		assert(host.puzzle.proof && !p.proof);
 		host.puzzle.closeProof();
 		assert(host.puzzle.suppose);
-		p.leaveSuppose(true);
+		p.leaveSuppose();
 		host.puzzle.hint(3);
 		assert(host.puzzle.proof);
 		const real = p.rows[2].slots[0];

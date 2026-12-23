@@ -31,7 +31,7 @@ Deno.test("opening analysis preserves nested suppositions and their history", fu
 		assert(!other.elem.classList.contains("suppose-placed"));
 		puzzle.moveSuppose(1);
 		assert(other.elem.classList.contains("suppose-placed"));
-		puzzle.leaveSuppose();
+		puzzle.backOutSuppose();
 		assert(puzzle.suppose === parent && slot.elem.classList.contains("suppose-placed"));
 		assert(JSON.stringify(puzzle.positionSnapshot()) === before);
 	} finally {
@@ -62,7 +62,7 @@ Deno.test("supposing keeps real moves and clue states intact until backed out", 
 	assert(puzzle.suppose.assumption.symbol == wrong);
 	puzzle.moveSuppose(-1);
 	assert(!puzzle.suppose.assumption && !slot.possibleElem.hidden);
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	assert(JSON.stringify(puzzle.positionSnapshot()) == before);
 	assert(!slot.elem.classList.contains("suppose-placed"));
 	puzzle.stopTimer();
@@ -90,7 +90,7 @@ Deno.test("suppose moves preserve unchanged text and image symbols", function() 
 		assert(slot.singleElem.textContent === slot.symbols[wrong]);
 		puzzle.moveSuppose(-1);
 		puzzle.moveSuppose(1);
-		puzzle.leaveSuppose();
+		puzzle.backOutSuppose();
 		assert(slot.singleElem.textContent === slot.symbols[slot.value]);
 		assert(writes === 0, "unchanged text symbol was rewritten");
 		assert(fixed[1].singleElem.children[0] === image, "unchanged image was replaced");
@@ -117,7 +117,7 @@ Deno.test("real placements restore symbols overwritten by a supposition", functi
 			assert(slot.single && shown() === label(slot.value));
 			puzzle.reconcileSuppose();
 			assert(shown() === label(slot.value));
-			puzzle.leaveSuppose();
+			puzzle.backOutSuppose();
 			assert(shown() === label(slot.value));
 		} finally {
 			puzzle.stopTimer();
@@ -251,7 +251,7 @@ Deno.test("suppositions auto-dismiss placed clue symbols tentatively and respect
 		assert(!clue.display.classList.contains("suppose-dismissed"));
 		puzzle.moveSuppose(1);
 		assert(clue.display.classList.contains("suppose-dismissed") == automatic);
-		puzzle.leaveSuppose();
+		puzzle.backOutSuppose();
 		assert(clue.active && !clue.display.classList.contains("suppose-dismissed"));
 		puzzle.stopTimer();
 	}
@@ -272,7 +272,7 @@ Deno.test("supposed moves use normal sounds including placement cascades", funct
 	const count = puzzle.sounds.length;
 	puzzle.moveSuppose(1);
 	assert(puzzle.sounds.length == count);
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	puzzle.stopTimer();
 });
 
@@ -290,7 +290,7 @@ Deno.test("tentative placements highlight the displayed symbol's clues", functio
 			Logos.clueSlots(clue).includes(identity));
 	slot.singleElem.listeners.pointerup({});
 	assert(puzzle.clues.every(c => !c.display || !c.display.classList.contains("clue-highlight-related")));
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	puzzle.stopTimer();
 });
 
@@ -310,7 +310,7 @@ Deno.test("arrow keys navigate supposition steps", function() {
 	assert(puzzle.suppose.position == 0 && prevented == 1);
 	press("ArrowRight");
 	assert(puzzle.suppose.position == 1 && prevented == 2);
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	puzzle.stopTimer();
 });
 
@@ -333,7 +333,7 @@ Deno.test("supposition auto-dismissal keeps violated clues visible", function() 
 	puzzle.moveSuppose(-1);
 	puzzle.requestTileAction(puzzle.rows[1].slots[0], puzzle.rows[1].slots[0].value, "place");
 	assert(puzzle.suppose.dismissed.includes(0) && clue.active);
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 });
 
 Deno.test("applying a supposition replays in move order and stops at a practice mistake", async function() {
@@ -426,7 +426,7 @@ Deno.test("nested rejection and back-out affect only their parent exploration", 
 	puzzle.requestTileAction(b, wrong, "place");
 	const clue = puzzle.clues.find(c => c.active && c.display);
 	puzzle.requestClueAction(clue, false);
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	assert(puzzle.suppose == root && JSON.stringify(root.domains) == before);
 	assert(!clue.display.classList.contains("suppose-dismissed"));
 	puzzle.enterSuppose();
@@ -474,7 +474,7 @@ Deno.test("Suppose controls recover after hints, pauses, and entering Zen in Opt
 	disabled(false);
 	puzzle.enterSuppose();
 	assert(puzzle.suppose, "restored controls did not allow a supposition");
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	puzzle.stopTimer();
 	puzzle.say("");
 	if (previousPracticeMode === null)
@@ -495,7 +495,7 @@ Deno.test("move recordings retain nested explorations and rewound branches", asy
 	puzzle.moveSuppose(-1);
 	puzzle.requestTileAction(second, second.value, "place");
 	await puzzle.acceptSuppose();
-	puzzle.leaveSuppose();
+	puzzle.backOutSuppose();
 	const history = puzzle.moveHistorySnapshot();
 	assert(history.version === 1 && history.initial.seed === "00000000");
 	assert(history.events.map(event => event.type).join(",") ===
@@ -530,12 +530,12 @@ Deno.test("rejection results close and give way to a new supposition or game", f
 	try {
 		const move = { row: 0, column: 0, symbol: 0, discard: true };
 		puzzle.showSupposeResult(move);
-		puzzle.leaveSuppose();
+		puzzle.backOutSuppose();
 		assert(!puzzle.supposeResult && puzzle.supposeControls.hidden);
 		puzzle.showSupposeResult(move);
 		puzzle.enterSuppose();
 		assert(!puzzle.supposeResult && puzzle.suppose);
-		puzzle.leaveSuppose();
+		puzzle.backOutSuppose();
 		puzzle.showSupposeResult(move);
 		puzzle.newGame(1);
 		assert(!puzzle.supposeResult && puzzle.supposeControls.hidden);

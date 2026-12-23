@@ -77,7 +77,7 @@ Deno.test("changing tiles updates suppositions and the suspended daily return", 
 		       "changing tiles lost or misrendered the supposition");
 		puzzle.setTileSet("classic");
 		assert(slot.singleElem.textContent == slot.symbols[wrong]);
-		puzzle.leaveSuppose(true);
+		puzzle.leaveSuppose();
 		puzzle.saveDailyReturn();
 		puzzle.newGame("20261031", true, true);
 		puzzle.setTileSet("fixed");

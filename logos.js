@@ -1208,7 +1208,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 
 	this.clear = function() {
 		this.cancelSupposeReplay();
-		this.leaveSuppose(true);
+		this.leaveSuppose();
 		this.extreme = false;
 		this.originalClues = [];
 		this.revealedClues = [];
@@ -1263,7 +1263,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	 * not to any particular date. Transient explanations are dismissed.
 	 */
 	this.saveDailyReturn = function() {
-		this.leaveSuppose(true);
+		this.leaveSuppose();
 		if (this.dailyReturn || this.actionController || this.gameOver ||
 		    this.pendingSeed !== undefined || this.seed === undefined)
 			return;
@@ -1498,7 +1498,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (extreme && !indices)
 			return false;
 		this.cancelSupposeReplay();
-		this.leaveSuppose(true);
+		this.leaveSuppose();
 		this.clearHint();
 		if (seed !== null || !arguments.length)
 			this.beforeNewGame?.();
@@ -2522,7 +2522,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.openProofDisplay = function() {
 		this.rosterPeek = false;
 		if (!this.proof.supposeSnapshot)
-			this.leaveSuppose(true);
+			this.leaveSuppose();
 		else {
 			document.body.classList.remove("suppose-active");
 			for (var row of this.rows)
@@ -2740,7 +2740,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		document.body.classList.add("suppose-active");
 		this.actionController?.requestHover(null);
 		if (!parent)
-			this.actionController?.supposeChanged(true);
+			this.actionController?.startBranch();
 		this.updateSupposeControls();
 		this.updateActionCursor();
 		this.renderSuppose();
@@ -2851,7 +2851,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		/* A branch's initial position is its parent's current position.
 		 * Cross that boundary without spending another beat on the same board. */
 		while (this.suppose !== target.state && !this.suppose.position)
-			this.leaveSuppose();
+			this.backOutSuppose();
 		if (this.suppose !== target.state || this.suppose.position > target.position)
 			this.moveSuppose(-1);
 		this.suppose.history.length = this.suppose.position + 1;
@@ -2861,7 +2861,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (this.suppose !== target.state || this.suppose.position > target.position)
 			this.supposeRewindTimer = setTimeout(() => this.rewindSupposeConflict(), 300);
 		else
-			this.supposeControls.querySelector(".suppose-leave").focus();
+			this.supposeControls.querySelector(".suppose-back-out").focus();
 	}
 
 	this.restoreSuppose = function(state) {
@@ -2999,9 +2999,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var names = watchers.map(id => this.actionController.players.find(player => player.id == id)?.name || "Player");
 		var presence = this.supposeControls.querySelector(".suppose-watchers");
 		presence.hidden = !watchers.length;
-		var exit = this.supposeControls.querySelector(".suppose-exit");
-		exit.hidden = !shared;
-		exit.disabled = !!state.pending;
+		var leave = this.supposeControls.querySelector(".suppose-leave");
+		leave.hidden = !shared;
+		leave.disabled = !!state.pending;
 		var eye = presence.querySelector("button");
 		if (!watchers.length) eye.setAttribute("aria-expanded", "false");
 		eye.setAttribute("aria-label", "Participating: " + names.join(", "));
@@ -3038,7 +3038,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		accept.disabled = !!state.pending || !state.parent && !!this.actionController?.replay || !state.position && !state.dismissed.length;
 		this.supposeControls.querySelector(".suppose-reject").hidden = this.hasSupposeConflict();
 		this.supposeControls.querySelector(".suppose-reject").disabled = !!state.pending || !state.parent && !!this.actionController?.replay || !state.assumption;
-		var backOut = this.supposeControls.querySelector(".suppose-leave");
+		var backOut = this.supposeControls.querySelector(".suppose-back-out");
 		backOut.title = !shared ? "" : state.parent ? "Return everyone to the enclosing supposition" :
 			"Return everyone to the real board with no changes";
 		backOut.disabled = !!state.pending;
@@ -3074,11 +3074,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var steps = state.history.slice(1, state.position + 1);
 		if (state.parent) {
 			this.supposeModel().keep();
-			this.leaveSuppose();
+			this.backOutSuppose();
 			this.playSound("clue");
 			return;
 		}
-		this.leaveSuppose(true);
+		this.leaveSuppose();
 		var replay = this.supposeReplay = {};
 		this.updatePauseControl();
 		this.updateSupposeControls();
@@ -3124,7 +3124,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var assumption = this.suppose.assumption;
 		var nested = !!this.suppose.parent;
 		this.recordMoveEvent("suppose-reject", { ...assumption });
-		this.leaveSuppose();
+		this.backOutSuppose();
 		this.requestTileAction(this.rows[assumption.row].slots[assumption.column],
 			assumption.symbol, assumption.discard ? "place" : "remove");
 		if (!nested)
@@ -3175,33 +3175,57 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.updateSupposeControls();
 	}
 
-	this.leaveSuppose = function(all = false) {
-		if (!all && this.actionController?.pendingSolo) return;
+	var dismissSupposeExplanation = () => {
 		if (this.proof?.supposeSnapshot)
 			this.closeProof();
 		this.clearHint();
 		this.clearSupposeResult();
-		if (this.actionController?.ready && !this.actionController.updatingBranches && this.suppose) {
+	}
+
+	/* Discard one level for everyone in the supposition. */
+	this.backOutSuppose = function() {
+		if (this.actionController?.pendingSolo) return;
+		dismissSupposeExplanation();
+		if (this.actionController?.ready && this.suppose) {
+			/* At the top of a private branch we can leave without
+			 * waiting for the host to acknowledge our last move. */
 			var shared = this.actionController.branchForPlayer()?.participants.length > 1;
-			return this.actionController.requestBranchAction({
-				type: !all && (this.suppose.parent || shared) ? "back-out" : "leave"
-			});
+			if (!this.suppose.parent && !shared)
+				return this.leaveSuppose();
+			return this.actionController.requestBranchAction({ type: "back-out" });
 		}
 		this.cancelSupposeRewind();
-		if (!this.suppose || this.suppose.pending && !all)
-			return;
-		this.recordMoveEvent("suppose-leave", { all });
+		if (!this.suppose || this.suppose.pending) return;
+		this.recordMoveEvent("suppose-leave", { all: false });
+		if (!this.suppose.parent)
+			return restoreRealBoard();
 		this.closeSlotTray();
-		if (!all && this.suppose.parent) {
-			var displayed = this.suppose.displayed;
-			this.suppose = this.suppose.parent;
-			this.suppose.displayed = displayed;
-			this.renderSuppose();
-			return;
-		}
+		var displayed = this.suppose.displayed;
+		this.suppose = this.suppose.parent;
+		this.suppose.displayed = displayed;
+		this.renderSuppose();
+	}
+
+	/* Leave the group at any depth without moving the other players. */
+	this.leaveSuppose = function() {
+		if (this.actionController?.ready && this.suppose)
+			return this.actionController.requestBranchAction({ type: "leave" });
+		this.clearSuppose();
+	}
+
+	/* The controller can close our view without sending another request. */
+	this.clearSuppose = function() {
+		dismissSupposeExplanation();
+		this.cancelSupposeRewind();
+		if (!this.suppose) return;
+		this.recordMoveEvent("suppose-leave", { all: true });
+		restoreRealBoard();
+	}
+
+	var restoreRealBoard = () => {
+		this.closeSlotTray();
 		this.suppose = null;
 		this.supposeControls.querySelector(".suppose-watchers button").setAttribute("aria-expanded", "false");
-		this.actionController?.supposeChanged(false);
 		document.body.classList.remove("suppose-active");
 		for (var row of this.rows)
 			for (var slot of row.slots) {
@@ -3285,7 +3309,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.actionController = controller;
 			return;
 		}
-		this.leaveSuppose(true);
+		this.leaveSuppose();
 		if (controller) {
 			this.dailyReturn = null;
 			this.daily = null;
