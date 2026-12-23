@@ -765,13 +765,11 @@ body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; 
 #controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
 	box-sizing: border-box;
 	min-height: var(--game-toolbar-height);
-	padding-right: var(--tools-width);
 	text-align: left;
 }
-#controls .proof-step > .proof-position { display: flex; align-items: center; }
-#controls #suppose-controls .suppose-heading {
-	justify-content: flex-start;
-	padding-left: 0;
+#controls .proof-step > .proof-position {
+	display: flex;
+	align-items: center;
 	padding-right: var(--tools-width);
 }
 #controls .friends-roster-heading { padding-right: calc(var(--tools-width) + 2.35rem); }
@@ -4315,9 +4313,11 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 }
 /* Presence shares the existing title line; names only appear on demand. */
 .suppose-heading {
+	/* Keep the right edge of the participant list lined up with the eye. */
+	justify-self: start;
+	margin-right: var(--tools-width);
 	display: flex;
 	align-items: center;
-	justify-content: center;
 	gap: 0.25rem;
 	min-width: 0;
 	position: relative;

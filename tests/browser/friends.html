@@ -413,6 +413,23 @@ var browserTestsDone = (async function() {
 		const actions = alice.document.querySelector(".suppose-actions");
 		const leave = actions.querySelector(".suppose-exit");
 		const backOut = actions.querySelector(".suppose-leave");
+		function checkParticipants() {
+			const eye = alice.document.querySelector(".suppose-watchers button");
+			const list = alice.document.querySelector(".suppose-watcher-names");
+			eye.dispatchEvent(new alice.PointerEvent("pointerenter", { pointerType: "mouse" }));
+			const button = eye.getBoundingClientRect();
+			const popup = list.getBoundingClientRect();
+			assert(popup.top >= button.bottom && Math.abs(popup.right - button.right) < 1,
+				"participant list should open below the eye with their right edges aligned");
+			const name = list.querySelector(".suppose-participant-name");
+			const originalName = name.textContent;
+			name.textContent = "W".repeat(32);
+			assert(list.scrollWidth <= list.clientWidth && list.getBoundingClientRect().left >= 0,
+				"long participant names should wrap inside the popup");
+			name.textContent = originalName;
+			eye.dispatchEvent(new alice.PointerEvent("pointerleave"));
+		}
+		checkParticipants();
 		assert(leave.textContent == "Leave" && leave.offsetWidth && backOut.offsetWidth &&
 			backOut.title == "Return everyone to the real board with no changes",
 			"top-level shared supposition should offer both Leave and Back out");
@@ -426,6 +443,7 @@ var browserTestsDone = (async function() {
 		for (const width of [320, 1280, 390]) {
 			alice.frameElement.style.width = width + "px";
 			await settleLayout(alice);
+			checkParticipants();
 			const line = parseFloat(alice.getComputedStyle(leave).lineHeight);
 			assert(backOut.offsetWidth && leave.offsetWidth && actions.scrollWidth <= actions.clientWidth &&
 				actions.offsetHeight <= Math.ceil(line),
