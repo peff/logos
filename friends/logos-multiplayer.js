@@ -233,7 +233,7 @@ class MultiplayerSession {
 			 */
 			const id = this.playerId + ":" + this.nextBranch++;
 			const model = puzzle.supposeModel(suppose);
-			this.branches.set(id, { id, participants: [this.playerId],
+			this.branches.set(id, { id, participants: [this.playerId], soloAuthor: this.playerId,
 				snapshot: model.snapshot(), state: model.serialize(), version: 1, generation: 0 });
 			this.recentActions.set(this.playerId, [{ type: "suppose-enter", branchId: id }]);
 			this.updateBranchView();
@@ -431,7 +431,8 @@ class MultiplayerSession {
 			puzzle.updatePauseControl();
 			if (model.suppose) {
 				const id = from + ":import:" + message.id;
-				this.branches.set(id, { id, participants: [from], snapshot: model.snapshot(),
+				this.playerStats(from);
+				this.branches.set(id, { id, participants: [from], soloAuthor: from, snapshot: model.snapshot(),
 					state: model.serialize(), version: 1, generation: 0 });
 				this.recentActions.set(from, [{ type: "suppose-enter", branchId: id }]);
 			}
@@ -736,6 +737,18 @@ class MultiplayerSession {
 		}
 	}
 
+	/* keep() copies whole history steps into the parent, so the author
+	 * follows a move through any number of nested applications. */
+	applyBranchMove(model, author, slot, value, type) {
+		const state = model.suppose, before = state.position;
+		model.applySupposeAction(slot, value, type);
+		if (state.position == before) return false;
+		state.history[state.position].author = author;
+		/* Remember their name and color in case they leave before Apply. */
+		this.playerStats(author);
+		return true;
+	}
+
 	receiveBranchAction(from, message) {
 		if (!this.ready || message.gameId !== this.gameId ||
 		    !this.players.some(player => player.id == from) ||
@@ -782,9 +795,8 @@ class MultiplayerSession {
 				if (["place", "remove"].includes(action.type) && slot && !slot.single &&
 				    action.value >= 0 && action.value < slot.possible.length) {
 					if (typeof action.autoDismissClues == "boolean") model.autoDismissClues = action.autoDismissClues;
-					model.applySupposeAction(slot, action.value, action.type);
+					changed = this.applyBranchMove(model, from, slot, action.value, action.type);
 					result.accepted = true;
-					changed = !!model.sound;
 				} else if (action.type == "clue" && Number.isInteger(action.clue) &&
 				           this.puzzle.clues[action.clue]?.active && typeof action.dismissed == "boolean") {
 					result.accepted = true;
@@ -812,8 +824,7 @@ class MultiplayerSession {
 					if (target && !target.single && ["place", "remove"].includes(move.type) &&
 					    move.value >= 0 && move.value < target.possible.length && steps < 4095) {
 						if (typeof action.autoDismissClues == "boolean") model.autoDismissClues = action.autoDismissClues;
-						model.applySupposeAction(target, move.value, move.type);
-						changed = !!model.sound;
+						changed = this.applyBranchMove(model, from, target, move.value, move.type);
 					}
 				} else {
 					changed = true;
@@ -828,23 +839,26 @@ class MultiplayerSession {
 					else {
 						const a = state.assumption;
 						model.suppose = state.parent;
-						model.applySupposeAction(this.puzzle.rows[a.row].slots[a.column],
+						/* Reject creates a new conclusion by the rejecter. */
+						this.applyBranchMove(model, from, this.puzzle.rows[a.row].slots[a.column],
 							a.symbol, a.discard ? "place" : "remove");
 					}
 					changed = true;
 				} else {
 					const a = state.assumption;
+					const steps = action.type == "apply" ? state.history.slice(1, state.position + 1) : [];
 					const moves = action.type == "reject" ? [{ row: a.row, column: a.column,
 						value: a.symbol, type: a.discard ? "place" : "remove",
 						rejectedFor: branch.participants.slice() }] :
-						state.history.slice(1, state.position + 1).map(({ move }) => ({
+						steps.map(({ move }) => ({
 							row: move.row, column: move.column, value: move.symbol,
 							type: move.discard ? "remove" : "place" }));
 					const apply = { type: "suppose-apply", moves,
 						clues: action.type == "reject" ? [] : state.dismissed.slice() };
 					if (!this.replay && applicableAction(this.puzzle, apply)) {
 						result.accepted = true;
-						this.startSupposeReplay(from, { commandId: message.commandId, action: apply });
+						this.startSupposeReplay(from, { commandId: message.commandId, action: apply },
+							steps.map(step => step.author ?? branch.soloAuthor));
 					}
 				}
 			}
@@ -1338,9 +1352,13 @@ class MultiplayerSession {
 		return this.replay ? { actor: this.replay.actor, commandId: this.replay.commandId } : null;
 	}
 
-	startSupposeReplay(actor, command) {
+	startSupposeReplay(actor, command, authors = []) {
+		/* The caller owns the command and its acknowledgment. Only the
+		 * host's branch history can assign a move to somebody else. */
+		const moves = copyMessage(command.action.moves).map((move, i) =>
+			({ move, author: authors[i] ?? actor }));
 		const replay = { actor, commandId: command.commandId,
-			moves: copyMessage(command.action.moves), clues: command.action.clues.slice() };
+			moves, clues: command.action.clues.slice() };
 		const accepted = { actor, commandId: command.commandId };
 		this.acceptedSupposes.push(accepted);
 		this.setReplay(replay);
@@ -1367,10 +1385,10 @@ class MultiplayerSession {
 			return;
 		}
 		while (!this.puzzle.gameOver && replay.moves.length) {
-			const move = replay.moves.shift();
+			const { move, author } = replay.moves.shift();
 			const slot = slotForAction(this.puzzle, move);
 			if (slot.single || !slot.possible[move.value]) continue;
-			this.commitAction(replay.actor, replay.commandId, move, false);
+			this.commitAction(author, replay.commandId, move, false);
 			if ((slot.value === move.value) === (move.type === "remove")) {
 				replay.clues = [];
 				break;
@@ -1660,8 +1678,11 @@ class MultiplayerSession {
 	}
 
 	recordActivity(actor, action) {
-		if (!this.players.some(player => player.id == actor))
+		if (!this.players.some(player => player.id == actor)) {
+			/* A departed author's replay can still update the bar or finish the game. */
+			this.onPlayersChanged(copyMessage(this.players));
 			return;
+		}
 		var actions = this.recentActions.get(actor) || [];
 		actions.push(copyMessage(action));
 		var recent = actions.slice(-recentActionLimit);

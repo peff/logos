@@ -173,5 +173,9 @@ player's name to see correct placements and discards, hints, and mistakes.
 A hint icon or a red-bordered tile marks the action that put the team in
 Zen mode or lost the game. Hold the tile to highlight its slot on the board.
 If play continues after a loss, the roster keeps showing recent moves until
-the puzzle is solved. Applying a shared supposition currently credits the
-player who clicked **Apply** for all moves committed by that replay.
+the puzzle is solved.
+
+**Apply moves** credits each move to its original author, including moves
+kept from nested suppositions. **Reject** credits the inverse move to the
+player who rejected the assumption. Only moves that reach the shared board
+affect the contribution bar.

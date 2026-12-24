@@ -2,7 +2,7 @@ import { mock } from "node:test";
 import { Logos, makePuzzle } from "./helpers.js";
 import {
 	InMemoryMultiplayerNetwork, MultiplayerSession, assert, boardState, makeSession, stopAll,
-	wrongMove,
+	wrongMove, finishSharedPuzzle,
 } from "./multiplayer-helpers.js";
 
 Deno.test("hosting preserves a solo supposition and lets guests join it", function() {
@@ -151,6 +151,63 @@ Deno.test("rejecting a multiplayer supposition shares only the inverse assumptio
 	} finally {
 		stopAll(host, guest);
 	}
+});
+
+Deno.test("shared rejection credits the rejecter", function() {
+	const host = makeSession("host", "host"), guest = makeSession("guest", "alice");
+	try {
+		host.session.start(42);
+		new InMemoryMultiplayerNetwork(host.session).addGuest(guest.session);
+		guest.puzzle.enterSuppose();
+		host.session.joinSuppose(guest.session.branchForPlayer().id);
+		const a = wrongMove(guest.puzzle), b = wrongMove(guest.puzzle, 1);
+		guest.puzzle.requestTileAction(a.slot, a.value, "place");
+		guest.puzzle.requestTileAction(b.slot, b.value, "remove");
+		guest.puzzle.moveSuppose(-1);
+		host.puzzle.rejectSuppose();
+		const stats = host.session.contributions.get("host");
+		assert(stats.discarded == 1 && stats.eliminated > 0);
+		finishSharedPuzzle(host);
+		guest.session.requestSync();
+		const alice = guest.session.summary.find(player => player.id == "alice");
+		assert(!alice.eliminated && !alice.placed && !alice.discarded && !alice.mistakes);
+	} finally { stopAll(host, guest); }
+});
+
+Deno.test("nested Apply and Reject preserve authors after departure and resync", async function() {
+	const host = makeSession("host", "host"), alice = makeSession("guest", "alice");
+	const bob = makeSession("guest", "bob");
+	try {
+		host.session.start(42);
+		const network = new InMemoryMultiplayerNetwork(host.session);
+		network.addGuest(alice.session);
+		network.addGuest(bob.session);
+		host.puzzle.enterSuppose();
+		const id = host.session.branchForPlayer().id;
+		alice.session.joinSuppose(id);
+		bob.session.joinSuppose(id);
+		const a = wrongMove(alice.puzzle), b = wrongMove(bob.puzzle, 1), c = wrongMove(alice.puzzle, 2);
+		alice.puzzle.requestTileAction(a.slot, a.value, "remove");
+		bob.puzzle.enterSuppose();
+		bob.puzzle.requestTileAction(b.slot, b.slot.value, "place");
+		alice.puzzle.enterSuppose();
+		alice.puzzle.requestTileAction(c.slot, c.value, "place");
+		bob.puzzle.rejectSuppose();
+		await alice.puzzle.acceptSuppose();
+		assert(!host.session.revision && !host.session.contributions.get("bob").eliminated);
+		host.session.removePeer("bob");
+		alice.session.requestSync();
+		await host.puzzle.acceptSuppose();
+		while (host.session.replay) host.session.advanceSupposeReplay();
+		for (const game of [host, alice]) {
+			assert(game.session.history.map(commit => commit.actor).join() == "alice,bob,bob");
+			assert(game.session.contributions.get("bob").eliminated > 0);
+			assert(game.session.recentActions.get("alice").at(-1).type == "remove");
+		}
+		finishSharedPuzzle(host);
+		const stats = alice.session.summary.find(player => player.id == "bob");
+		assert(stats.placed == 1 && stats.discarded == 1);
+	} finally { stopAll(host, alice, bob); }
 });
 
 Deno.test("branch batches tolerate intervening moves but validate the entire request", async function() {

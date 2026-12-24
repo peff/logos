@@ -11,8 +11,6 @@
      "use host's symbols" action to make discussing moves easier.
  - single player game end info
    - could/should we show something in the logo area? Reveal difficulty?
- - multiplayer contributions: credit shared Suppose moves to their
-   original authors instead of the player who clicks Apply
  - howto/help improvements
    - tips
      - ordinary puzzles solvable by deduction
