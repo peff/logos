@@ -4114,6 +4114,10 @@ body.multiplayer #logo {
 	display: grid;
 	grid-template-columns: 1fr auto 1fr auto;
 	gap: 0.25em 0.4em;
+}
+
+.friends-contribution-counts,
+.friends-contribution-reason {
 	border-top: 1px solid #d5c7ac;
 	margin-top: 0.45em;
 	padding-top: 0.4em;
@@ -4124,9 +4128,18 @@ body.multiplayer #logo {
 }
 
 .friends-contribution-counts b { text-align: right; }
-.friends-contribution-counts + div {
-	margin-top: 0.45em;
+
+.friends-contribution-reason strong {
+	display: block;
+	margin-bottom: 0.2em;
 	color: #74191d;
+}
+
+.friends-contribution-reason .proof-tile {
+	font-size: 0.95em;
+	width: 1.45em;
+	height: 1.45em;
+	vertical-align: middle;
 }
 
 #friends-roster-players[data-columns="2"] {

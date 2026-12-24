@@ -490,7 +490,8 @@ var browserTestsDone = (async function() {
 			const box = tip.getBoundingClientRect();
 			assert(box.width && box.top >= list.getBoundingClientRect().bottom &&
 			       box.right <= app.innerWidth && box.bottom <= app.innerHeight &&
-			       tip.innerText.includes("Entered Zen mode") && tip.innerText.includes("Discarded") &&
+			       tip.querySelector(".friends-contribution-reason strong").textContent == "Switched to Zen mode" &&
+			       tip.innerText.includes("Requested a hint") && tip.innerText.includes("Discarded") &&
 			       tip.querySelectorAll("b")[2].textContent == "3", "missing player details");
 			hinted.dispatchEvent(new app.PointerEvent("pointerleave"));
 			assert(tip.hidden, "stats remained after hover");
@@ -513,12 +514,22 @@ var browserTestsDone = (async function() {
 				"five-player roster did not omit the local player first");
 		}
 		const losingSlot = host.puzzle.rows.flatMap(row => row.slots).find(slot => !slot.single);
+		const losingRow = host.puzzle.rows.indexOf(losingSlot.row);
+		bob.puzzle.setSymbols(bob.puzzle.symbols.map((row, i) => i == losingRow ? imageSymbols : row));
 		host.puzzle.requestTileAction(losingSlot, losingSlot.value, "remove");
 		for (const row of host.puzzle.rows)
 			for (const slot of row.slots)
 				if (!slot.single)
 					host.puzzle.requestTileAction(slot, slot.value, "place");
 		await waitFor(() => players(dora).children.length == 5, "full five-player standings");
+		await waitFor(() => players(bob).children.length == 5, "image tile standings");
+		const reason = players(bob).querySelector(".friends-contribution-reason");
+		const image = reason.querySelector(".proof-tile img");
+		const column = losingSlot.row.slots.indexOf(losingSlot) + 1;
+		assert(image && image.alt == imageSymbols[losingSlot.value].label &&
+		       reason.textContent.includes("Discarded ") && reason.textContent.endsWith("column " + column) &&
+		       players(bob).querySelector('[data-mistake="true"]').getAttribute("aria-label").includes(image.alt),
+		       "mistake details lost the local tile, its label or its column");
 		const firstMistake = players(host).querySelector(".friends-roster-tile-event");
 		firstMistake.setPointerCapture = () => {};
 		press(firstMistake);

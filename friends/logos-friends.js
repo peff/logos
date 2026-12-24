@@ -307,12 +307,6 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.append(columns);
 		description = action.type == "pause" ? "Paused the game" : "Resumed the game";
 	}
-	if (session?.summary) {
-		if (action.type == "hint" || action.type == "reveal-clue")
-			description = "Entered Zen mode with a hint";
-		else
-			description = (puzzle.practiceMode ? "Entered Zen mode" : "Game lost") + " — " + description;
-	}
 	if (active && branch.participants.includes(session.playerId)) {
 		icon.type = "button";
 		description = "Show supposition";
@@ -392,10 +386,26 @@ function contributionTooltip(entry, player, total, share) {
 		counts.append(name, value);
 	}
 	tip.append(counts);
-	const icon = entry.querySelector(".friends-roster-action");
-	if (icon) {
+	const action = player.scoringEndedBy;
+	if (action) {
 		const reason = document.createElement("div");
-		reason.textContent = icon.getAttribute("aria-label");
+		reason.className = "friends-contribution-reason";
+		const outcome = document.createElement("strong");
+		outcome.textContent = puzzle.practiceMode ? "Switched to Zen mode" : "Game lost";
+		const detail = document.createElement("div");
+		let message;
+		if (action.type == "hint")
+			message = "Requested a hint";
+		else if (action.type == "reveal-clue")
+			message = "Revealed a clue";
+		else
+			message = (action.type == "place" ? "Placed " : "Discarded ") +
+				proofSymbolReference(puzzle, action.row, action.value) +
+				" in column " + (action.column + 1);
+		renderProofMessage(puzzle, detail, message);
+		entry.querySelector(".friends-roster-action").setAttribute("aria-label",
+			outcome.textContent + ". " + proofMessageText(puzzle, message));
+		reason.append(outcome, detail);
 		tip.append(reason);
 	}
 	entry.append(tip);
