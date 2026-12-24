@@ -1183,9 +1183,12 @@ class MultiplayerSession {
 		else if (this.role == "guest" && message.type == "sync")
 			this.receiveSync(message);
 		else if (this.role == "guest" && message.type == "rules" && this.ready &&
-		         message.gameId === this.gameId && typeof message.rules?.continueAfterLoss == "boolean") {
-			this.rules.continueAfterLoss = message.rules.continueAfterLoss;
-			this.puzzle.applyContinueAfterLoss(this.rules.continueAfterLoss);
+		         message.gameId === this.gameId && typeof message.practiceMode == "boolean" &&
+		         typeof message.rules?.practiceMode == "boolean" &&
+		         typeof message.rules.continueAfterLoss == "boolean") {
+			this.rules = copyMessage(message.rules);
+			this.applyRoomRules(message.practiceMode);
+			this.receiveClock(message.clock);
 		} else if (this.role == "guest" && message.type == "players")
 			this.receivePlayers(message.players);
 		else if (this.role == "guest" && message.type == "clock" &&
@@ -1469,10 +1472,17 @@ class MultiplayerSession {
 		this.puzzle.scoreEligible = false;
 		this.puzzle.withEffectsSuppressed(function() {
 			session.restoreInitialPosition(message.initialPosition);
-			/* The host may have changed the rule since the loss. Replay
-			 * that move as it happened, then restore the current rule. */
-			if (message.result?.outcome == "lost" && typeof message.continuedFromLoss == "boolean")
-				session.puzzle.continueAfterLoss = message.continuedFromLoss;
+			/* A scored loss must replay outside Zen, even if we continued
+			 * in Zen afterwards. Otherwise we can use the active mode:
+			 * all moves before entering Zen were correct. Neither setting
+			 * necessarily matches the host's preference for the next game. */
+			if (message.result?.outcome == "lost") {
+				session.puzzle.practiceMode = false;
+				if (typeof message.continuedFromLoss == "boolean")
+					session.puzzle.continueAfterLoss = message.continuedFromLoss;
+			} else if (typeof message.practiceMode == "boolean") {
+				session.puzzle.practiceMode = message.practiceMode;
+			}
 			for (var i = 0; i < message.history.length; i++) {
 				applyAction(session.puzzle,
 					message.history[i].action, false);
@@ -1555,6 +1565,7 @@ class MultiplayerSession {
 			seed: this.seed,
 			extreme: !!this.puzzle.extreme,
 			rules: copyMessage(this.rules),
+			practiceMode: this.puzzle.practiceMode,
 			continuedFromLoss: this.puzzle.continuedFromLoss,
 			revision: this.revision,
 			history: copyMessage(this.history),
@@ -1595,14 +1606,19 @@ class MultiplayerSession {
 
 	rulesChanged() {
 		if (this.role != "host") return;
-		this.rules.continueAfterLoss = this.puzzle.continueAfterLoss;
-		this.localRules.continueAfterLoss = this.rules.continueAfterLoss;
-		this.broadcast({ type: "rules", gameId: this.gameId, rules: this.rules });
+		this.rules = {
+			practiceMode: this.puzzle.practiceModePreference,
+			continueAfterLoss: this.puzzle.continueAfterLoss,
+		};
+		this.localRules = { ...this.rules };
+		this.lastPaused = this.puzzle.manualPaused;
+		this.broadcast({ type: "rules", gameId: this.gameId, rules: this.rules,
+			practiceMode: this.puzzle.practiceMode, clock: this.clockState() });
 	}
 
-	applyRoomRules() {
-		this.puzzle.practiceModePreference = this.rules.practiceMode;
-		this.puzzle.practiceMode = this.rules.practiceMode;
+	applyRoomRules(practiceMode = this.rules.practiceMode) {
+		this.puzzle.applyPracticePreference(this.rules.practiceMode);
+		this.puzzle.practiceMode = practiceMode;
 		this.puzzle.applyContinueAfterLoss(this.rules.continueAfterLoss);
 	}
 
@@ -1723,7 +1739,7 @@ class MultiplayerSession {
 			else this.puzzle.setActionController(null);
 		}
 		this.pendingSolo = false;
-		this.puzzle.practiceModePreference = this.localRules.practiceMode;
+		this.puzzle.applyPracticePreference(this.localRules.practiceMode);
 		this.puzzle.applyContinueAfterLoss(this.localRules.continueAfterLoss);
 		this.ready = false;
 		this.peers.clear();

@@ -4881,10 +4881,23 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.options.querySelector("#random-" + level).checked));
 	}
 
-	this.setPracticeMode = function(enabled) {
+	this.applyPracticePreference = function(enabled) {
 		this.practiceModePreference = enabled;
 		this.options.querySelector("#practice-mode").checked = enabled;
+	}
+
+	this.setPracticeMode = function(enabled) {
+		if (this.actionController?.role == "guest") return false;
+		this.applyPracticePreference(enabled);
 		this.saveOption("practiceMode", enabled);
+		const changed = this.applyPracticeMode(enabled);
+		this.actionController?.rulesChanged();
+		return changed;
+	}
+
+	this.applyPracticeMode = function(enabled) {
+		/* Keep a finished room's timer and outcome intact. */
+		if (this.actionController && this.gameOver) return true;
 		if (!enabled && this.practiceMode && !this.gameOver) {
 			this.say("Accepting enlightenment is a one-way door. " +
 				"Your next journey will not be so calm.");
@@ -4892,6 +4905,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		this.practiceMode = enabled;
 		if (enabled) {
+			if (this.actionController) this.paused = false;
 			this.manualPaused = false;
 			if (!this.gameOver)
 				this.scoreEligible = false;

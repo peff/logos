@@ -221,10 +221,11 @@ function playerId() {
 }
 
 function updateGameControls() {
-	document.querySelector("#practice-mode").disabled = !!session;
-	const control = document.getElementById("continue-after-loss");
-	control.disabled = session?.role == "guest";
-	control.closest("label").title = control.disabled ? "Set by the host" : "";
+	for (const id of ["practice-mode", "continue-after-loss"]) {
+		const control = document.getElementById(id);
+		control.disabled = session?.role == "guest";
+		control.closest("label").title = control.disabled ? "Set by the host" : "";
+	}
 }
 
 function beginSession(role, rejoining = false) {

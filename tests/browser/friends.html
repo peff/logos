@@ -513,6 +513,20 @@ var browserTestsDone = (async function() {
 			assert(players(app).children.length == 4 && !players(app).querySelector('[data-self="true"]'),
 				"five-player roster did not omit the local player first");
 		}
+		const zen = app => app.document.querySelector("#practice-mode");
+		assert(!zen(host).disabled && zen(bob).disabled, "only the host should control Zen mode");
+		host.puzzle.toggleOptions();
+		zen(host).click();
+		await waitFor(() => [host, alice, bob, carol, dora].every(app =>
+			zen(app).checked && app.puzzle.timer.classList.contains("zen") && app.puzzle.timerTimeout === null),
+			"host enabled Zen mode for everyone");
+		zen(host).click();
+		host.puzzle.toggleOptions();
+		await waitFor(() => [host, alice, bob, carol, dora].every(app =>
+			!zen(app).checked && app.puzzle.practiceMode), "leaving Zen deferred until next game");
+		host.puzzle.actionController.start(44);
+		await waitFor(() => [host, alice, bob, carol, dora].every(app =>
+			!app.puzzle.practiceMode && app.puzzle.timerTimeout !== null), "shared clock resumed on next game");
 		const continuation = app => app.document.querySelector("#continue-after-loss");
 		assert(!continuation(host).disabled && continuation(host).checked && continuation(bob).disabled,
 		       "only the host should be able to change continuation");

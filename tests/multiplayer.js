@@ -262,6 +262,45 @@ Deno.test("manual clue choices reach all guests and survive replay", function() 
 	stopAll(host, alice, bob, late);
 });
 
+Deno.test("the host can enter Zen immediately but only leave it on the next game", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	const late = makeSession("guest", "late");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	const runs = captureMultiplayerRuns(host);
+	const original = host.puzzle.practiceModePreference;
+	try {
+		host.session.start(42);
+		network.addGuest(guest.session);
+		host.puzzle.togglePause();
+		assert(host.puzzle.setPracticeMode(true));
+		for (const game of [host, guest])
+			assert(game.puzzle.practiceMode && game.puzzle.practiceModePreference &&
+			       !game.puzzle.manualPaused && !game.puzzle.paused && game.puzzle.timerTimeout === null);
+		assert(!host.puzzle.setPracticeMode(false));
+		const wrong = wrongMove(guest.puzzle);
+		guest.puzzle.requestTileAction(wrong.slot, wrong.value, "place");
+		network.addGuest(late.session);
+		for (const game of [host, guest, late])
+			assert(!game.puzzle.practiceModePreference && game.puzzle.practiceMode &&
+			       !game.puzzle.gameOver && game.puzzle.timerTimeout === null &&
+			       !game.puzzle.options.querySelector("#practice-mode").checked);
+		finishSharedPuzzle(host);
+		assert(!runs.length && !late.session.summary.some(player => player.scoringEndedBy));
+		host.session.start(43);
+		for (const game of [host, guest, late])
+			assert(!game.puzzle.practiceMode && game.puzzle.timerTimeout !== null);
+		host.puzzle.setPracticeMode(true);
+		guest.session.leave();
+		assert(!guest.puzzle.practiceModePreference && !guest.puzzle.options.querySelector("#practice-mode").checked);
+		host.session.leave();
+		assert(host.puzzle.practiceModePreference);
+	} finally {
+		stopAll(host, guest, late);
+		host.puzzle.setPracticeMode(original);
+	}
+});
+
 Deno.test("changing continuation cannot change a previous loss on resync", function() {
 	const host = makeSession("host", "host");
 	const guest = makeSession("guest", "alice");
@@ -278,9 +317,11 @@ Deno.test("changing continuation cannot change a previous loss on resync", funct
 			guest.puzzle.requestTileAction(slot, value, "place");
 			assert(host.puzzle.gameOver === !enabled && guest.puzzle.gameOver === !enabled);
 			host.puzzle.setContinueAfterLoss(!enabled);
+			host.puzzle.setPracticeMode(true);
 			guest.session.requestSync();
 			assert(guest.puzzle.gameOver === !enabled && guest.puzzle.practiceMode === enabled &&
 			       guest.puzzle.continueAfterLoss === !enabled, "resync reinterpreted the loss");
+			host.puzzle.setPracticeMode(false);
 		}
 		host.session.start(43);
 		assert(!host.puzzle.continueAfterLoss && !guest.puzzle.continueAfterLoss);
