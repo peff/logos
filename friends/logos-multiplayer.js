@@ -1182,7 +1182,11 @@ class MultiplayerSession {
 			this.sendTo(from, this.syncMessage());
 		else if (this.role == "guest" && message.type == "sync")
 			this.receiveSync(message);
-		else if (this.role == "guest" && message.type == "players")
+		else if (this.role == "guest" && message.type == "rules" && this.ready &&
+		         message.gameId === this.gameId && typeof message.rules?.continueAfterLoss == "boolean") {
+			this.rules.continueAfterLoss = message.rules.continueAfterLoss;
+			this.puzzle.applyContinueAfterLoss(this.rules.continueAfterLoss);
+		} else if (this.role == "guest" && message.type == "players")
 			this.receivePlayers(message.players);
 		else if (this.role == "guest" && message.type == "clock" &&
 		         message.gameId === this.gameId)
@@ -1465,10 +1469,15 @@ class MultiplayerSession {
 		this.puzzle.scoreEligible = false;
 		this.puzzle.withEffectsSuppressed(function() {
 			session.restoreInitialPosition(message.initialPosition);
+			/* The host may have changed the rule since the loss. Replay
+			 * that move as it happened, then restore the current rule. */
+			if (message.result?.outcome == "lost" && typeof message.continuedFromLoss == "boolean")
+				session.puzzle.continueAfterLoss = message.continuedFromLoss;
 			for (var i = 0; i < message.history.length; i++) {
 				applyAction(session.puzzle,
 					message.history[i].action, false);
 			}
+			session.puzzle.continueAfterLoss = session.rules.continueAfterLoss;
 		});
 		this.seed = message.seed;
 		this.gameId = message.gameId;
@@ -1546,6 +1555,7 @@ class MultiplayerSession {
 			seed: this.seed,
 			extreme: !!this.puzzle.extreme,
 			rules: copyMessage(this.rules),
+			continuedFromLoss: this.puzzle.continuedFromLoss,
 			revision: this.revision,
 			history: copyMessage(this.history),
 			branches: copyMessage([...this.branches.values()]),
@@ -1583,10 +1593,17 @@ class MultiplayerSession {
 		});
 	}
 
+	rulesChanged() {
+		if (this.role != "host") return;
+		this.rules.continueAfterLoss = this.puzzle.continueAfterLoss;
+		this.localRules.continueAfterLoss = this.rules.continueAfterLoss;
+		this.broadcast({ type: "rules", gameId: this.gameId, rules: this.rules });
+	}
+
 	applyRoomRules() {
 		this.puzzle.practiceModePreference = this.rules.practiceMode;
 		this.puzzle.practiceMode = this.rules.practiceMode;
-		this.puzzle.continueAfterLoss = this.rules.continueAfterLoss;
+		this.puzzle.applyContinueAfterLoss(this.rules.continueAfterLoss);
 	}
 
 	recordMove(commit) {
@@ -1707,8 +1724,7 @@ class MultiplayerSession {
 		}
 		this.pendingSolo = false;
 		this.puzzle.practiceModePreference = this.localRules.practiceMode;
-		this.puzzle.continueAfterLoss =
-			this.localRules.continueAfterLoss;
+		this.puzzle.applyContinueAfterLoss(this.localRules.continueAfterLoss);
 		this.ready = false;
 		this.peers.clear();
 		this.players = [];

@@ -220,9 +220,11 @@ function playerId() {
 	return crypto.randomUUID ? crypto.randomUUID() : randomHex(16);
 }
 
-function setGameControlsDisabled(disabled) {
-	document.querySelector("#practice-mode").disabled = disabled;
-	document.querySelector("#continue-after-loss").disabled = disabled;
+function updateGameControls() {
+	document.querySelector("#practice-mode").disabled = !!session;
+	const control = document.getElementById("continue-after-loss");
+	control.disabled = session?.role == "guest";
+	control.closest("label").title = control.disabled ? "Set by the host" : "";
 }
 
 function beginSession(role, rejoining = false) {
@@ -251,7 +253,7 @@ function beginSession(role, rejoining = false) {
 	leaveButton.hidden = false;
 	leaveButton.textContent = role == "host" ?
 		"End multiplayer" : "Leave multiplayer";
-	setGameControlsDisabled(true);
+	updateGameControls();
 	newGameButton.onclick = function() {
 		if (rosterConnection == "closed")
 			window.puzzle.newGame();
@@ -629,7 +631,7 @@ function leave() {
 	leaveButton.hidden = true;
 	roomInput.setCustomValidity("");
 	roomInput.value = "";
-	setGameControlsDisabled(false);
+	updateGameControls();
 	newGameButton.onclick = function() { window.puzzle.newGame(); };
 	if (restoreFocus)
 		roomRandom.focus({ preventScroll: true });

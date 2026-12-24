@@ -137,9 +137,10 @@ Resync restores the host's history and participation, including an ongoing
 conflict rewind. The host runs that animation; pausing or navigating stops it
 for everyone. Large history messages are split into ordered WebRTC fragments.
 
-The host’s practice mode and continue-after-loss preferences apply to the
-shared game. With continuation enabled, a mistake switches everyone to
-practice mode; starting a new shared game restores the host’s original rules.
+The host’s Zen mode preference applies to the shared game. The host can
+change **Continue after loss** in Options during play. Guests see the
+current setting. With continuation enabled, a mistake switches everyone to
+Zen mode. Changing the setting after a loss leaves the result intact.
 
 The host maintains the shared clock, and any player can explicitly pause or
 resume the game for everyone. Menus and tab visibility remain local for all

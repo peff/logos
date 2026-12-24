@@ -262,6 +262,36 @@ Deno.test("manual clue choices reach all guests and survive replay", function() 
 	stopAll(host, alice, bob, late);
 });
 
+Deno.test("changing continuation cannot change a previous loss on resync", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	const original = host.puzzle.continueAfterLoss;
+	try {
+		network.addGuest(guest.session);
+		for (const enabled of [false, true]) {
+			host.session.start(42);
+			host.puzzle.setContinueAfterLoss(enabled);
+			assert(guest.puzzle.continueAfterLoss === enabled &&
+			       guest.puzzle.options.querySelector("#continue-after-loss").checked === enabled);
+			const { slot, value } = wrongMove(guest.puzzle);
+			guest.puzzle.requestTileAction(slot, value, "place");
+			assert(host.puzzle.gameOver === !enabled && guest.puzzle.gameOver === !enabled);
+			host.puzzle.setContinueAfterLoss(!enabled);
+			guest.session.requestSync();
+			assert(guest.puzzle.gameOver === !enabled && guest.puzzle.practiceMode === enabled &&
+			       guest.puzzle.continueAfterLoss === !enabled, "resync reinterpreted the loss");
+		}
+		host.session.start(43);
+		assert(!host.puzzle.continueAfterLoss && !guest.puzzle.continueAfterLoss);
+		host.session.leave();
+		assert(!host.puzzle.continueAfterLoss, "leaving reverted the host's choice");
+	} finally {
+		stopAll(host, guest);
+		host.puzzle.setContinueAfterLoss(original);
+	}
+});
+
 Deno.test("continued multiplayer losses honor host preferences and replay", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.continueAfterLoss = true;

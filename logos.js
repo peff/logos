@@ -4904,10 +4904,16 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return true;
 	}
 
-	this.setContinueAfterLoss = function(enabled) {
+	this.applyContinueAfterLoss = function(enabled) {
 		this.continueAfterLoss = enabled;
 		this.options.querySelector("#continue-after-loss").checked = enabled;
+	}
+
+	this.setContinueAfterLoss = function(enabled) {
+		if (this.actionController?.role == "guest") return;
+		this.applyContinueAfterLoss(enabled);
 		this.saveOption("continueAfterLoss", enabled);
+		this.actionController?.rulesChanged();
 	}
 
 	this.setSoundEffects = function(enabled) {

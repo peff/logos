@@ -513,6 +513,14 @@ var browserTestsDone = (async function() {
 			assert(players(app).children.length == 4 && !players(app).querySelector('[data-self="true"]'),
 				"five-player roster did not omit the local player first");
 		}
+		const continuation = app => app.document.querySelector("#continue-after-loss");
+		assert(!continuation(host).disabled && continuation(host).checked && continuation(bob).disabled,
+		       "only the host should be able to change continuation");
+		host.puzzle.toggleOptions();
+		continuation(host).click();
+		host.puzzle.toggleOptions();
+		await waitFor(() => [alice, bob, carol, dora].every(app => !continuation(app).checked),
+			"continuation change reached guests");
 		const losingSlot = host.puzzle.rows.flatMap(row => row.slots).find(slot => !slot.single);
 		const losingRow = host.puzzle.rows.indexOf(losingSlot.row);
 		bob.puzzle.setSymbols(bob.puzzle.symbols.map((row, i) => i == losingRow ? imageSymbols : row));
@@ -526,7 +534,8 @@ var browserTestsDone = (async function() {
 		const reason = players(bob).querySelector(".friends-contribution-reason");
 		const image = reason.querySelector(".proof-tile img");
 		const column = losingSlot.row.slots.indexOf(losingSlot) + 1;
-		assert(image && image.alt == imageSymbols[losingSlot.value].label &&
+		assert(reason.querySelector("strong").textContent == "Game lost" && bob.puzzle.gameOver &&
+		       image && image.alt == imageSymbols[losingSlot.value].label &&
 		       reason.textContent.includes("Discarded ") && reason.textContent.endsWith("column " + column) &&
 		       players(bob).querySelector('[data-mistake="true"]').getAttribute("aria-label").includes(image.alt),
 		       "mistake details lost the local tile, its label or its column");
@@ -549,6 +558,9 @@ var browserTestsDone = (async function() {
 			"focused player's details clipped in landscape");
 		last.dispatchEvent(new dora.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 		assert(last.querySelector('[role="tooltip"]').hidden, "Escape did not dismiss player details");
+		for (const app of [carol, dora])
+			assert(app.puzzle.gameOver && !app.puzzle.practiceMode, "guest continued after loss");
+		continuation(host).click();
 		host.puzzle.actionController.start(43);
 		await waitFor(() => players(dora).children.length == 4, "live roster restored");
 		for (const app of [carol, dora]) {
