@@ -160,10 +160,14 @@ host over WebRTC, independently of moves and history. Leaving the board and clue
 opening a dialog, or switching away clears the highlight; touch input does
 not share a hover target.
 
-When play ends, the roster ranks players by their share of all possibilities
-eliminated during shared play. Each move gets credit for the automatic
-placements it triggers. The colored line under the heading shows each
-player's share in rank order. Hover over a row, tab to it, or hold a
+The line under the roster heading fills as the team eliminates possibilities.
+Each move gets credit for the automatic placements it triggers. Colors stay
+in join order during play, including contributions from players who leave.
+If you share a puzzle in progress, the bar starts with the possibilities
+remaining when you share it.
+
+When play ends, the roster and bar rank players by their share of all
+possibilities eliminated during shared play. Hover over a row, tab to it, or hold a
 player's name to see correct placements and discards, hints, and mistakes.
 
 A hint icon or a red-bordered tile marks the action that put the team in

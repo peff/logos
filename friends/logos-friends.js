@@ -445,8 +445,20 @@ function renderContribution(entry, player, total) {
 		entry.append(renderRecentAction([player.scoringEndedBy], player.id));
 	entry.append(share);
 	contributionTooltip(entry, player, total, share);
+}
 
-	if (player.eliminated) {
+function renderContributionBar() {
+	rosterBar.replaceChildren();
+	rosterBar.hidden = session?.seed == null || rosterPlayers.hidden;
+	if (rosterBar.hidden) return;
+
+	/* Colors are assigned in join order. Keep them in that order until
+	 * we switch to the ranked summary, even if somebody leaves. */
+	const players = session.summary ||
+		[...session.contributions.values()].sort((a, b) => a.color - b.color);
+	rosterBar.style.setProperty("--remaining", session.summary ? 0 : session.remainingChoices);
+	for (const player of players) {
+		if (!player.eliminated) continue;
 		const segment = document.createElement("span");
 		segment.style.flexGrow = player.eliminated;
 		segment.style.backgroundColor = playerColor(player);
@@ -469,7 +481,6 @@ function renderPlayers(players) {
 	newGameButton.disabled = !!session && !session.ready && rosterConnection != "closed";
 	rosterResize.disconnect();
 	rosterPlayers.replaceChildren();
-	rosterBar.replaceChildren();
 	const summary = session?.summary;
 	const total = summary?.reduce((sum, player) => sum + player.eliminated, 0);
 	rosterPlayers.classList.toggle("finished", !!summary);
@@ -535,6 +546,7 @@ function renderPlayers(players) {
 	rosterStatus.hidden = !rosterStatus.textContent;
 	rosterPlayers.hidden = rosterConnection != "connected" ||
 		!players.length || invitationNeedsAttention && players.length == 1;
+	renderContributionBar();
 }
 
 function playerName(role) {

@@ -240,6 +240,9 @@ var browserTestsDone = (async function() {
 		assert(new Set(Array.from(players(host).children, entry =>
 			host.getComputedStyle(entry, "::before").backgroundColor)).size == 3,
 			"roster bullets lack distinct player colors");
+		const progress = app => app.document.querySelector("#friends-roster-bar");
+		const totalChoices = host.puzzle.actionController.remainingChoices;
+		assert(progress(host).offsetWidth && !progress(host).children.length, "missing empty progress bar");
 		const slot = alice.puzzle.rows[0].slots.find(slot => !slot.single);
 		const value = slot.possible.findIndex((possible, value) => possible && value != slot.value);
 		const bobSymbols = bob.puzzle.symbols;
@@ -315,6 +318,18 @@ var browserTestsDone = (async function() {
 		await waitFor(() => players(alice).querySelector('[data-action="place"]'), "placement history entry");
 		await waitFor(() => players(bob).querySelector('[data-action="place"]'), "image placement history entry");
 		checkImageAction("place", 1, placedSlot.value, [placedSlot.row.slots.indexOf(placedSlot) + 1]);
+		function checkProgress(app) {
+			const bar = progress(app);
+			const colors = Array.from(players(app).children, row => app.getComputedStyle(row, "::before").backgroundColor);
+			assert(bar.children.length == 2 && Array.from(bar.children).every((segment, i) =>
+				app.getComputedStyle(segment).backgroundColor == colors[i]), "bar did not follow roster order");
+			const filled = bar.lastElementChild.getBoundingClientRect().right - bar.getBoundingClientRect().left;
+			const expected = bar.getBoundingClientRect().width *
+				(1 - host.puzzle.actionController.remainingChoices / totalChoices);
+			assert(filled > 0 && filled < bar.offsetWidth && Math.abs(filled - expected) < 1,
+				"live bar lost unclaimed space");
+		}
+		for (const app of [host, alice, bob]) checkProgress(app);
 		bob.puzzle.setSymbols(bobSymbols);
 		const placementEvent = players(alice).querySelector('[data-action="place"]').parentElement;
 		placementEvent.setPointerCapture = () => {};
@@ -463,6 +478,7 @@ var browserTestsDone = (async function() {
 		await waitFor(() => [host, alice, bob, carol].every(app => players(app).children.length == 4),
 			"four-player roster");
 		for (const app of [host, alice, bob, carol]) checkRosterLayout(app);
+		checkProgress(carol);
 		const missed = host.puzzle.rows.flatMap(row => row.slots).find(slot => !slot.single);
 		host.puzzle.requestTileAction(missed, missed.value, "remove");
 		assert(!players(host).classList.contains("finished"), "Zen mistake ended live history");

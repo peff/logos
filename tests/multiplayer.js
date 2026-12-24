@@ -876,17 +876,25 @@ Deno.test("multiplayer contributions count eliminated candidates, including auto
 		let credit;
 		for (const discard of [false, true]) {
 			host.session.start(42);
-			assert(!host.session.summary && !guest.session.summary);
+			assert(!host.session.summary && !guest.session.summary &&
+			       !host.session.contributions.size && !guest.session.contributions.size);
 			const { slot } = wrongMove(guest.puzzle);
 			if (discard) {
 				for (const [i, possible] of slot.possible.entries())
 					if (!slot.single && possible && i != slot.value)
 						guest.puzzle.requestTileAction(slot, i, "remove");
 				host.session.removePeer("alice");
+				network.addGuest(late.session);
+				const departed = late.session.contributions.get("alice");
+				assert(departed.eliminated == credit && departed.color == guest.session.contributions.get("alice").color,
+				       "late join lost a departed player's progress");
 			} else {
 				guest.puzzle.requestTileAction(slot, slot.value, "place");
 				credit = total - remaining();
 			}
+			for (const game of [host, guest])
+				assert(game.session.contributions.get("alice").eliminated == credit &&
+				       game.session.remainingChoices + credit == total, "live progress missed a cascade");
 			finishSharedPuzzle(host);
 			const [leader, other] = host.session.summary;
 			assert(leader.id == "host" && other.id == "alice" && other.eliminated == credit &&
@@ -894,7 +902,7 @@ Deno.test("multiplayer contributions count eliminated candidates, including auto
 			assert(discard ? !other.placed && other.discarded > 0 :
 			       other.placed == 1 && !other.discarded, "automatic moves counted as clicks");
 		}
-		network.addGuest(late.session);
+		late.session.requestSync();
 		assert(JSON.stringify(late.session.summary) == JSON.stringify(host.session.summary),
 		       "resync lost a departed player's contribution");
 	} finally {
@@ -1026,11 +1034,14 @@ Deno.test("hosting adopts the solo position and clock without old action history
 		assert(!puzzle.paused && !guest.puzzle.paused && puzzle.timerTimeout !== null &&
 		       guest.puzzle.timerTimeout !== null && host.session.clockState().elapsed >= 45000,
 		       "closing hosting setup did not resume the shared clock");
+		const sharedTotal = host.session.remainingChoices;
 		const next = wrongMove(guest.puzzle, 2);
 		guest.puzzle.requestTileAction(next.slot, next.value, "remove");
 		guest.session.requestSync();
 		assert(boardState(puzzle) === boardState(guest.puzzle) && host.session.revision === 1,
 		       "resync lost the initial position or subsequent shared move");
+		assert(guest.session.remainingChoices + guest.session.contributions.get("guest").eliminated == sharedTotal,
+		       "progress included solo moves");
 		finishSharedPuzzle(host);
 		assert(hostRuns.length === 1 && guestRuns.length === 1 && hostRuns[0].multiplayer &&
 		       hostRuns[0].elapsed >= 45000, "adopted game did not save a multiplayer result");

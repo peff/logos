@@ -1237,6 +1237,10 @@ class MultiplayerSession {
 		return true;
 	}
 
+	get remainingChoices() {
+		return this.puzzle.rows.reduce((sum, row) => sum + remainingChoices(row), 0);
+	}
+
 	playerStats(id) {
 		if (!this.contributions.has(id)) {
 			const player = this.players.find(player => player.id == id);
@@ -1299,6 +1303,12 @@ class MultiplayerSession {
 		this.countMove(from, action, slot, before, wasZen);
 		if (slot && this.summary)
 			commit.summary = this.summary;
+		else if (slot) {
+			/* Send just the moving player's running total. Keep the color
+			 * with it so late joiners can still draw departed players. */
+			const { color, eliminated } = this.contributions.get(from);
+			commit.contribution = { color, eliminated };
+		}
 		this.history.push(commit);
 		if (remember)
 			this.committedCommands.set(from + "\0" + commandId, commit);
@@ -1404,6 +1414,8 @@ class MultiplayerSession {
 		this.receiveClock(message.clock);
 		this.revision = message.revision;
 		this.history.push(copyMessage(message));
+		if (message.contribution)
+			this.contributions.set(message.actor, message.contribution);
 		if (message.summary) this.summary = message.summary;
 		this.recordMove(message);
 		this.result = copyMessage(message.result || null);
@@ -1497,6 +1509,10 @@ class MultiplayerSession {
 			this.participatingRunId = this.runId;
 		this.revision = message.revision;
 		this.history = copyMessage(message.history);
+		this.contributions.clear();
+		for (const commit of this.history)
+			if (commit.contribution)
+				this.contributions.set(commit.actor, commit.contribution);
 		this.summary = this.history.findLast(commit => commit.summary)?.summary || null;
 		this.initialPosition = copyMessage(message.initialPosition || null);
 		this.recentActions.clear();
