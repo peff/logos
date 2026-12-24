@@ -3966,6 +3966,7 @@ body.multiplayer #logo {
 }
 
 #friends-roster-title {
+	position: relative;
 	flex-shrink: 0;
 	margin: 0;
 	font: max(0.7rem, 12px) Forum, Georgia, serif;
@@ -4013,6 +4014,41 @@ body.multiplayer #logo {
 }
 
 #friends-roster-players[hidden] { display: none; }
+
+#friends-roster-bar {
+	position: absolute;
+	inset: calc(100% + 0.08rem) 0 auto;
+	display: flex;
+	height: max(0.16rem, 3px);
+	border-radius: 1rem;
+	overflow: hidden;
+}
+
+#friends-roster-players.finished {
+	--history-tile-size: max(0.85rem, 16px);
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #aa9570 transparent;
+	grid-auto-rows: max-content;
+}
+
+#friends-roster-players.finished[data-columns="2"] {
+	column-gap: 0.8rem;
+}
+
+#friends-roster-players.finished li {
+	align-items: center;
+	min-height: var(--history-tile-size);
+}
+
+.finished .friends-roster-player {
+	flex: 1;
+}
+
+.friends-roster-share {
+	margin-inline: 0.15rem;
+	font-variant-numeric: tabular-nums;
+}
 
 #friends-roster-players[data-columns="2"] {
 	grid-template-columns: repeat(2, minmax(0, 1fr));

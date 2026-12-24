@@ -11,11 +11,8 @@
      "use host's symbols" action to make discussing moves easier.
  - single player game end info
    - could/should we show something in the logo area? Reveal difficulty?
- - multiplayer game end info
-   - rank players by contributions
-     - placement value vs discards?
-   - call out mistakes, especially the first mistake
-   - probably could use each player's history area to show stats
+ - multiplayer contributions: credit shared Suppose moves to their
+   original authors instead of the player who clicks Apply
  - howto/help improvements
    - tips
      - ordinary puzzles solvable by deduction

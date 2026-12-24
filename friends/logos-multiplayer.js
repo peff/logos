@@ -45,6 +45,16 @@ function slotForAction(puzzle, action) {
 	return row.slots[action.column] || null;
 }
 
+/* Count only wrong candidates. A solved slot can retain stale possible
+ * flags, but has no more candidates to eliminate. */
+function remainingChoices(row) {
+	let count = 0;
+	for (const slot of row.slots)
+		if (!slot.single)
+			count += slot.possible.filter(Boolean).length - 1;
+	return count;
+}
+
 function validSupposeMoves(puzzle, action) {
 	return Array.isArray(action.moves) && action.moves.length <= 4096 &&
 		action.moves.every(move => {
@@ -172,6 +182,8 @@ class MultiplayerSession {
 		this.replayTimer = null;
 		this.acceptedSupposes = [];
 		this.history = [];
+		this.contributions = new Map();
+		this.summary = null;
 		this.initialPosition = null;
 		this.recentActions = new Map();
 		this.branches = new Map();
@@ -314,6 +326,8 @@ class MultiplayerSession {
 		this.gamePlayers = new Map(this.players.map(player => [player.id, player.name]));
 		this.revision = 0;
 		this.history = [];
+		this.contributions = new Map();
+		this.summary = null;
 		this.initialPosition = null;
 		this.importedGame = null;
 		this.recentActions.clear();
@@ -551,6 +565,8 @@ class MultiplayerSession {
 		const player = this.players.find(player => player.id == id);
 		if (!player || typeof name != "string") return;
 		player.name = normalizePlayerName(name, player.name);
+		if (this.contributions.has(id) && !this.summary)
+			this.contributions.get(id).name = player.name;
 		if (this.seed !== null && !this.result)
 			this.gamePlayers.set(id, player.name);
 		this.playersChanged();
@@ -1214,7 +1230,47 @@ class MultiplayerSession {
 		return true;
 	}
 
+	playerStats(id) {
+		if (!this.contributions.has(id)) {
+			const player = this.players.find(player => player.id == id);
+			this.contributions.set(id, { id, name: player?.name || id, color: player?.color,
+				eliminated: 0, placed: 0, discarded: 0, mistakes: 0, hints: 0 });
+		}
+		return this.contributions.get(id);
+	}
+
+	/* Only the host counts moves. Save the final standings in the closing
+	 * commit so a resync also recovers contributions from departed players. */
+	countMove(actor, action, slot, before, wasZen) {
+		if (action.type == "hint" || action.type == "reveal-clue") {
+			const stats = this.playerStats(actor);
+			stats.hints++;
+			if (!wasZen) stats.scoringEndedBy = { type: action.type };
+			return;
+		}
+		if (!slot) return;
+		const stats = this.playerStats(actor);
+		if ((action.type == "place") != (slot.value == action.value)) {
+			stats.mistakes++;
+			if (!wasZen)
+				stats.scoringEndedBy = { ...action, mistake: true };
+		} else {
+			stats.eliminated += before - remainingChoices(slot.row);
+			if (action.type == "place") stats.placed++;
+			else stats.discarded++;
+		}
+		/* A recorded loss can still be followed by play in Zen mode. */
+		if (!this.puzzle.gameOver) return;
+		for (const player of this.players)
+			this.playerStats(player.id);
+		this.summary = [...this.contributions.values()].sort((a, b) => b.eliminated - a.eliminated);
+	}
+
 	commitAction(from, commandId, action, remember = true) {
+		const slot = action.type == "place" || action.type == "remove" ?
+			slotForAction(this.puzzle, action) : null;
+		const before = slot && remainingChoices(slot.row);
+		const wasZen = this.puzzle.practiceMode;
 		this.updatingTimer = true;
 		try {
 			applyAction(this.puzzle, action,
@@ -1233,6 +1289,9 @@ class MultiplayerSession {
 			clock: this.clockState(),
 			result: copyMessage(this.result),
 		};
+		this.countMove(from, action, slot, before, wasZen);
+		if (slot && this.summary)
+			commit.summary = this.summary;
 		this.history.push(commit);
 		if (remember)
 			this.committedCommands.set(from + "\0" + commandId, commit);
@@ -1338,6 +1397,7 @@ class MultiplayerSession {
 		this.receiveClock(message.clock);
 		this.revision = message.revision;
 		this.history.push(copyMessage(message));
+		if (message.summary) this.summary = message.summary;
 		this.recordMove(message);
 		this.result = copyMessage(message.result || null);
 		this.saveResult();
@@ -1418,6 +1478,7 @@ class MultiplayerSession {
 			this.participatingRunId = this.runId;
 		this.revision = message.revision;
 		this.history = copyMessage(message.history);
+		this.summary = this.history.findLast(commit => commit.summary)?.summary || null;
 		this.initialPosition = copyMessage(message.initialPosition || null);
 		this.recentActions.clear();
 		this.hovers.clear();

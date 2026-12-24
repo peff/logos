@@ -156,3 +156,15 @@ other players using your roster color. Hover targets are relayed through the
 host over WebRTC, independently of moves and history. Leaving the board and clue areas,
 opening a dialog, or switching away clears the highlight; touch input does
 not share a hover target.
+
+When play ends, the roster ranks players by their share of all possibilities
+eliminated during shared play. Each move gets credit for the automatic
+placements it triggers. Hover over a player's row to see
+correct placements and discards, hints, and mistakes. The colored line
+under the heading shows each player's share in rank order.
+
+A hint icon or a red-bordered tile marks the action that put the team in
+Zen mode or lost the game. Hold the tile to highlight its slot on the board.
+If play continues after a loss, the roster keeps showing recent moves until
+the puzzle is solved. Applying a shared supposition currently credits the
+player who clicked **Apply** for all moves committed by that replay.

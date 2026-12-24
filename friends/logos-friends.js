@@ -16,6 +16,7 @@ var leaveButton = friendsMenu.querySelector("#friends-leave");
 var newGameButton = document.querySelector("#new-game-button");
 var nameInput = friendsMenu.querySelector("#online-name");
 var roster = document.querySelector("#friends-roster");
+var rosterBar = document.querySelector("#friends-roster-bar");
 var rosterPlayers = document.querySelector("#friends-roster-players");
 var rosterStatus = document.querySelector("#friends-roster-status");
 function updateRosterFades() {
@@ -306,6 +307,8 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.append(columns);
 		description = action.type == "pause" ? "Paused the game" : "Resumed the game";
 	}
+	if (session?.summary)
+		description = (puzzle.practiceMode ? "Entered Zen mode" : "Game lost") + " — " + description;
 	if (active && branch.participants.includes(session.playerId)) {
 		icon.type = "button";
 		description = "Show supposition";
@@ -348,6 +351,29 @@ function renderRecentAction(actions, playerId, activeFork) {
 	return event;
 }
 
+function renderContribution(entry, player, total) {
+	const share = document.createElement("strong");
+	const percent = total ? player.eliminated * 100 / total : 0;
+	share.className = "friends-roster-share";
+	share.textContent = Math.round(percent) + "%";
+	const details = player.eliminated + " of " + total + " possibilities eliminated\n" +
+		player.placed + " placed · " + player.discarded + " discarded\n" +
+		player.hints + (player.hints == 1 ? " hint" : " hints") + " · " +
+		player.mistakes + (player.mistakes == 1 ? " mistake" : " mistakes");
+	entry.title += "\n" + details;
+	share.setAttribute("aria-label", share.textContent + ", " + details);
+	if (player.scoringEndedBy)
+		entry.append(renderRecentAction([player.scoringEndedBy], player.id));
+	entry.append(share);
+
+	if (player.eliminated) {
+		const segment = document.createElement("span");
+		segment.style.flexGrow = player.eliminated;
+		segment.style.backgroundColor = playerColor(player);
+		rosterBar.append(segment);
+	}
+}
+
 function renderPlayers(players) {
 	const branchId = session?.branchForPlayer()?.id || null;
 	if (hoverSession !== session || hoverGame !== session?.gameId || hoverBranch !== branchId) {
@@ -363,10 +389,14 @@ function renderPlayers(players) {
 	newGameButton.disabled = !!session && !session.ready && rosterConnection != "closed";
 	rosterResize.disconnect();
 	rosterPlayers.replaceChildren();
-	var visiblePlayers = players;
-	if (players.length > 4)
+	rosterBar.replaceChildren();
+	const summary = session?.summary;
+	const total = summary?.reduce((sum, player) => sum + player.eliminated, 0);
+	rosterPlayers.classList.toggle("finished", !!summary);
+	var visiblePlayers = summary || players;
+	if (!summary && players.length > 4)
 		visiblePlayers = players.filter(player => player.id != session?.playerId).slice(0, 4);
-	rosterPlayers.dataset.columns = players.length > 2 ? "2" : "1";
+	rosterPlayers.dataset.columns = visiblePlayers.length > 2 ? "2" : "1";
 	for (var player of visiblePlayers) {
 		var entry = document.createElement("li");
 		entry.dataset.state = player.state;
@@ -381,10 +411,16 @@ function renderPlayers(players) {
 		var name = document.createElement("span");
 		name.className = "friends-roster-name";
 		name.textContent = player.name;
-		name.title = description;
+		if (!summary) name.title = description;
 		name.setAttribute("aria-label", description);
 		identity.append(name);
 		entry.append(identity);
+		rosterPlayers.append(entry);
+		rosterResize.observe(name);
+		if (summary) {
+			renderContribution(entry, player, total);
+			continue;
+		}
 		var history = document.createElement("span");
 		history.className = "friends-roster-history";
 		var groups = [];
@@ -403,8 +439,6 @@ function renderPlayers(players) {
 		for (var group of groups)
 			history.prepend(renderRecentAction(group, player.id, activeFork));
 		entry.append(history);
-		rosterPlayers.append(entry);
-		rosterResize.observe(name);
 	}
 	updateRosterFades();
 	roster.dataset.state = rosterConnection;
@@ -513,6 +547,7 @@ function leave() {
 	document.body.classList.remove("multiplayer");
 	window.puzzle.updateGameTools();
 	rosterPlayers.replaceChildren();
+	rosterBar.replaceChildren();
 	status.textContent = "";
 	leaveButton.hidden = true;
 	roomInput.setCustomValidity("");

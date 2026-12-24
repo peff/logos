@@ -463,6 +463,35 @@ var browserTestsDone = (async function() {
 		await waitFor(() => [host, alice, bob, carol].every(app => players(app).children.length == 4),
 			"four-player roster");
 		for (const app of [host, alice, bob, carol]) checkRosterLayout(app);
+		const missed = host.puzzle.rows.flatMap(row => row.slots).find(slot => !slot.single);
+		host.puzzle.requestTileAction(missed, missed.value, "remove");
+		assert(!players(host).classList.contains("finished"), "Zen mistake ended live history");
+		for (const row of host.puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					host.puzzle.requestTileAction(slot, slot.value, "place");
+		await waitFor(() => [host, alice, bob, carol].every(app => players(app).classList.contains("finished")),
+			"shared contribution summary");
+		for (const app of [host, alice, bob, carol]) {
+			checkRosterLayout(app);
+			const list = players(app);
+			const bar = app.document.querySelector("#friends-roster-bar");
+			assert(list.scrollHeight <= list.clientHeight && bar.children.length >= 2 &&
+			       bar.getBoundingClientRect().bottom <= list.getBoundingClientRect().top,
+			       "four-player summary scrolls or lacks a shared bar");
+			assert(list.firstChild.title.includes("placed") && !list.textContent.includes("placed") &&
+			       [...list.children].some(entry => entry.title.includes("3 hints")),
+			       "summary details should be in hover text");
+			assert(list.firstChild.querySelector(".friends-roster-share").textContent != "0%" &&
+			       list.querySelector('[data-action="hint"]').closest("li").title.startsWith("Alice") &&
+			       !list.querySelector('[data-mistake="true"]'),
+			       "only the action that triggered Zen should be marked");
+			assert(list.scrollWidth <= list.clientWidth, "summary overflows roster");
+		}
+		host.puzzle.actionController.start(42);
+		await waitFor(() => [host, alice, bob, carol].every(app =>
+			!players(app).classList.contains("finished") &&
+			!app.document.querySelector("#friends-roster-bar").children.length), "summary cleared");
 		const dora = await open("guest", "Dora");
 		await waitFor(() => [host, alice, bob, carol, dora].every(app =>
 			app.puzzle.actionController.players.length == 5), "five-player room");
@@ -471,6 +500,26 @@ var browserTestsDone = (async function() {
 			assert(players(app).children.length == 4 && !players(app).querySelector('[data-self="true"]'),
 				"five-player roster did not omit the local player first");
 		}
+		const losingSlot = host.puzzle.rows.flatMap(row => row.slots).find(slot => !slot.single);
+		host.puzzle.requestTileAction(losingSlot, losingSlot.value, "remove");
+		for (const row of host.puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					host.puzzle.requestTileAction(slot, slot.value, "place");
+		await waitFor(() => players(dora).children.length == 5, "full five-player standings");
+		const firstMistake = players(host).querySelector(".friends-roster-tile-event");
+		firstMistake.setPointerCapture = () => {};
+		press(firstMistake);
+		assert(losingSlot.elem.classList.contains("history-highlight"), "first mistake lost its slot");
+		host.document.body.dispatchEvent(new host.PointerEvent("pointerup", { bubbles: true, pointerId: 42 }));
+		dora.frameElement.style.width = "1024px";
+		dora.frameElement.style.height = "600px";
+		await settleLayout(dora);
+		const standings = players(dora);
+		assert(standings.dataset.columns == "2" && standings.scrollHeight > standings.clientHeight &&
+		       dora.getComputedStyle(standings).scrollbarWidth == "thin", "large standings should scroll");
+		host.puzzle.actionController.start(43);
+		await waitFor(() => players(dora).children.length == 4, "live roster restored");
 		for (const app of [carol, dora]) {
 			app.document.querySelector('#friends-roster-button').click();
 			app.document.querySelector('#friends-leave').click();
@@ -486,6 +535,7 @@ var browserTestsDone = (async function() {
 		assert(!players(bob).textContent.includes("Alice"), "departed name remains");
 		checkRosterLayout(host);
 		checkRosterLayout(bob);
+
 		for (const [requester, seed] of [[host, "10699"], [bob, "0"]]) {
 			requester.puzzle.toggleOptions();
 			const input = requester.document.querySelector("#game-seed");
@@ -495,6 +545,7 @@ var browserTestsDone = (async function() {
 			start.click();
 			await waitFor(() => [host, bob].every(app => app.puzzle.seed === parseInt(seed, 16)),
 				"explicit shared seed " + seed);
+			assert(!players(requester).classList.contains("finished"), "new game retained summary");
 			assert(requester.puzzle.options.hidden, "starting a seed did not close Options");
 		}
 

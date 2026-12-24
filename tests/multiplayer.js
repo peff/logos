@@ -179,6 +179,9 @@ Deno.test("an accepted mistake loses the multiplayer game for everyone", functio
 	assert(host.puzzle.gameOver && guest.puzzle.gameOver &&
 	       host.session.revision == 1 && guest.session.revision == 1,
 	       "a guest mistake was not committed as a shared loss");
+	const stats = guest.session.summary.find(player => player.id == "alice");
+	assert(stats.scoringEndedBy.type == "place" && stats.mistakes == 1 &&
+	       !stats.eliminated && !stats.placed, "loss credited the revealed solution");
 	stopAll(host, guest);
 });
 
@@ -787,6 +790,47 @@ Deno.test("resync recovers a missed result for an existing participant", functio
 	}
 });
 
+Deno.test("multiplayer contributions count eliminated candidates, including automatic placements", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	const late = makeSession("guest", "bob");
+	const network = new InMemoryMultiplayerNetwork(host.session);
+	try {
+		host.session.start(42);
+		network.addGuest(guest.session);
+		const remaining = () => host.puzzle.rows.flatMap(row => row.slots)
+			.reduce((sum, slot) => sum + (slot.single ? 0 :
+				slot.possible.filter((possible, i) => possible && i != slot.value).length), 0);
+		const total = remaining();
+		let credit;
+		for (const discard of [false, true]) {
+			host.session.start(42);
+			assert(!host.session.summary && !guest.session.summary);
+			const { slot } = wrongMove(guest.puzzle);
+			if (discard) {
+				for (const [i, possible] of slot.possible.entries())
+					if (!slot.single && possible && i != slot.value)
+						guest.puzzle.requestTileAction(slot, i, "remove");
+				host.session.removePeer("alice");
+			} else {
+				guest.puzzle.requestTileAction(slot, slot.value, "place");
+				credit = total - remaining();
+			}
+			finishSharedPuzzle(host);
+			const [leader, other] = host.session.summary;
+			assert(leader.id == "host" && other.id == "alice" && other.eliminated == credit &&
+			       leader.eliminated + other.eliminated == total, "progress depended on click order");
+			assert(discard ? !other.placed && other.discarded > 0 :
+			       other.placed == 1 && !other.discarded, "automatic moves counted as clicks");
+		}
+		network.addGuest(late.session);
+		assert(JSON.stringify(late.session.summary) == JSON.stringify(host.session.summary),
+		       "resync lost a departed player's contribution");
+	} finally {
+		stopAll(host, guest, late);
+	}
+});
+
 Deno.test("multiplayer losses and zen eligibility follow solo recording rules", function() {
 	const host = makeSession("host", "host");
 	const guest = makeSession("guest", "alice");
@@ -800,16 +844,28 @@ Deno.test("multiplayer losses and zen eligibility follow solo recording rules", 
 		guest.puzzle.requestTileAction(mistake.slot, mistake.value, "place");
 		assert(hostRuns.length == 1 && guestRuns.length == 1 && hostRuns[0].outcome == "lost",
 		       "continued loss did not save a shared loss");
+		assert(!host.session.summary && !guest.session.summary);
+		const second = wrongMove(host.puzzle);
+		host.puzzle.requestTileAction(second.slot, second.slot.value, "remove");
 		finishSharedPuzzle(host);
+		const [leader, other] = guest.session.summary;
+		assert(leader.mistakes == 1 && !leader.scoringEndedBy && leader.eliminated > 0 &&
+		       other.scoringEndedBy.type == "place" && !other.eliminated);
 		assert(hostRuns.length == 1 && guestRuns.length == 1, "continued completion saved another run");
 		host.session.start(0x12345678);
 		guest.puzzle.hintAcknowledged = true;
 		guest.puzzle.hint(1);
 		finishSharedPuzzle(host);
+		const assisted = guest.session.summary[1];
+		assert(assisted.hints == 1 && assisted.scoringEndedBy.type == "hint" && !assisted.eliminated);
 		assert(hostRuns.length == 1 && guestRuns.length == 1, "hint-assisted game was recorded");
 		host.session.rules.practiceMode = true;
 		host.session.start(0x12345678);
+		guest.puzzle.hint(1);
+		const zenMistake = wrongMove(host.puzzle);
+		host.puzzle.requestTileAction(zenMistake.slot, zenMistake.value, "place");
 		finishSharedPuzzle(host);
+		assert(!guest.session.summary.some(player => player.scoringEndedBy));
 		assert(hostRuns.length == 1 && guestRuns.length == 1, "initial zen game was recorded");
 	} finally {
 		stopAll(host, guest);
