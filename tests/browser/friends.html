@@ -479,13 +479,25 @@ var browserTestsDone = (async function() {
 			assert(list.scrollHeight <= list.clientHeight && bar.children.length >= 2 &&
 			       bar.getBoundingClientRect().bottom <= list.getBoundingClientRect().top,
 			       "four-player summary scrolls or lacks a shared bar");
-			assert(list.firstChild.title.includes("placed") && !list.textContent.includes("placed") &&
-			       [...list.children].some(entry => entry.title.includes("3 hints")),
-			       "summary details should be in hover text");
+			const hinted = list.querySelector('[data-action="hint"]').closest("li");
 			assert(list.firstChild.querySelector(".friends-roster-share").textContent != "0%" &&
-			       list.querySelector('[data-action="hint"]').closest("li").title.startsWith("Alice") &&
+			       hinted.querySelector(".friends-roster-name").textContent == "Alice" &&
 			       !list.querySelector('[data-mistake="true"]'),
 			       "only the action that triggered Zen should be marked");
+			const tip = hinted.querySelector('[role="tooltip"]');
+			assert(tip.hidden && !hinted.title, "stats visible before hover");
+			hinted.dispatchEvent(new app.PointerEvent("pointerenter", { pointerType: "mouse" }));
+			const box = tip.getBoundingClientRect();
+			assert(box.width && box.top >= list.getBoundingClientRect().bottom &&
+			       box.right <= app.innerWidth && box.bottom <= app.innerHeight &&
+			       tip.innerText.includes("Entered Zen mode") && tip.innerText.includes("Discarded") &&
+			       tip.querySelectorAll("b")[2].textContent == "3", "missing player details");
+			hinted.dispatchEvent(new app.PointerEvent("pointerleave"));
+			assert(tip.hidden, "stats remained after hover");
+			hinted.dispatchEvent(new app.PointerEvent("pointerdown", { pointerType: "touch", isPrimary: true }));
+			assert(!tip.hidden, "touch hold did not reveal stats");
+			hinted.dispatchEvent(new app.PointerEvent("pointerup", { pointerType: "touch" }));
+			assert(tip.hidden, "stats remained after release");
 			assert(list.scrollWidth <= list.clientWidth, "summary overflows roster");
 		}
 		host.puzzle.actionController.start(42);
@@ -518,6 +530,14 @@ var browserTestsDone = (async function() {
 		const standings = players(dora);
 		assert(standings.dataset.columns == "2" && standings.scrollHeight > standings.clientHeight &&
 		       dora.getComputedStyle(standings).scrollbarWidth == "thin", "large standings should scroll");
+		const last = standings.lastElementChild;
+		last.focus();
+		await settleLayout(dora);
+		const popup = last.querySelector('[role="tooltip"]').getBoundingClientRect();
+		assert(popup.width && popup.bottom <= standings.getBoundingClientRect().top && popup.top >= 0,
+			"focused player's details clipped in landscape");
+		last.dispatchEvent(new dora.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		assert(last.querySelector('[role="tooltip"]').hidden, "Escape did not dismiss player details");
 		host.puzzle.actionController.start(43);
 		await waitFor(() => players(dora).children.length == 4, "live roster restored");
 		for (const app of [carol, dora]) {

@@ -159,9 +159,9 @@ not share a hover target.
 
 When play ends, the roster ranks players by their share of all possibilities
 eliminated during shared play. Each move gets credit for the automatic
-placements it triggers. Hover over a player's row to see
-correct placements and discards, hints, and mistakes. The colored line
-under the heading shows each player's share in rank order.
+placements it triggers. The colored line under the heading shows each
+player's share in rank order. Hover over a row, tab to it, or hold a
+player's name to see correct placements and discards, hints, and mistakes.
 
 A hint icon or a red-bordered tile marks the action that put the team in
 Zen mode or lost the game. Hold the tile to highlight its slot on the board.

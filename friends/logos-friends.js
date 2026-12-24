@@ -277,7 +277,7 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.classList.add("proof-tile", row.familyClass);
 		renderTileSymbol(icon, symbol);
 		icon.dataset.mistake = !!action.mistake;
-		description = (action.mistake ? "Mistake: " : "") +
+		description = (action.mistake && !session?.summary ? "Mistake: " : "") +
 			(action.type == "place" ? "Placed " : "Discarded ") +
 			tileSymbolLabel(symbol) + (actions.length > 1 ? " in columns " : " in column ") +
 			actions.map(action => action.column + 1).join(", ");
@@ -307,8 +307,12 @@ function renderRecentAction(actions, playerId, activeFork) {
 		icon.append(columns);
 		description = action.type == "pause" ? "Paused the game" : "Resumed the game";
 	}
-	if (session?.summary)
-		description = (puzzle.practiceMode ? "Entered Zen mode" : "Game lost") + " — " + description;
+	if (session?.summary) {
+		if (action.type == "hint" || action.type == "reveal-clue")
+			description = "Entered Zen mode with a hint";
+		else
+			description = (puzzle.practiceMode ? "Entered Zen mode" : "Game lost") + " — " + description;
+	}
 	if (active && branch.participants.includes(session.playerId)) {
 		icon.type = "button";
 		description = "Show supposition";
@@ -327,7 +331,7 @@ function renderRecentAction(actions, playerId, activeFork) {
 			icon.addEventListener("click", () => session.joinSuppose(branch.id));
 		}
 	}
-	icon.title = description;
+	if (!session?.summary) icon.title = description;
 	if (!active) icon.setAttribute("role", "img");
 	icon.setAttribute("aria-label", description);
 	event.append(icon);
@@ -338,7 +342,7 @@ function renderRecentAction(actions, playerId, activeFork) {
 		count.setAttribute("aria-hidden", "true");
 		event.append(count);
 	}
-	event.title = description;
+	if (!session?.summary) event.title = description;
 	if (action.type == "place" || action.type == "remove") {
 		event.classList.add("friends-roster-tile-event");
 		event.addEventListener("pointerdown", function(ev) {
@@ -351,20 +355,83 @@ function renderRecentAction(actions, playerId, activeFork) {
 	return event;
 }
 
+function hideContribution() {
+	const tip = rosterPlayers.querySelector(".friends-contribution:not([hidden])");
+	if (tip) tip.hidden = true;
+}
+
+rosterPlayers.addEventListener("scroll", () => {
+	/* Tabbing to an offscreen row scrolls it into view after focus. */
+	if (!rosterPlayers.querySelector("li:focus-visible")) hideContribution();
+});
+window.addEventListener("blur", hideContribution);
+window.addEventListener("keydown", ev => {
+	if (ev.key == "Escape") hideContribution();
+});
+
+function contributionTooltip(entry, player, total, share) {
+	const tip = document.createElement("div");
+	tip.className = "friends-contribution";
+	tip.id = "friends-contribution-" + rosterPlayers.childElementCount;
+	tip.setAttribute("role", "tooltip");
+	tip.hidden = true;
+	const heading = document.createElement("div");
+	heading.className = "friends-contribution-heading";
+	heading.textContent = entry.querySelector(".friends-roster-name").getAttribute("aria-label");
+	heading.append(share.cloneNode(true));
+	tip.append(heading, player.eliminated + " of " + total + " possibilities eliminated");
+
+	const counts = document.createElement("div");
+	counts.className = "friends-contribution-counts";
+	for (const [label, count] of [["Placed", player.placed], ["Discarded", player.discarded],
+	                              ["Hints", player.hints], ["Mistakes", player.mistakes]]) {
+		const name = document.createElement("span");
+		name.textContent = label;
+		const value = document.createElement("b");
+		value.textContent = count;
+		counts.append(name, value);
+	}
+	tip.append(counts);
+	const icon = entry.querySelector(".friends-roster-action");
+	if (icon) {
+		const reason = document.createElement("div");
+		reason.textContent = icon.getAttribute("aria-label");
+		tip.append(reason);
+	}
+	entry.append(tip);
+	entry.tabIndex = 0;
+	entry.setAttribute("aria-describedby", tip.id);
+	function show() {
+		hideContribution();
+		tip.hidden = false;
+	}
+	entry.addEventListener("pointerenter", ev => {
+		if (ev.pointerType == "mouse") show();
+	});
+	entry.addEventListener("pointerdown", ev => {
+		if (historyHighlight) hideContribution();
+		else if (ev.isPrimary && ev.button == 0) show();
+	});
+	entry.addEventListener("pointerleave", () => tip.hidden = true);
+	entry.addEventListener("pointercancel", () => tip.hidden = true);
+	entry.addEventListener("pointerup", ev => {
+		if (ev.pointerType != "mouse") tip.hidden = true;
+	});
+	entry.addEventListener("focus", () => {
+		if (entry.matches(":focus-visible")) show();
+	});
+	entry.addEventListener("blur", () => tip.hidden = true);
+}
+
 function renderContribution(entry, player, total) {
 	const share = document.createElement("strong");
 	const percent = total ? player.eliminated * 100 / total : 0;
 	share.className = "friends-roster-share";
 	share.textContent = Math.round(percent) + "%";
-	const details = player.eliminated + " of " + total + " possibilities eliminated\n" +
-		player.placed + " placed · " + player.discarded + " discarded\n" +
-		player.hints + (player.hints == 1 ? " hint" : " hints") + " · " +
-		player.mistakes + (player.mistakes == 1 ? " mistake" : " mistakes");
-	entry.title += "\n" + details;
-	share.setAttribute("aria-label", share.textContent + ", " + details);
 	if (player.scoringEndedBy)
 		entry.append(renderRecentAction([player.scoringEndedBy], player.id));
 	entry.append(share);
+	contributionTooltip(entry, player, total, share);
 
 	if (player.eliminated) {
 		const segment = document.createElement("span");
@@ -405,7 +472,7 @@ function renderPlayers(players) {
 		entry.dataset.self = self;
 		var description = player.name + (self ? " (you)" : "") +
 			(player.state == "interrupted" ? " — connection interrupted" : "");
-		entry.title = description;
+		if (!summary) entry.title = description;
 		var identity = document.createElement("span");
 		identity.className = "friends-roster-player";
 		var name = document.createElement("span");
