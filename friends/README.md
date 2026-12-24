@@ -179,3 +179,7 @@ the puzzle is solved.
 kept from nested suppositions. **Reject** credits the inverse move to the
 player who rejected the assumption. Only moves that reach the shared board
 affect the contribution bar.
+
+The **Exploration** section counts tentative placements and discards made
+during shared play, including moves later undone, abandoned, or applied.
+Applying or rejecting a supposition adds no extra exploration moves.

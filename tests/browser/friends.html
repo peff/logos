@@ -501,6 +501,11 @@ var browserTestsDone = (async function() {
 			       !list.querySelector('[data-mistake="true"]'),
 			       "only the action that triggered Zen should be marked");
 			const tip = hinted.querySelector('[role="tooltip"]');
+			const sections = tip.querySelectorAll(".friends-contribution-counts");
+			assert(sections.length == 2 && sections[1].querySelector("strong").textContent == "Exploration" &&
+			       sections[1].querySelector("b").textContent == "1" &&
+			       list.querySelectorAll(".friends-contribution-counts strong").length == 1,
+			       "only Alice should have a tentative placement");
 			assert(tip.hidden && !hinted.title, "stats visible before hover");
 			hinted.dispatchEvent(new app.PointerEvent("pointerenter", { pointerType: "mouse" }));
 			const box = tip.getBoundingClientRect();

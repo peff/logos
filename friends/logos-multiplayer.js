@@ -738,14 +738,19 @@ class MultiplayerSession {
 	}
 
 	/* keep() copies whole history steps into the parent, so the author
-	 * follows a move through any number of nested applications. */
-	applyBranchMove(model, author, slot, value, type) {
+	 * follows a move through any number of nested applications. Count
+	 * the work here, even if the step is later undone or abandoned. */
+	applyBranchMove(model, author, slot, value, type, exploring = true) {
 		const state = model.suppose, before = state.position;
 		model.applySupposeAction(slot, value, type);
 		if (state.position == before) return false;
 		state.history[state.position].author = author;
-		/* Remember their name and color in case they leave before Apply. */
-		this.playerStats(author);
+		const stats = this.playerStats(author);
+		if (exploring) {
+			stats.exploration ??= { placed: 0, discarded: 0 };
+			if (type == "place") stats.exploration.placed++;
+			else stats.exploration.discarded++;
+		}
 		return true;
 	}
 
@@ -841,7 +846,7 @@ class MultiplayerSession {
 						model.suppose = state.parent;
 						/* Reject creates a new conclusion by the rejecter. */
 						this.applyBranchMove(model, from, this.puzzle.rows[a.row].slots[a.column],
-							a.symbol, a.discard ? "place" : "remove");
+							a.symbol, a.discard ? "place" : "remove", false);
 					}
 					changed = true;
 				} else {

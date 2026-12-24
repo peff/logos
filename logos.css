@@ -4129,7 +4129,9 @@ body.multiplayer #logo {
 	padding-top: 0.4em;
 }
 
-.friends-contribution-counts span:nth-child(4n+3) {
+.friends-contribution-counts strong { grid-column: 1 / -1; }
+
+.friends-contribution-counts span:nth-of-type(even) {
 	padding-left: 0.8em;
 }
 

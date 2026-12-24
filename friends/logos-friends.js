@@ -378,17 +378,27 @@ function contributionTooltip(entry, player, total, share) {
 	heading.append(share.cloneNode(true));
 	tip.append(heading, player.eliminated + " of " + total + " possibilities eliminated");
 
-	const counts = document.createElement("div");
-	counts.className = "friends-contribution-counts";
-	for (const [label, count] of [["Placed", player.placed], ["Discarded", player.discarded],
-	                              ["Hints", player.hints], ["Mistakes", player.mistakes]]) {
-		const name = document.createElement("span");
-		name.textContent = label;
-		const value = document.createElement("b");
-		value.textContent = count;
-		counts.append(name, value);
+	function addCounts(stats, title) {
+		const counts = document.createElement("div");
+		counts.className = "friends-contribution-counts";
+		if (title) {
+			const label = document.createElement("strong");
+			label.textContent = title;
+			counts.append(label);
+		}
+		for (const [label, count] of [["Placed", stats.placed], ["Discarded", stats.discarded],
+		                              ["Hints", stats.hints], ["Mistakes", stats.mistakes]]) {
+			if (count === undefined) continue;
+			const name = document.createElement("span");
+			name.textContent = label;
+			const value = document.createElement("b");
+			value.textContent = count;
+			counts.append(name, value);
+		}
+		tip.append(counts);
 	}
-	tip.append(counts);
+	addCounts(player);
+	if (player.exploration) addCounts(player.exploration, "Exploration");
 	const action = player.scoringEndedBy;
 	if (action) {
 		const reason = document.createElement("div");

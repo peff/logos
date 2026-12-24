@@ -99,6 +99,9 @@ Deno.test("multiplayer applies private moves through the host and skips redundan
 		assert(host.puzzle.suppose, "accepting a guest branch closed the host branch");
 		assert(boardState(p) == boardState(host.puzzle));
 		assert(host.session.history.at(-1).action.type == "remove");
+		const stats = host.session.contributions.get("guest");
+		assert(stats.exploration.discarded == 2 && stats.discarded == 1,
+		       "skipped move should only count towards exploration");
 		guest.session.receiveSync(host.session.syncMessage());
 		assert(boardState(p) == boardState(host.puzzle), "batch did not survive resync");
 	} finally {
@@ -153,7 +156,7 @@ Deno.test("rejecting a multiplayer supposition shares only the inverse assumptio
 	}
 });
 
-Deno.test("shared rejection credits the rejecter", function() {
+Deno.test("shared rejection credits the rejecter and preserves exploration separately", function() {
 	const host = makeSession("host", "host"), guest = makeSession("guest", "alice");
 	try {
 		host.session.start(42);
@@ -166,11 +169,12 @@ Deno.test("shared rejection credits the rejecter", function() {
 		guest.puzzle.moveSuppose(-1);
 		host.puzzle.rejectSuppose();
 		const stats = host.session.contributions.get("host");
-		assert(stats.discarded == 1 && stats.eliminated > 0);
+		assert(stats.discarded == 1 && stats.eliminated > 0 && !stats.exploration);
 		finishSharedPuzzle(host);
 		guest.session.requestSync();
 		const alice = guest.session.summary.find(player => player.id == "alice");
-		assert(!alice.eliminated && !alice.placed && !alice.discarded && !alice.mistakes);
+		assert(!alice.eliminated && !alice.placed && !alice.discarded && !alice.mistakes &&
+		       alice.exploration.placed == 1 && alice.exploration.discarded == 1);
 	} finally { stopAll(host, guest); }
 });
 
@@ -206,7 +210,9 @@ Deno.test("nested Apply and Reject preserve authors after departure and resync",
 		}
 		finishSharedPuzzle(host);
 		const stats = alice.session.summary.find(player => player.id == "bob");
-		assert(stats.placed == 1 && stats.discarded == 1);
+		assert(stats.placed == 1 && stats.discarded == 1 &&
+		       stats.exploration.placed == 1 && !stats.exploration.discarded);
+		assert(!alice.session.summary.find(player => player.id == "host").exploration);
 	} finally { stopAll(host, alice, bob); }
 });
 
@@ -1262,6 +1268,9 @@ Deno.test("the host orders concurrent branch moves and rejects stale navigation 
 		assert(alice.puzzle.suppose.position === 2 && bob.puzzle.suppose.position === 2,
 		       "independent concurrent moves were lost or duplicated");
 		assert(host.session.revision === 0 && !host.puzzle.suppose);
+		for (const id of ["alice", "bob"])
+			assert(host.session.contributions.get(id).exploration.discarded == 1,
+			       "duplicate command counted twice");
 		alice.puzzle.moveSuppose(-1);
 		const clue = bob.puzzle.clues.find(c => c.active);
 		bob.puzzle.toggleSupposeClue(clue);
