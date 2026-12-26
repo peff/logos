@@ -136,7 +136,9 @@ Keyboard users can hold Space or Enter while the eye button is focused.
 When only one participant remains, the group controls disappear; the exploration and its history are preserved.
 
 The host retains the full history and orders branch commands. Independent
-concurrent tentative moves can both take effect. Navigation, nesting, Apply,
+concurrent tentative moves can both take effect. The host broadcasts changes
+to tentative tiles and clues without a separate acknowledgment. Redundant
+edits get no reply. Navigation, nesting, Apply,
 and Reject require the branch version the requester saw; a stale request
 leaves the current exploration intact and asks the player to review it before
 trying again. Commands are deduplicated, so retries cannot replay an action.

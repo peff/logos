@@ -1243,6 +1243,48 @@ Deno.test("suppose redraws stay local while clue changes reach watchers", functi
 	}
 });
 
+Deno.test("shared Suppose broadcasts edits but stays silent on redundant moves and retries", function() {
+	const host = makeSession("host", "host"), guest = makeSession("guest", "alice");
+	const replies = [], commands = [];
+	try {
+		host.session.start(0x12345678);
+		guest.session.connectHost(message => {
+			if (message.type == "branch-action") commands.push(message);
+			else host.session.receive("alice", message);
+		});
+		host.session.addPeer("alice", message => {
+			replies.push(message.type);
+			guest.session.receive("host", message);
+		});
+		host.puzzle.enterSuppose();
+		guest.session.joinSuppose(host.session.branchForPlayer().id);
+
+		const { slot, value } = wrongMove(guest.puzzle);
+		guest.puzzle.requestTileAction(slot, value, "remove");
+		guest.puzzle.requestTileAction(slot, value, "remove");
+		guest.puzzle.requestTileAction(slot, value, "place");
+		const index = guest.puzzle.clues.findIndex(c => c.active && c.display);
+		const clue = guest.puzzle.clues[index];
+		guest.puzzle.toggleSupposeClue(clue);
+		guest.puzzle.toggleSupposeClue(clue);
+		assert(commands.length == 5);
+		replies.length = 0;
+		for (const command of commands) {
+			host.session.receive("alice", command);
+			host.session.receive("alice", command);
+		}
+		assert(replies.join() == "branches,branches", "expected only the two changed positions");
+		assert(guest.puzzle.suppose.position == 1 && guest.puzzle.suppose.dismissed.includes(index));
+		assert(host.session.contributions.get("alice").exploration.discarded == 1);
+
+		/* The redundant dismissal must stay deduplicated even after restoration. */
+		host.puzzle.toggleSupposeClue(host.puzzle.clues[index]);
+		replies.length = 0;
+		host.session.receive("alice", commands[4]);
+		assert(!replies.length && !guest.puzzle.suppose.dismissed.includes(index));
+	} finally { stopAll(host, guest); }
+});
+
 Deno.test("the host orders concurrent branch moves and rejects stale navigation and resolution", async function() {
 	const host = makeSession("host", "host"), alice = makeSession("guest", "alice");
 	const bob = makeSession("guest", "bob"), outsider = makeSession("guest", "outside");

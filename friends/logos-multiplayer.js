@@ -760,6 +760,7 @@ class MultiplayerSession {
 		    typeof message.commandId != "string" || message.commandId.length > 256) return;
 		const key = from + "\0" + message.commandId;
 		const reply = result => {
+			if (!result) return;
 			if (from == this.playerId) this.receiveBranchResult(result);
 			else this.sendTo(from, result);
 		};
@@ -797,10 +798,11 @@ class MultiplayerSession {
 			const slot = slotForAction(this.puzzle, action);
 			let changed = false, rewind = false;
 			if (incremental && !conflict && !branch.rewinding && steps < 4096) {
-				if (["place", "remove"].includes(action.type) && slot && !slot.single &&
+				if (["place", "remove"].includes(action.type) && slot &&
 				    action.value >= 0 && action.value < slot.possible.length) {
 					if (typeof action.autoDismissClues == "boolean") model.autoDismissClues = action.autoDismissClues;
-					changed = this.applyBranchMove(model, from, slot, action.value, action.type);
+					if (!slot.single)
+						changed = this.applyBranchMove(model, from, slot, action.value, action.type);
 					result.accepted = true;
 				} else if (action.type == "clue" && Number.isInteger(action.clue) &&
 				           this.puzzle.clues[action.clue]?.active && typeof action.dismissed == "boolean") {
@@ -810,6 +812,10 @@ class MultiplayerSession {
 						changed = true;
 					}
 				}
+				/* The branch broadcast is enough for edits. Remember silence
+				 * even for no-ops so a retry cannot become a new edit. */
+				if (result.accepted)
+					this.branchCommands.set(key, null);
 			} else if (action.type == "back-out") {
 				if (state.parent) {
 					model.suppose = state.parent;
@@ -879,7 +885,7 @@ class MultiplayerSession {
 		if (!result.accepted && from != this.playerId)
 			this.sendTo(from, { type: "branches", gameId: this.gameId,
 				branches: copyMessage([...this.branches.values()]) });
-		reply(result);
+		reply(this.branchCommands.get(key));
 	}
 
 	cancelBranchRewind(id) {
