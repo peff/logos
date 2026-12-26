@@ -541,7 +541,6 @@ function renderPlayers(players) {
 			history.prepend(renderRecentAction(group, player.id, activeFork));
 		entry.append(history);
 	}
-	updateRosterFades();
 	roster.dataset.state = rosterConnection;
 	if (rosterConnection == "disconnected")
 		rosterStatus.textContent = "Connection interrupted";
