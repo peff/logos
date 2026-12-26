@@ -140,30 +140,83 @@ Deno.test("history replay checks exhausted clues after each tile move", function
 	stopAll(host, guest);
 });
 
-Deno.test("stale multiplayer commands are rejected and resynchronized", function() {
+Deno.test("concurrent tile moves can commit even in the same slot", function() {
 	const host = makeSession("host", "host");
 	const guest = makeSession("guest", "alice");
 	const queued = [];
-	host.session.start(0xabcdef01);
-	guest.session.connectHost(message => queued.push(message));
-	host.session.addPeer("alice", message =>
-		guest.session.receive("host", message));
+	try {
+		host.session.start(0xabcdef01);
+		guest.session.connectHost(message => queued.push(message));
+		host.session.addPeer("alice", message => guest.session.receive("host", message));
 
-	const guestMove = wrongMove(guest.puzzle);
-	guest.puzzle.requestTileAction(
-		guestMove.slot, guestMove.value, "remove");
-	assert(queued.length == 1, "the guest command was not queued");
+		const { slot, value } = wrongMove(guest.puzzle);
+		const other = slot.possible.findIndex((ok, i) => ok && i != value && i != slot.value);
+		assert(other >= 0);
+		guest.puzzle.requestTileAction(slot, value, "remove");
+		guest.puzzle.requestTileAction(slot, slot.value, "place");
+		const hostMove = wrongMove(host.puzzle);
+		host.puzzle.requestTileAction(hostMove.slot, other, "remove");
+		for (const command of queued)
+			host.session.receive("alice", command);
 
-	const hostMove = wrongMove(host.puzzle, 1);
-	host.puzzle.requestTileAction(hostMove.slot, hostMove.value, "remove");
-	host.session.receive("alice", queued.shift());
+		assert(host.session.revision == 3 && guest.session.revision == 3 && slot.single);
+		assert(host.session.contributions.get("alice").discarded == 1 &&
+		       host.session.contributions.get("alice").placed == 1);
+		assert(!guest.session.lastRejection && boardState(guest.puzzle) == boardState(host.puzzle));
+	} finally {
+		stopAll(host, guest);
+	}
+});
 
-	assert(guest.session.lastRejection &&
-	       guest.session.lastRejection.reason == "stale-or-inapplicable" &&
-	       guest.session.revision == host.session.revision &&
-	       boardState(guest.puzzle) == boardState(host.puzzle),
-	       "the stale guest was not rejected and resynchronized");
-	stopAll(host, guest);
+Deno.test("overtaken tile moves need no reply or extra credit", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	const queued = [], replies = [];
+	try {
+		host.session.start(0xabcdef01);
+		guest.session.connectHost(message => queued.push(message));
+		host.session.addPeer("alice", message => {
+			replies.push(message.type);
+			guest.session.receive("host", message);
+		});
+
+		const { slot, value } = wrongMove(guest.puzzle);
+		guest.puzzle.requestTileAction(slot, value, "remove");
+		guest.puzzle.requestTileAction(slot, value, "place");
+		const move = wrongMove(host.puzzle);
+		host.puzzle.requestTileAction(move.slot, move.value, "remove");
+		replies.length = 0;
+		assert(queued.length == 2);
+		for (const command of queued)
+			host.session.receive("alice", command);
+
+		assert(!replies.length && host.session.revision == 1 && guest.session.revision == 1);
+		assert(!host.session.contributions.has("alice") &&
+		       host.session.contributions.get("host").discarded == 1);
+		assert(boardState(guest.puzzle) == boardState(host.puzzle));
+	} finally {
+		stopAll(host, guest);
+	}
+});
+
+Deno.test("a gap in committed moves still resynchronizes the guest", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	try {
+		host.session.start(0xabcdef01);
+		guest.session.connectHost(message => host.session.receive("alice", message));
+		host.session.addPeer("alice", message => {
+			if (message.type != "commit" || message.revision != 1)
+				guest.session.receive("host", message);
+		});
+		for (let i = 0; i < 2; i++) {
+			const move = wrongMove(host.puzzle, i);
+			host.puzzle.requestTileAction(move.slot, move.value, "remove");
+		}
+		assert(guest.session.revision == 2 && boardState(guest.puzzle) == boardState(host.puzzle));
+	} finally {
+		stopAll(host, guest);
+	}
 });
 
 Deno.test("an accepted mistake loses the multiplayer game for everyone", function() {
@@ -260,6 +313,39 @@ Deno.test("manual clue choices reach all guests and survive replay", function() 
 	assert(!late.puzzle.clues[index].active && late.session.revision == 3,
 	       "a late guest lost the manual clue choice");
 	stopAll(host, alice, bob, late);
+});
+
+Deno.test("concurrent clue choices set the requested state across intervening moves", function() {
+	const host = makeSession("host", "host");
+	const guest = makeSession("guest", "alice");
+	const queued = [];
+	try {
+		host.session.start(0x12345678);
+		guest.session.connectHost(message => queued.push(message));
+		host.session.addPeer("alice", message => guest.session.receive("host", message));
+		const [first, second] = guest.puzzle.clues.filter(clue => clue.display);
+		const index = guest.puzzle.clues.indexOf(first);
+		const other = guest.puzzle.clues.indexOf(second);
+		for (const game of [host, guest])
+			game.puzzle.autoDismissClues = false;
+
+		for (const active of [false, true]) {
+			for (const clue of [first, second])
+				clue.display.onpointerdown({ button: 2, pointerType: "mouse", preventDefault() {} });
+			const move = wrongMove(host.puzzle);
+			host.puzzle.requestTileAction(move.slot, move.value, "remove");
+			host.puzzle.requestClueAction(host.puzzle.clues[index], active);
+			assert(queued.length == 2);
+			host.session.receive("alice", queued.shift());
+			host.session.receive("alice", queued.shift());
+			assert(!guest.session.lastRejection);
+			for (const game of [host, guest])
+				assert(game.puzzle.clues[index].active === active &&
+				       game.puzzle.clues[other].active === active);
+		}
+	} finally {
+		stopAll(host, guest);
+	}
 });
 
 Deno.test("the host can enter Zen immediately but only leave it on the next game", function() {

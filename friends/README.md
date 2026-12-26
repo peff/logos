@@ -68,6 +68,13 @@ for every player, including guests who join later. Automatic clue dismissal
 preferences remain local. The same room link accepts additional guests while
 the invitation is open.
 
+The host processes tile moves in order. Simultaneous moves can both count,
+even in the same slot, if the second choice is still available. If the first
+move resolves the second choice, the host ignores the second move without
+awarding extra credit or resyncing the guest. Manual clue choices also
+survive intervening moves. Two players dismissing the same clue leave it
+dismissed.
+
 Suppose explores a private branch, including nested suppositions. Shared
 moves update every saved step of that branch. When a shared move introduces
 a conflict, the conflicting tiles get the gold outline and glow used for proof

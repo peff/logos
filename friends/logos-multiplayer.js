@@ -1237,11 +1237,23 @@ class MultiplayerSession {
 					this.syncMessage() : this.committedCommands.get(commandKey));
 			return true;
 		}
-		/* Branch application rechecks each move against the live board
-		 * and skips resolved tiles, so it tolerates intervening moves. */
-		const revisionOK = (message.action?.type == "suppose-apply") ?
-			Number.isInteger(message.expectedRevision) && message.expectedRevision >= 0 &&
-			message.expectedRevision <= this.revision : message.expectedRevision == this.revision;
+		/* Tile moves and branch application can be checked against the
+		 * current board even if another commit overtook the request.
+		 * Clue choices set an explicit state. Share them even if the host
+		 * already agrees, since automatic dismissal is local. */
+		const type = message.action?.type;
+		const tile = type == "place" || type == "remove";
+		const older = Number.isInteger(message.expectedRevision) &&
+			message.expectedRevision >= 0 && message.expectedRevision < this.revision;
+		const revisionOK = message.expectedRevision === this.revision ||
+			older && (tile || type == "clue" || type == "suppose-apply");
+		if (tile && older && message.gameId === this.gameId) {
+			/* The ordered commit stream already tells the guest about
+			 * resolved choices. No extra credit or resync is needed. */
+			const slot = slotForAction(this.puzzle, message.action);
+			if (slot && (slot.single || slot.possible[message.action.value] === false))
+				return false;
+		}
 		if (message.gameId !== this.gameId || this.replay ||
 		    !!this.branchForPlayer(from) && message.action?.type != "hint" ||
 		    !revisionOK ||
