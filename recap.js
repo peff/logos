@@ -238,6 +238,118 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// One round takes every available deduction in parallel. This measures
+	// dependency depth without counting unrelated moves or picking a route.
+	function depth(puzzle, before, move) {
+		let rounds = 0;
+		for (const domains of waves(puzzle, before)) {
+			rounds++;
+			if (holds(domains, move))
+				return rounds;
+		}
+		return Infinity;
+	}
+
+	function relationText(result, symbol) {
+		const [a, b, c] = result.vars.map(v => symbol({ row: Math.floor(v / 6), symbol: v % 6 }));
+		switch (result.kind) {
+		case "same": return a + " and " + b + " share a column";
+		case "beside": return a + " and " + b + " are neighbors";
+		case "left": return a + " is left of " + b;
+		case "triple": return b + " sits directly between " + a + " and " + c;
+		}
+	}
+
+	// An order clue on any two members fixes the direction of a triple.
+	// Its ends cannot occupy the last or first two columns respectively.
+	function orderedTriples(puzzle, states, indirect, add, evidence) {
+		const orders = puzzle.clues.filter(c => c.constructor.name === "OrderClue");
+		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
+		for (const triple of puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue")) {
+			for (const order of orders) {
+				const slots = game.clueSlots(triple);
+				const [left, right] = game.clueSlots(order);
+				if (!slots.includes(left) || !slots.includes(right))
+					continue;
+				if (slots.indexOf(left) > slots.indexOf(right))
+					slots.reverse();
+				const clues = [triple, order];
+				const sequence = slots.map(ref);
+				let run;
+				for (const i of indirect) {
+					const move = states[i];
+					if (!discard(move))
+						continue;
+					const index = sequence.findIndex(t => t.row === move.row && t.symbol === move.symbol);
+					if (!(index === 0 && move.column >= puzzle.rows.length - 2 ||
+					      index === 2 && move.column < 2))
+						continue;
+					if (run && run.end === i - 1) {
+						run.end = i;
+						continue;
+					}
+					run = { clues, sequence, left: ref(left), right: ref(right), end: i };
+					add(78, i, "combined clues", sequence.map(tile).join(" → ") +
+						" via " + evidence(clues), run);
+				}
+			}
+		}
+	}
+
+	function synthesized(puzzle, states, indirect, collisions, add, evidence) {
+		// Even a short chain is worth checking when we already have a
+		// contradiction to explain. Keep the same range in that case.
+		const runs = new Map(collisions.map(c => [c.start, c.end]));
+		const depths = new Map();
+		const targets = new Set();
+		for (const i of indirect) {
+			const move = states[i];
+			const rounds = depth(puzzle, states[i - 1].domains, move);
+			if (rounds >= 5 || runs.has(i)) {
+				depths.set(i, rounds);
+				targets.add(move.row * 6 + move.symbol);
+			}
+		}
+		if (!targets.size)
+			return;
+		const synthesis = globalThis.LogosSynthesis(game);
+		const entries = synthesis.catalogue(puzzle, targets);
+		const eligible = new Set(indirect);
+		let through = 0;
+		for (const [i, rounds] of depths) {
+			if (i <= through)
+				continue;
+			const move = states[i], before = states[i - 1].domains;
+			const matches = [];
+			for (const entry of entries) {
+				const { result, sources } = entry;
+				if (!result.vars.includes(move.row * 6 + move.symbol) ||
+				    !synthesis.supports(result, before, move))
+					continue;
+				let end = i;
+				while (eligible.has(end + 1) && states[end + 1].row === move.row &&
+				       states[end + 1].symbol === move.symbol &&
+				       synthesis.supports(result, states[end].domains, states[end + 1]))
+					end++;
+				if (rounds < 5 && end < runs.get(i))
+					continue;
+				matches.push({ result, clues: sources.map(c => c.clue), end, rounds });
+			}
+			if (!matches.length)
+				continue;
+			// Prefer one explanation for the whole run, then the simplest
+			// relation among those requiring the fewest printed clues.
+			matches.sort((a, b) => b.end - a.end || a.clues.length - b.clues.length ||
+				a.result.vars.length - b.result.vars.length);
+			const best = matches[0];
+			through = best.end;
+			const score = (rounds === Infinity ? 86 : 71) + Math.min(6, 3 * (best.end - i));
+			const cost = rounds === Infinity ? "no single-clue chain" : rounds + " rounds";
+			add(score, i, "combined clues", relationText(best.result, tile) + " via " +
+				evidence(best.clues) + " (" + cost + ")", best);
+		}
+	}
+
 	function recap(history, puzzle, validate = () => {}, describe = () => "") {
 		const { states, branches } = readHistory(history, validate);
 		const { clues } = puzzle;
@@ -334,6 +446,8 @@ globalThis.LogosRecap = function(game) {
 			}
 		}
 
+		orderedTriples(puzzle, states, indirect, add, evidence);
+		synthesized(puzzle, states, indirect, collisions, add, evidence);
 		for (const pair of collisions) {
 			const { start, end, other } = pair;
 			const score = 70 + Math.min(5, end - start) +

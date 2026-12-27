@@ -32,6 +32,16 @@ revealed Extreme clue or a failed board move isn't supported yet.
   The listed clues give one possible explanation, which can be longer than
   the player's reasoning. For placements the tool also checks whether both
   candidates in a slot imply the move using the same clue.
+* [Synthesized clues](#synthesized-clues) can explain a move that requires
+  at least five parallel rounds of ordinary deductions, or remains out of
+  reach when those deductions stop. Each round uses the board at its start
+  for all clues and then applies automatic row consequences. The recap favors
+  a relationship that explains several consecutive moves on the same tile,
+  then fewer source clues and a simpler relationship.
+* When an order clue fixes the direction of a triple, the recap can
+  explain edge discards by showing the resulting sequence. For example,
+  C left of A turns the reversible A–C–F into F–C–A, ruling out F in
+  the last two columns.
 * A two-clue collision tests a discarded tile in its former slot. One clue
   fixes a second tile and another forces a different tile into the original
   slot.

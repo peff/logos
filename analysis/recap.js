@@ -1,3 +1,4 @@
+import "../synthesis.js";
 import "../recap.js";
 import { loadGame, validatePosition, clueText } from "./puzzle.js";
 
