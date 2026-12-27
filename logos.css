@@ -3908,6 +3908,7 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 
 .analysis-actions {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: center;
 	gap: 0.35rem;
 	margin-top: 0.35rem;

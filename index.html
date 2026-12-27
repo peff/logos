@@ -235,6 +235,10 @@
 					        onClick="puzzle.copyAnalysisPosition()">Copy position</button>
 					<button class="option-action analysis-copy-moves" type="button"
 					        onClick="puzzle.copyMoveHistory()">Copy move history</button>
+					<input id="analysis-history" type="file" accept=".json,application/json" hidden
+					       onChange="puzzle.loadMoveHistory(this)">
+					<button class="option-action analysis-load" type="button"
+					        onClick="document.getElementById('analysis-history').click()">Load move history</button>
 				</div>
 				<button class="modal-done modal-close" type="button"
 				        onClick="puzzle.closeAnalysis()">Close</button>

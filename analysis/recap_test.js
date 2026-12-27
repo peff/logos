@@ -313,3 +313,70 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		puzzle.say("");
 	}
 });
+
+Deno.test("loading a completed history replaces the current solo puzzle in analysis", async function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xf80b5ea7);
+	const viewer = makePuzzle(6, true, Logos.defaultSymbols);
+	viewer.finishRun = () => { throw new Error("replay recorded an outcome"); };
+	viewer.newGame(0x1234);
+	viewer.toggleOptions();
+	viewer.showAnalysis();
+	const input = viewer.analysis.querySelector("#analysis-history");
+	const error = viewer.analysis.querySelector(".analysis-error");
+	const load = history => {
+		input.files = [new File([JSON.stringify(history)], "history.json")];
+		input.value = "history.json";
+		return viewer.loadMoveHistory(input);
+	};
+	try {
+		play(puzzle, `
+			6!6 ⚀!1 ⚀!6 ⚅!1 E!1 E!6 VI!6 VI!1 II!1 II!6 5!6 5!1 6!1 VI!5 F!6
+			C!6 ÷!6 ○!6 ○!1 −!6 ⬠!1 A!6 A!5 A!1 1!6 1!1 ▽!1 −!5 V!6 V!1 △!1
+			△!6 5!2 I!6 x!1 II!2 II!5 F!3 F!4 C!2 C!1 C!5
+		`);
+		const incomplete = puzzle.moveHistorySnapshot();
+		const [combined] = moments(recap(incomplete));
+		assert(combined.combined.rounds === 7 && combined.start === 40 && combined.end === 42);
+		const previous = viewer.gameIdentity;
+		await load(incomplete);
+		assert(!error.hidden && error.textContent.includes("completed puzzle"));
+		assert(viewer.gameIdentity === previous && input.value === "");
+		play(puzzle, `
+			B!6 B!1 VI@2 II@3 C@3 ÷@1 ○!2 √!5 ⚀!3 ⚀!2 △!2 △!3 B!2 √!4 A@2
+			⚁!2 ⚁!1 ⚁!3 ⚃!4 ⚄!4 ⚅!4 ⚂!4 ⚃!5 ⚄!5 ⚅!5 ⚂!5 ⚁!6 ⬠!4 ⬠!5 2!3
+			2!2 4!4 4!5 4!2 4!1 6!2 ▽!2 ▽!3 ⚅!2 ⚅!3 ⚀!5 ⚂@3 I@5 B@4 △@4 ⬠!3
+			⚄@2 4@6 1!4 □!5 □!3 □!1 √@2 ⬠!2 6!3 =!3 =!4 6!5 −!4 =@5 1@3 x@6 IV!6
+		`);
+		const history = puzzle.moveHistorySnapshot();
+		const duplicate = { ...history, events: [history.events[0], ...history.events] };
+		await load(duplicate);
+		assert(!error.hidden && error.textContent.includes("recorded position"));
+		assert(viewer.gameIdentity === previous);
+		viewer.actionController = {};
+		await load(history);
+		assert(viewer.gameIdentity === previous);
+		viewer.actionController = null;
+		await load(history);
+		assert(error.hidden && input.value === "" && viewer.seed === puzzle.seed);
+		assert(viewer.gameOver && !viewer.scoreEligible && !viewer.analysis.hidden && !viewer.timerTimeout);
+		assert(JSON.stringify(viewer.moveHistorySnapshot()) === JSON.stringify(history));
+		const list = viewer.analysis.querySelector(".analysis-recap").querySelector(".recap-moments");
+		assert(list.children.length === 1 && list.children[0].children[1].textContent.includes("Moves 40–42"));
+		list.children[0].onclick();
+		for (let i = 40; i <= 42; i++) {
+			const step = viewer.proof.steps[i - 1];
+			assert(step.clues.length === 2 && step.clues.every(c => c.display.classList.contains("proof-current")));
+			assert(Logos.proofMessageText(viewer, step.message).includes("C and II share a column"));
+			viewer.moveProof(1);
+		}
+		viewer.closeProof();
+		viewer.closeAnalysis();
+	} finally {
+		for (const game of [puzzle, viewer]) {
+			game.stopTimer();
+			game.say("");
+		}
+	}
+});

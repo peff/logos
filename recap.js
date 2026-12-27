@@ -674,3 +674,86 @@ globalThis.LogosRecap = function(game) {
 
 	return { recap, moments, label };
 };
+
+// Validate a completed export before replacing the current solo game.
+// Start paused, then display the solution without playing moves, starting
+// the timer or recording a result.
+globalThis.LogosRecap.restore = function(puzzle, history, { parseSeed, puzzleFromSeed, puzzleGeneratorVersion }) {
+	const { initial, events, final } = history;
+	const seed = parseSeed(initial?.seed);
+	if (history.version !== 1 || seed === null || initial.generatorVersion !== puzzleGeneratorVersion ||
+	    !Array.isArray(events) || !events.length || initial.seed !== final?.seed ||
+	    typeof initial.extreme !== "boolean" || initial.extreme !== final.extreme ||
+	    !Array.isArray(final.revealedClues))
+		throw new Error("Expected a Logos move history.");
+	const board = puzzleFromSeed(seed);
+	const validClue = i => initial.extreme && Number.isInteger(i) && i >= 0 && i < board.clues.length;
+	if (!final.revealedClues.every(validClue))
+		throw new Error("Invalid revealed clue.");
+	const mask = n => Number.isInteger(n) && n >= 0 && n < 64;
+	const six = (a, test) => Array.isArray(a) && a.length === 6 && a.every(test);
+	const index = n => Number.isInteger(n) && n >= 0 && n < 6;
+	let depth = 0, previous = initial;
+	for (const event of [initial, ...events, final]) {
+		if (!six(event.domains, row => six(row, mask)) ||
+		    (event.placements && !six(event.placements, mask)) ||
+		    (["move", "suppose-move"].includes(event.type) &&
+		     ![event.row, event.column, event.symbol].every(index)))
+			throw new Error("Invalid recorded position.");
+		if (event !== initial && event !== final) {
+			if (event.type === "suppose-enter")
+				depth++;
+			else if (event.type === "suppose-leave" && depth)
+				depth = event.all ? 0 : depth - 1;
+			else if (["suppose-move", "suppose-rewind", "suppose-keep", "suppose-reject"].includes(event.type) && depth) {
+				if (!Number.isInteger(event.position) || event.position < 0 || event.position > events.length)
+					throw new Error("Invalid Suppose position.");
+			} else if (event.type === "reveal-clue") {
+				if (!validClue(event.index))
+					throw new Error("Invalid clue.");
+			} else if (event.type !== "hint" && event.type !== "move")
+				throw new Error("Unexpected move history event.");
+			if (event.type !== "move")
+				continue;
+			const { row, symbol, column, action } = event;
+			if (action !== "place" && action !== "remove")
+				throw new Error("Invalid recorded action.");
+			// As in the replay, skip mistaken clicks that left the board unchanged.
+			if ((board.rows[row].slots[column].value === symbol) === (action === "place")) {
+				const bit = 1 << column;
+				const done = bits => action === "place" ? bits === bit : !(bits & bit);
+				if (done(previous.domains[row][symbol]) || !done(event.domains[row][symbol]))
+					throw new Error("Move does not match the recorded position.");
+				previous = event;
+			}
+		}
+		if (!six(event.placements, mask))
+			throw new Error("Missing placement masks.");
+		for (const [r, row] of board.rows.entries())
+			for (const [c, slot] of row.slots.entries()) {
+				const bits = event.domains[r][slot.value];
+				if (!(bits & (1 << c)) || (event === final && bits !== 1 << c))
+					throw new Error("Expected a completed puzzle matching the recorded seed.");
+			}
+	}
+	if (depth)
+		throw new Error("Unfinished supposition.");
+	if (!puzzle.newGame(seed, true, false, initial.extreme))
+		throw new Error("Invalid puzzle variant.");
+	puzzle.gameOver = true;
+	puzzle.scoreEligible = false;
+	puzzle.pendingSeed = undefined;
+	for (const index of final.revealedClues || [])
+		puzzle.revealExtremeClue(index, false);
+	for (const row of puzzle.rows)
+		for (const slot of row.slots)
+			slot.displaySingle();
+	puzzle.dismissExhaustedClues();
+	puzzle.explainButton.disabled = true;
+	puzzle.moveRecording = { version: 1, initial, events };
+	puzzle.updateActionControls();
+	puzzle.timerText.textContent = "—";
+	puzzle.say("Replay of " + initial.seed);
+	puzzle.analysisUnlocked = true;
+	puzzle.showAnalysis();
+};

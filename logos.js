@@ -1896,6 +1896,24 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 	}
 
+	this.loadMoveHistory = async function(input) {
+		const file = input.files[0];
+		if (!file)
+			return;
+		input.value = "";
+		const identity = this.gameIdentity;
+		try {
+			const history = JSON.parse(await file.text());
+			if (this.analysis.hidden || this.gameIdentity !== identity || this.actionController)
+				return;
+			globalThis.LogosRecap.restore(this, history, { parseSeed, puzzleFromSeed, puzzleGeneratorVersion });
+		} catch (e) {
+			const error = this.analysis.querySelector(".analysis-error");
+			error.textContent = "Could not open move history. " + e.message;
+			error.hidden = false;
+		}
+	}
+
 	this.renderAnalysisRecap = function() {
 		const panel = this.analysis.querySelector(".analysis-recap");
 		panel.hidden = true;
@@ -2086,6 +2104,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				/* The unlock still applies for this page. */
 			}
 		}
+		this.showAnalysis();
+	}
+
+	this.showAnalysis = function() {
 		var snapshot = this.positionSnapshot();
 		var metrics = this.extreme ? null : measureDifficulty(this);
 		var rating = metrics ? difficultyRating(metrics) : null;
@@ -2135,8 +2157,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	/* Only the analysis dialog needs these scripts. Use classic scripts
 	 * so that opening index.html directly from disk still works. */
 	this.prepareRecap = async function() {
+		const load = this.analysis.querySelector(".analysis-load");
 		const error = this.analysis.querySelector(".analysis-error");
-		error.hidden = true;
+		load.hidden = error.hidden = true;
 		this.analysis.querySelector(".analysis-recap").hidden = true;
 		if (this.actionController)
 			return;
@@ -2160,6 +2183,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			if (this.analysis.hidden || this.actionController)
 				return;
 		}
+		load.hidden = false;
 		this.renderAnalysisRecap();
 	}
 

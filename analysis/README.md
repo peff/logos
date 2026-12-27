@@ -13,6 +13,10 @@ rules as `--moments`. Select a caption to jump to that part of the game,
 or choose **Replay from start**. Use the arrows to step through the moves,
 including Suppose branches. **Back to analysis** restores the solved board.
 
+In a solo game, **Load move history** in Puzzle analysis opens a completed
+JSON export in the current tab. It replaces the current puzzle without
+recording a result. Use it again to switch between saved games.
+
 For a shortcut, the first discard in the run highlights the clues for
 up to two placements already available at that point. The arrows always
 follow the recorded moves. The detailed command-line report includes the
