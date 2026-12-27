@@ -1962,9 +1962,46 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					(placements.length === 1 ? " was" : " were") + " already forced.";
 				step.clues = moment.available.map(m => m.clue);
 			}
-			button.onclick = () => this.openRecap(history.initial, steps, position, button);
+			button.onclick = () => {
+				let replay = steps;
+				if (moment.collision) {
+					// Explain the first discard on a temporary copy of the
+					// replay. Other entry points keep just the recorded moves.
+					const trial = this.recapCollision(report.states[moment.start - 1],
+						steps[position - 1], moment.collision);
+					replay = [...steps.slice(0, position - 1), ...trial, ...steps.slice(position - 1)];
+				}
+				this.openRecap(history.initial, replay, position, button);
+			};
 			list.appendChild(button);
 		}
+	}
+
+	// Show a proof by contradiction in pencil, separate from the player's
+	// own Suppose history. The next step is the actual discard.
+	this.recapCollision = function(before, step, collision) {
+		const { other, pivot, clues } = collision;
+		const { row, symbol, column } = step.event;
+		const trial = { row, symbol, column };
+		const ref = m => proofSymbolReference(this, m.row, m.symbol);
+		const at = m => ref(m) + " in column " + (m.column + 1);
+		const domains = copyDomains(before.domains);
+		const selections = [];
+		const mark = (move, message, clue) => {
+			const { row, symbol, column } = move;
+			applyMove(domains, this.rows[row].slots[column], symbol, false, this.rows);
+			selections.push({ row, symbol, column, explicit: !clue });
+			return { row, symbol, column, placement: true, message,
+				heading: step.heading, hypothetical: true, clues: clue ? [clue] : [],
+				chalkBase: before.domains, chalkBasePlacements: before.placements,
+				chalkSelections: selections.slice(), domains: copyDomains(domains) };
+		};
+		return [
+			mark(trial, "Suppose we put " + at(trial) + "."),
+			mark(pivot, "That forces " + at(pivot) + ".", clues[0]),
+			mark({ ...other, column }, "Now " + ref(other) + " needs the same slot as " +
+				ref(trial) + " in column " + (column + 1) + ".", clues[1]),
+		];
 	}
 
 	this.recapPlacements = function(domains) {
@@ -2855,7 +2892,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			if (step.conflictRow !== undefined)
 				this.rows[step.conflictRow].elem.classList.add("pencil-conflict");
 			if (this.proof.recap) {
-				positionElem.textContent = (step.category || "Recap") + " · " + step.heading;
+				positionElem.textContent = (step.hypothetical ? "What if?" : step.category || "Recap") +
+					" · " + step.heading;
 			} else if (step.conclusion) {
 				positionElem.textContent = step.contradiction ? "Contradiction" : "Conclusion";
 			} else if (step.walkthroughNumber) {

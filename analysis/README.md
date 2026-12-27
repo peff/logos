@@ -88,6 +88,9 @@ revealed Extreme clue or a failed board move isn't supported yet.
   slot. Prefer a direct explanation covering the same moves, even if
   it takes fewer than five rounds. For the ends of a triple, the replay
   states the two-column gap when it explains the discard on that board.
+  If no direct explanation covers the run, opening the highlight shows
+  the first discard as a three-step **What if?** in pencil, followed by
+  the recorded discard. Replay from start skips these hypothetical steps.
 * To find a narrow opening, apply all available single-clue deductions
   in parallel rounds from the initial board. Look for at least five
   rounds before a single new placement, matching the player's first

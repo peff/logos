@@ -288,6 +288,25 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		assert(heading.textContent === "Recap · Move 92");
 		puzzle.closeProof();
 
+		// Exercise the alternative proof with the displayed copies of the clues.
+		const collision = fallback.collision;
+		const clues = collision.clues.map(c => puzzle.clues[report.puzzle.clues.indexOf(c)]);
+		const trial = puzzle.recapCollision(report.states[52], discard, { ...collision, clues });
+		puzzle.openRecap(report.states[0], [...trial, discard], 1, panel.querySelector(".recap-all"));
+		for (let i = 0; i < 3; i++) {
+			const step = puzzle.proof.steps[puzzle.proof.position - 1];
+			assert(heading.textContent === "What if? · Move 53");
+			assert(step.chalkSelections.length === i + 1);
+			if (i)
+				assert(step.clues[0].display.classList.contains("proof-current"));
+			puzzle.moveProof(1);
+		}
+		assert(heading.textContent === "Clever move · Move 53");
+		assert(puzzle.proof.steps[puzzle.proof.position - 1].event.action === "remove");
+		puzzle.closeProof();
+		panel.querySelector(".recap-all").onclick();
+		assert(!puzzle.proof.steps.some(step => step.hypothetical));
+		puzzle.closeProof();
 		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === recorded);
 	} finally {
 		puzzle.stopTimer();
