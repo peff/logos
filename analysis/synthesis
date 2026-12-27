@@ -1,0 +1,13 @@
+#!/bin/sh
+
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+run_synthesis () {
+	deno run --allow-read="$dir/../logos.js" "$dir/synthesis.js" "$@"
+}
+case "$1" in
+*.json)
+	for file do
+		run_synthesis --history <"$file" || exit 1
+	done ;;
+*) run_synthesis "$@" ;;
+esac

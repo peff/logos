@@ -112,7 +112,7 @@ run_deno() {
 		tests/debug-date.js tests/game.js tests/controls.js tests/symbols.js \
 		tests/history.js tests/proof.js tests/hints.js \
 		tests/difficulty.js tests/clue-pairs.js tests/suppose.js \
-		tests/extreme.js tests/extreme-hints.js \
+		tests/extreme.js tests/extreme-hints.js analysis/synthesis_test.js \
 		tests/multiplayer.js tests/multiplayer-suppose.js \
 		tests/multiplayer-extreme.js tests/webrtc.js tests/rooms.js \
 		server/worker-test.js server/rooms-test.js server/scoreboards-test.js

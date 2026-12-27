@@ -359,3 +359,50 @@ all ten search routes for particular Extreme puzzles:
 ```sh
 deno run --allow-read=logos.js analysis/two-clue-catalogue.js 28311466
 ```
+
+## Synthesized clues
+
+```sh
+analysis/synthesis f80b5ea7
+analysis/synthesis --extreme a54643f4
+analysis/synthesis game.json another.json
+analysis/synthesis --sample 2000
+analysis/synthesis --extreme --sample 1000
+```
+
+The standalone experiment looks for familiar clue shapes implied by two or
+three printed clues. It joins all legal column assignments, enforcing row
+uniqueness. It ignores givens, pencil marks and the solution. Sources must
+be connected through shared rows. Every result must hold in every assignment,
+and dropping any one source must admit a counterexample. A different set
+of clues may give another proof of the same result.
+
+For version 1 histories with a fixed clue set, the tool checks the board
+before each move. It skips moves explained by a single printed clue, Apply
+replays and rejection moves. A match requires one reduction from a synthesized
+clue, including automatic consequences in that row. `via row` marks moves on
+tiles outside the synthesized clue. Consecutive moves with identical sets of
+explanations share a heading. The availability numbers give the earliest
+board after which the explanation remained valid for each move in order.
+Explanations are sorted by source count, whether they name the tile, then
+recency for the first move. They describe possible reasoning.
+
+The sample commands count puzzles containing each family and individual
+proofs, with one example per family. Both use the same deterministic seed
+stream, skipping seeds without an Extreme variant for the second command.
+Selected puzzle counts from these runs follow.
+
+| Sources | Result | Ordinary (2,000) | Extreme (1,000) |
+|---|---|---:|---:|
+| Same column and triple | Triple | 1,914 | 944 |
+| Two triples | Same column | 859 | 367 |
+| Three triples | Triple | 714 | 290 |
+| Three triples | Same column | 334 | 123 |
+| Two adjacent pairs | Triple | 126 | 53 |
+
+The distinction between possible and useful is substantial. In nine local
+exports, 25 of 26 matched moves had a two-source explanation. In the one
+remaining case, move 38 of `6cd6f89c`, the clues D — ÷ — − and − — V — √
+put D and √ two columns from −. F shares √'s column, so D cannot be there.
+The two triples must extend in opposite directions, giving V — − — ÷.
+Neither V nor ÷ could occupy column 1, ruling out − in column 2.
