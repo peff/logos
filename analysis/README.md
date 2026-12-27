@@ -11,6 +11,7 @@ from each export. Extreme games add `-extreme` before `.json`.
 
 ```sh
 ./analysis/recap analysis/histories/7a317ee2.json analysis/histories/84f14ffc-extreme.json
+./analysis/recap --moments analysis/histories/*.json
 deno test --allow-read=logos.js analysis/recap_test.js
 ```
 
@@ -20,6 +21,22 @@ of experimental interest score (0–100). These scores are for comparing
 observations within a game. They aren't player scores or puzzle ratings.
 Timing includes regenerating the puzzle and analyzing the history, excluding
 startup, reading the JSON and formatting the report.
+
+Use `--moments` for a preview of the player-facing recap. Each game gets
+a seed and difficulty heading, followed by up to three short captions in
+move order. **Clever move** marks a deduction supported by the play,
+including a discovery carried back from Suppose. **Missed opportunity**
+marks an earlier placement or shorter route. **Puzzle highlight** describes
+the opening or a stretch of available placements. Multiple moments can
+share a label. The default report retains tile
+and column details.
+
+Only observations scoring at least 70 qualify. An indirect
+sequence shares a caption with its opening. Higher scores take priority
+when move ranges overlap or the same kind of moment recurs. Moves replayed
+by Apply Moves remain in the detailed report but cannot be featured as
+discoveries on the main board. A game with no qualifying moments gets
+just the heading.
 
 Move numbers count real board moves from 1. Position #0 is the starting
 board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
@@ -37,14 +54,17 @@ revealed Extreme clue or a failed board move isn't supported yet.
   reach when those deductions stop. Each round uses the board at its start
   for all clues and then applies automatic row consequences. The recap favors
   a relationship that explains several consecutive moves on the same tile,
-  then fewer source clues and a simpler relationship.
+  then fewer source clues and a simpler relationship. This shares
+  a recap slot with the two-clue collision below.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in
   the last two columns.
 * A two-clue collision tests a discarded tile in its former slot. One clue
   fixes a second tile and another forces a different tile into the original
-  slot.
+  slot. Prefer a direct explanation covering the same moves, even if
+  it takes fewer than five rounds. For the ends of a triple, the replay
+  states the two-column gap when it explains the discard on that board.
 * To find a narrow opening, apply all available single-clue deductions
   in parallel rounds from the initial board. Look for at least five
   rounds before a single new placement, matching the player's first

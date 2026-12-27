@@ -1,5 +1,5 @@
 import { assert, Logos, makePuzzle } from "../tests/helpers.js";
-import { recap } from "./recap.js";
+import { moments, recap } from "./recap.js";
 
 function play(puzzle, moves) {
 	for (const move of moves.trim().split(/\s+/)) {
@@ -36,6 +36,15 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		assert(candidates[0].kind === "independent sequence" && candidates[0].move === 82);
 		assert(candidates[0].detail.includes("established #85"));
 
+		// The earlier opportunity overlaps the stronger discovery.
+		const selected = moments(report);
+		assert(selected.length === 3);
+		assert(selected[0].start === 13 && selected[0].end === 14);
+		assert(selected[0].combined.rounds === Infinity && selected[0].text.includes("between III and V"));
+		assert(selected[1].start === 24 && selected[1].text.includes("same placement"));
+		assert(selected[2].start === 82 && selected[2].end === 85);
+		assert(selected[2].text.includes("held either way"));
+
 		// Rewinding past the repeated moves removes them from the active branch.
 		const leave = history.events.findIndex(e => e.type === "suppose-leave");
 		history.events.splice(leave, 0, { type: "suppose-rewind", position: 6 });
@@ -63,6 +72,106 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 		assert(candidates.some(c => c.detail.includes("depth 1, 2 steps, left")));
 		assert(candidates.some(c => c.detail.includes("depth 2, 1 step, applied")));
 		assert(!candidates.some(c => c.kind === "independent sequence"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
+	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
+	const states = [before, before, before, {
+		row: 1, symbol: 5, column: 4, action: "remove",
+		domains: [[1, 2, 4, 8, 16, 32], [61, 61, 61, 61, 61, 2]],
+	}];
+	const opening = { score: 80, move: 3, kind: "opening", facts: { reach: 12 } };
+	const run = { score: 90, move: 1, kind: "indirect sequence", facts: { end: 3 } };
+	const selected = moments({ states, candidates: [run, opening] });
+	assert(selected.length === 1 && selected[0].start === 1 && selected[0].end === 3);
+	assert(selected[0].category === "Puzzle highlight");
+	assert(selected[0].text.startsWith("Placement cascade · After the first placement"));
+	assert(!moments({ states, candidates: [{ ...opening, score: 60 }] }).length);
+});
+
+Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening", function() {
+	const domains = [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]];
+	const states = [{ domains }, { domains, replay: true }, { domains, replay: true }, { domains }];
+	const opening = { score: 80, move: 1, kind: "opening", facts: { reach: 11 } };
+	assert(!moments({ states, candidates: [opening] }).length);
+	const later = { ...opening, move: 3, score: 75 };
+	const selected = moments({ states, candidates: [opening, later] });
+	assert(selected.length === 1 && selected[0].start === 3);
+	assert(selected[0].text === "Placement cascade · 5 more tiles could be placed without another discard.");
+});
+
+Deno.test("an order clue resolves both edge discards without a hypothetical", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0x4b71b5ed);
+	try {
+		play(puzzle, "II@1 2@1 □!2 □!6 B!2 B!1 C!1 B!6 C!6 E!1 A!1 A!2 F!6 F!5");
+		const [moment] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(moment.start === 13 && moment.end === 14 && !moment.collision);
+		assert(moment.category === "Clever move" && moment.combined.clues.length === 2);
+		assert(moment.text === "C is left of A, so the order must be F–C–A.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("a direct explanation must cover the collision and use each move's starting board", function() {
+	const states = [
+		{ domains: [[63, 63, 63, 63, 63, 63], [14, 63, 63, 63, 63, 63]] },
+		{ domains: [[59, 63, 63, 63, 63, 63], [6, 63, 63, 63, 63, 63]],
+			action: "remove", row: 0, symbol: 0, column: 2 },
+		{ action: "remove", row: 0, symbol: 0, column: 1 },
+	];
+	const collision = { kind: "two-clue collision", score: 73, move: 1, facts: { end: 2 } };
+	const direct = { kind: "combined clues", score: 71, move: 1,
+		facts: { end: 1, result: { kind: "triple", vars: [0, 2, 6] }, clues: [{}, {}] } };
+	const report = { states, candidates: [collision, direct] };
+	assert(moments(report)[0].collision);
+	direct.facts.end = 2;
+	const [moment] = moments(report);
+	assert(moment.reasons[0].endsWith("1 cannot be in column 3."));
+	assert(moment.reasons[1].endsWith("1 cannot be in column 2."));
+	// If a tile two columns away is still possible, the distance alone
+	// no longer explains the discard.
+	states[0].domains[1][0] |= 1;
+	assert(!moments(report)[0].reasons);
+});
+
+Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of the recorded replay", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x7a317ee2);
+	try {
+		play(puzzle, `
+			E!6 E!1 I!1 I!6 2!6 5!6 2!1 5!1 E!2 B!6 C!6 C!1 ◇!6 ◇!1 x!1 x!2
+			x!3 ○!1 ○!2 ⚃!2 ⚃!1 V!1 V!2 V!6 ⚄!1 ⚅!6 ⚅!1 +!1 +!6 4!1 4!2 4!3
+			2!5 B!5 C!5 ○!6 ⚃!6 △!6 △!1 ▽!6 ▽!5 2!4 ○!3 ⚃!3 6!2 6!3 I!5 6!6
+			3!6 3!5 II!5 II!6 II!3 3!1 =!1 =!2 ÷!3 A!1 A!2 A!3 A!4 =!6 VI!1 VI!2
+			VI!3 B!3 □!3 ⚁!1 ⚁!2 ⚁!3 ⚁!4 ⚂!6 ◇!5 ◇!4 F!2 F!3 △!5 F!6 □!1 ⬠!2
+			⬠!3 ⬠!6 E@5 C@4 ⚁@6 x@6 ⚄@4 ○!4 2@3 ◇@3
+		`);
+		const before = puzzle.positionSnapshot();
+		play(puzzle, "5!5 III!6 III!5 III!2 ⚀!2 √!2 I!3 IV!4 V!4 VI!4 III!4 IV!2 6!4 +!2 +!4");
+		const report = recap(puzzle.moveHistorySnapshot());
+		const selected = moments(report);
+		const direct = selected.find(m => m.kind === "combined clues");
+		assert(direct.start === 53 && direct.text === "I and II must be two columns apart, with 2 between them.");
+		assert(direct.reasons[0] === "The clues put II and I two columns apart, so II cannot be in column 3.");
+		const fallback = moments({ ...report, candidates: report.candidates.filter(c =>
+			c.kind !== "combined clues") }).find(m => m.collision);
+		assert(fallback.start === 53 && fallback.collision.other.symbol === 0);
+		const opening = selected.find(m => m.kind === "narrow opening");
+		assert(opening.start === 82 && opening.opening.wave.round === 8 && opening.opening.finish);
+		const moment = selected.find(m => m.kind === "shortcut");
+		assert(moment.start === 91 && moment.end === 105);
+		assert(moment.available.length === 2 && moment.text.includes("V and 4"));
+		for (const { row, symbol, column, clue } of moment.available)
+			assert(Logos.difficultyOpportunities({ clues: [clue] }, before.domains).some(m =>
+				m.row === row && m.symbol === symbol && m.after === 1 << column));
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");

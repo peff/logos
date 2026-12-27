@@ -1,3 +1,4 @@
+import { moments, recap } from "./recap.js";
 import { loadGame } from "./puzzle.js";
 import { catalogue, matchHistory } from "./synthesis.js";
 
@@ -57,6 +58,10 @@ Deno.test("discarding minus from column two needs three printed clues", () => {
 	const [{ choices }] = matchHistory(run);
 	assert(choices.length === 1 && choices[0].entry.sources.length === 3);
 	assert(String(choices[0].entry.result.vars) === "16,31,32");
+	const [moment] = moments(recap(run));
+	assert(moment.combined.clues.length === 3 && moment.combined.rounds === 6);
+	assert(moment.text.includes("− sits directly between V and ÷"));
 	run.events[0].replay = true;
+	assert(!moments(recap(run)).length);
 	assert(!matchHistory(run).length);
 });

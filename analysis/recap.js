@@ -4,6 +4,7 @@ import { loadGame, validatePosition, clueText } from "./puzzle.js";
 
 const game = await loadGame();
 const engine = globalThis.LogosRecap(game);
+export const moments = engine.moments;
 
 export function recap(history) {
 	const { initial } = history;
@@ -27,6 +28,17 @@ export function recap(history) {
 		clue => clueText(game, puzzle, clue));
 }
 
+function printMoments(history, report) {
+	const { initial } = history;
+	const level = initial.extreme ? "extreme" :
+		game.difficultyRating(game.measureDifficulty(report.puzzle)).level;
+	console.log(initial.seed + " — " + level);
+	for (const { category, start, end, text } of moments(report)) {
+		const range = start === end ? "Move " + start : "Moves " + start + "–" + end;
+		console.log("  " + category + " · " + range + " — " + text);
+	}
+}
+
 function printReport(history, { states, candidates }, elapsed) {
 	console.log(history.initial.seed + (history.initial.extreme ? " Extreme" : "") +
 		" — " + (states.length - 1) + " moves, " + elapsed.toFixed(1) + " ms");
@@ -40,7 +52,10 @@ if (import.meta.main) {
 		const history = JSON.parse(await new Response(Deno.stdin.readable).text());
 		const start = performance.now();
 		const report = recap(history);
-		printReport(history, report, performance.now() - start);
+		if (Deno.args.includes("--moments"))
+			printMoments(history, report);
+		else
+			printReport(history, report, performance.now() - start);
 	} catch (error) {
 		console.error("recap: " + error.message);
 		Deno.exitCode = 1;

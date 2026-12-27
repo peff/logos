@@ -550,5 +550,127 @@ globalThis.LogosRecap = function(game) {
 		return { states, candidates, puzzle, highlights };
 	}
 
-	return { recap, label };
+	// The opposite end of a triple must be exactly two columns away.
+	// Use the gap only when it alone explains the discard on this board.
+	function endpointReason(result, before, move, symbol) {
+		if (result.kind !== "triple" || !discard(move))
+			return;
+		const [a, , c] = result.vars;
+		const target = move.row * 6 + move.symbol;
+		if (target !== a && target !== c)
+			return;
+		const other = target === a ? c : a;
+		const tile = { row: Math.floor(other / 6), symbol: other % 6 };
+		const mask = before[tile.row][tile.symbol];
+		const bit = 1 << move.column;
+		if (mask & ((bit << 2) | (bit >> 2)))
+			return;
+		return "The clues put " + symbol(move) + " and " + symbol(tile) + " two columns apart, so " +
+			symbol(move) + " cannot be in column " + (move.column + 1) + ".";
+	}
+
+	function caption({ move, kind, facts }, states, symbol) {
+		switch (kind) {
+		case "narrow opening":
+			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
+				" discards, only one clue could produce the first placement." };
+		case "combined clues": {
+			if (facts.sequence)
+				return { category: "Clever move", start: move, end: facts.end, combined: facts,
+					text: symbol(facts.left) + " is left of " + symbol(facts.right) +
+						", so the order must be " + facts.sequence.map(symbol).join("–") + "." };
+			const reasons = states.slice(move, facts.end + 1).map((step, offset) =>
+				endpointReason(facts.result, states[move + offset - 1].domains, step, symbol));
+			if (reasons.every(Boolean)) {
+				const [a, b, c] = facts.result.vars.map(v => symbol({ row: Math.floor(v / 6), symbol: v % 6 }));
+				return { category: "Clever move", start: move, end: facts.end, combined: facts, reasons,
+					text: a + " and " + c + " must be two columns apart, with " + b + " between them." };
+			}
+			return { category: "Clever move", start: move, end: facts.end, combined: facts,
+				text: (facts.clues.length === 2 ? "Two" : "Three") + " clues imply that " +
+					relationText(facts.result, symbol) + "." };
+		}
+		case "two-clue collision":
+			return { category: "Clever move", start: move, end: facts.end, collision: facts,
+				text: move === facts.end ?
+					"Two clues ruled out " + symbol(states[move]) + " in column " +
+						(states[move].column + 1) + "." :
+					"The same two clues ruled out " + (facts.end - move + 1) +
+						" columns for " + symbol(states[move]) + "." };
+		case "shortcut": {
+			return { category: "Missed opportunity", start: move, end: facts.end, available: facts.available,
+				text: facts.available.map(symbol).join(" and ") + " could already be placed before these " +
+					(facts.end - move + 1) + " discards." };
+		}
+		case "either way":
+			return { category: "Clever move", start: facts.fromRejection ? move - 1 : move, end: move,
+				text: "Both remaining possibilities forced the same placement." };
+		case "independent sequence": {
+			const steps = facts.count === 1 ? "a move" : "moves";
+			return { category: "Clever move", start: move, end: facts.confirmedAt, entry: facts.assumption,
+				text: "The proof of the assumption used " + steps + " that held either way." };
+		}
+		case "available earlier":
+			return { category: "Missed opportunity", start: move, end: move,
+				text: "This placement was already possible " +
+					(facts.start ? "after move " + facts.start : "at the start") + "." };
+		case "opening": {
+			const { domains } = states[move];
+			const placed = game.difficultyPlacements(domains);
+			const count = facts.reach - placed;
+			if (count < 2)
+				return;
+			let text;
+			if (facts.reach === domains.flat().length) {
+				const initial = game.difficultyPlacements(states[0].domains);
+				const first = placed > initial && game.difficultyPlacements(states[move - 1].domains) === initial;
+				if (!first)
+					return;
+				text = "After the first placement, the rest of the board could be filled without another discard.";
+			} else if (!placed) {
+				text = "Starting from an empty board, " + count + " tiles could be placed without another discard.";
+			} else {
+				text = count + " more tiles could be placed without another discard.";
+			}
+			return { category: "Puzzle highlight", start: move, end: move, text: "Placement cascade · " + text };
+		}
+		}
+	}
+
+	// Attach an indirect run to its opening, then let the highest-ranked
+	// observation describe each stretch of play. Keep at most one of each kind.
+	function moments({ states, candidates }, symbol = tile) {
+		const choices = [];
+		for (const candidate of candidates) {
+			if (candidate.score < 70)
+				break;
+			const run = candidate.kind === "indirect sequence";
+			let event = run ? candidates.find(c =>
+				c.kind === "opening" && c.move === candidate.facts.end) : candidate;
+			// Rank the play independently of how we explain it.
+			if (event.kind === "two-clue collision")
+				event = candidates.find(c => c.kind === "combined clues" &&
+					c.move === event.move && c.facts.end >= event.facts.end) || event;
+			const moment = caption(event, states, symbol);
+			if (!moment)
+				continue;
+			if (run)
+				moment.start = candidate.move;
+			// Apply Moves copies decisions already made inside Suppose.
+			// Keep their effects in the analysis, but don't present the
+			// playback itself as a discovery on the main board.
+			if (states.slice(moment.start, moment.end + 1).some(step => step.replay))
+				continue;
+			if (choices.some(c => c.kind === event.kind ||
+			    ((c.combined || c.collision) && (moment.combined || moment.collision)) ||
+			    (c.start <= moment.end && moment.start <= c.end)))
+				continue;
+			choices.push({ ...moment, kind: event.kind });
+			if (choices.length === 3)
+				break;
+		}
+		return choices.sort((a, b) => a.start - b.start);
+	}
+
+	return { recap, moments, label };
 };
