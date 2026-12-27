@@ -1,0 +1,440 @@
+/* Shared by the experimental analysis panel and analysis/recap. A classic
+ * script keeps local file:// games working without a module loader. */
+globalThis.LogosRecap = function(game) {
+	const tile = m => game.defaultSymbols[m.row][m.symbol];
+	const discard = m => m.discard ?? (m.action === "remove");
+	const label = m => tile(m) + (discard(m) ? "!" : "@") + (m.column + 1);
+	const holds = (domains, m) => {
+		const bits = domains[m.row][m.symbol];
+		return discard(m) ? !(bits & (1 << m.column)) : bits === (1 << m.column);
+	};
+
+	// Keep the clue and automatic row consequences with each observation. A
+	// discard that places a tile and a click placing it can have the same proof.
+	function* observations(clues, domains) {
+		for (const clue of clues) {
+			for (const move of game.difficultyOpportunities({ clues: [clue] }, domains)) {
+				const after = game.copyDomains(domains);
+				after[move.row][move.symbol] = move.after;
+				game.propagatePencilRow(after[move.row]);
+				yield { clue, after, row: move.row, symbol: move.symbol, placement: move.placement };
+			}
+		}
+	}
+
+	// Close under one clue at a time. For measuring a turning point only take
+	// placements. For checking a proof also allow intermediate discards.
+	function follow(clues, domains, target) {
+		const used = new Set();
+		while (!target || !holds(domains, target)) {
+			const next = observations(clues, domains).find(o => target || o.placement);
+			if (!next)
+				break;
+			domains = next.after;
+			used.add(next.clue);
+		}
+		return { domains, used: [...used] };
+	}
+
+	function proof(clues, domains, target) {
+		if (holds(domains, target))
+			return [];
+		// Prefer a short explanation to a long chain that happens to get there.
+		for (const { clue, after } of observations(clues, domains)) {
+			if (holds(after, target))
+				return [clue];
+			for (const next of observations(clues, after))
+				if (holds(next.after, target))
+					return [...new Set([clue, next.clue])];
+		}
+		const result = follow(clues, domains, target);
+		if (!holds(result.domains, target))
+			return null;
+		// Remove unrelated deductions from the route. This needn't be shortest.
+		let needed = result.used;
+		for (const clue of result.used) {
+			const rest = needed.filter(c => c !== clue);
+			if (holds(follow(rest, domains, target).domains, target))
+				needed = rest;
+		}
+		return needed;
+	}
+
+	// Test both candidates for a slot. Can the very same clue establish the
+	// player's move in either case? Don't use the generated answer to pick a side.
+	function eitherWay(puzzle, domains, target) {
+		for (const [row, masks] of domains.entries()) {
+			for (const [column, slot] of puzzle.rows[row].slots.entries()) {
+				const symbols = masks.flatMap((bits, i) => bits & (1 << column) ? [i] : []);
+				if (symbols.length !== 2)
+					continue;
+				const cases = symbols.map(symbol => {
+					const trial = game.copyDomains(domains);
+					game.applyMove(trial, slot, symbol, false, puzzle.rows);
+					game.propagatePencilRow(trial[row]);
+					return trial;
+				});
+				const clue = puzzle.clues.find(c => cases.every(d =>
+					!holds(d, target) && game.difficultyOpportunities({ clues: [c] }, d, true)
+						.some(m => m.row === target.row && m.symbol === target.symbol &&
+							m.after === (1 << target.column))));
+				if (clue)
+					return { row, column, symbols, clue };
+			}
+		}
+	}
+
+	function readHistory(history, validate) {
+		const { initial, events } = history;
+		const states = [initial], branches = [], stack = [];
+		for (const e of events) {
+			const branch = stack.at(-1);
+			switch (e.type) {
+			case "move":
+				validate(e);
+				if (!holds(e.domains, e) || holds(states.at(-1).domains, e))
+					throw new Error("expected a successful board move at #" + states.length);
+				states.push(e);
+				break;
+			case "suppose-enter":
+				stack.push({ start: states.length - 1, depth: stack.length + 1,
+					steps: [], outcome: "left", position: 0 });
+				break;
+			case "suppose-move":
+				branch.steps.splice(e.position - 1, Infinity, e);
+				branch.position = e.position;
+				break;
+			case "suppose-rewind":
+				branch.position = e.position;
+				break;
+			case "suppose-keep":
+			case "suppose-reject":
+				branch.outcome = e.type === "suppose-keep" ? "applied" : "rejected";
+				if (branch.outcome === "applied" && stack.length > 1) {
+					// The game folds these steps into the parent's history
+					// without recording a second set of move events.
+					const parent = stack.at(-2);
+					parent.steps.splice(parent.position, Infinity, ...branch.steps.slice(0, branch.position));
+					parent.position = parent.steps.length;
+				}
+				break;
+			case "suppose-leave":
+				do {
+					branches.push(stack.pop());
+				} while (e.all && stack.length);
+				break;
+			case "hint":
+				break;
+			default:
+				throw new Error("unsupported event: " + e.type);
+			}
+		}
+		return { states, branches };
+	}
+
+	// Search a few placements ahead. A step that eliminates none of the
+	// recorded possibilities may set up the next one. Bound the search
+	// and only report a path if it accounts for every discard.
+	function shortcut(clues, domains, discards) {
+		const queue = [{ domains, route: [] }], seen = new Set();
+		for (let i = 0; i < queue.length && i < 128; i++) {
+			const current = queue[i];
+			// Prefer paths that explain more of the actual discards early.
+			const coverage = option => discards.filter(m => holds(option.after, m)).length;
+			const options = [...observations(clues, current.domains)].filter(o => o.placement);
+			options.sort((a, b) => coverage(b) - coverage(a));
+			for (const { row, symbol, clue, after } of options) {
+				const key = after.flat().join();
+				if (seen.has(key))
+					continue;
+				seen.add(key);
+				const column = Math.log2(after[row][symbol]);
+				const route = [...current.route, { row, symbol, column, clue }];
+				if (discards.every(m => holds(after, m)))
+					return route;
+				if (route.length < discards.length - 2)
+					queue.push({ domains: after, route });
+			}
+		}
+	}
+
+	// Give every clue the same starting board for each round. This
+	// distinguishes a long opening inherent in the clues from a player
+	// simply choosing to do lots of discards before placing anything.
+	function* waves(puzzle, initial) {
+		const domains = game.copyDomains(initial);
+		for (;;) {
+			const options = game.difficultyOpportunities(puzzle, domains);
+			if (!options.length)
+				return;
+			for (const { row, symbol, after } of options)
+				domains[row][symbol] &= after;
+			for (const row of domains)
+				game.propagatePencilRow(row);
+			yield domains;
+		}
+	}
+
+	function firstWave(puzzle, initial, actual) {
+		const placed = game.difficultyPlacements(initial);
+		let round = 0;
+		for (const domains of waves(puzzle, initial)) {
+			round++;
+			const gain = game.difficultyPlacements(domains) - placed;
+			if (!gain)
+				continue;
+			if (gain === 1) {
+				for (const [row, masks] of domains.entries())
+					for (const [symbol, bits] of masks.entries())
+						if (bits !== initial[row][symbol] && !(bits & (bits - 1)) &&
+						    actual[row][symbol] === bits)
+							return { row, symbol, round };
+			}
+			return;
+		}
+	}
+
+	// A short proof by contradiction. Put the discarded tile back as
+	// a placement. One clue fixes a second tile, which in turn forces
+	// a different tile into the original slot. Don't propagate the trial
+	// through the row: we want to identify the collision explicitly.
+	function collision(puzzle, domains, move) {
+		const { row, column, symbol } = move;
+		const bit = 1 << column;
+		const full = (1 << domains.length) - 1;
+		const target = game.copyDomains(domains);
+		target[row][symbol] = bit;
+		for (const first of puzzle.clues) {
+			const trial = game.copyDomains(target);
+			first.constrain(trial, full);
+			const ordinary = game.copyDomains(domains);
+			first.constrain(ordinary, full);
+			for (const slot of game.clueSlots(first)) {
+				const r = puzzle.rows.indexOf(slot.row), s = slot.value;
+				const forced = trial[r][s];
+				if (!forced || (forced & (forced - 1)) || forced === ordinary[r][s] ||
+				    (r === row && s === symbol))
+					continue;
+				for (const second of puzzle.clues) {
+					const slots = game.clueSlots(second);
+					if (second === first || !slots.includes(slot) ||
+					    slots.some(t => t.row === puzzle.rows[row] && t.value === symbol))
+						continue;
+					const next = game.copyDomains(domains);
+					next[r][s] = forced;
+					second.constrain(next, full);
+					for (const [other, bits] of next[row].entries()) {
+						if (other === symbol || bits !== bit || trial[row][other] === bit)
+							continue;
+						const alone = game.copyDomains(target);
+						second.constrain(alone, full);
+						if (alone[row][other] === bit)
+							continue;
+						return { clues: [first, second], other: { row, symbol: other },
+							pivot: { row: r, symbol: s, column: Math.log2(forced) } };
+					}
+				}
+			}
+		}
+	}
+
+	function recap(history, puzzle, validate = () => {}, describe = () => "") {
+		const { states, branches } = readHistory(history, validate);
+		const { clues } = puzzle;
+		const evidence = list => list.map(c => describe(c)).join(" + ");
+		const candidates = [];
+		const indirect = [];
+		const highlights = [];
+		function add(score, move, kind, detail, facts) {
+			candidates.push({ score, move, kind, detail, facts });
+		}
+
+		const positions = states.map(({ domains }) => ({
+			options: [...observations(clues, domains)],
+			reach: game.difficultyPlacements(follow(clues, domains).domains),
+			placed: game.difficultyPlacements(domains),
+		}));
+		const direct = (i, m) => positions[i].options.find(o => holds(o.after, m));
+		const rejected = new Set(branches.filter(b => b.depth === 1 && b.outcome === "rejected")
+			.map(b => b.start + 1));
+		const collisions = [];
+		let first = true;
+		for (let i = 1; i < states.length; i++) {
+			const move = states[i], before = states[i - 1].domains;
+			const { options, reach, placed } = positions[i - 1];
+			const gain = positions[i].reach - reach;
+			const reason = direct(i - 1, move);
+			highlights[i] = reason ? [reason.clue] : [];
+			if (first && positions[i].placed > placed) {
+				add(Math.min(45, i), i, "first placement", (i - 1) + " earlier moves");
+				if (i > 1 && !branches.some(b => b.start < i) && reason) {
+					const wave = firstWave(puzzle, states[0].domains, move.domains);
+					const placing = options.filter(o => game.difficultyPlacements(o.after) > placed);
+					if (wave && wave.round >= 5 && placing.length && placing.every(o => o.clue === reason.clue)) {
+						const finish = positions[i].reach === before.flat().length;
+						add(finish ? 81 : 72, i, "narrow opening",
+							wave.round + " rounds to " + tile(wave) + ", only " + describe(reason.clue) +
+							" could produce a placement", { wave, finish });
+					}
+				}
+				first = false;
+			}
+			if (gain >= 2) {
+				// A fresh start is more interesting than an extension of a
+				// sequence of placements that was already available.
+				const fresh = placed === reach;
+				const score = Math.min(60, 10 + 4 * gain) + (fresh ? 20 : 0);
+				add(score, i, "opening", "placement-only reach " + reach + " → " +
+					positions[i].reach + " (" + placed + " already placed)", { reach: positions[i].reach });
+			}
+			if (!options.length)
+				add(65, i, "bottleneck", "no single-clue deductions before this move");
+			if (!reason && !rejected.has(i) && !move.replay) {
+				indirect.push(i);
+				const cases = !discard(move) && eitherWay(puzzle, before, move);
+				const pair = discard(move) && collision(puzzle, before, move);
+				const path = pair ? pair.clues : cases ? null : proof(clues, before, move);
+				highlights[i] = cases ? [cases.clue] : path || [];
+				if (pair) {
+					const last = collisions.at(-1);
+					if (last && last.end === i - 1 && states[last.start].symbol === move.symbol &&
+					    last.other.symbol === pair.other.symbol && last.other.row === move.row &&
+					    last.clues.every((c, k) => c === pair.clues[k]))
+						last.end = i;
+					else
+						collisions.push({ ...pair, start: i, end: i });
+				}
+				const score = cases ? 75 : path ? 25 : 40;
+				const detail = cases ? cases.symbols.map(symbol => label({ ...cases, symbol })).join(" or ") +
+					" with " + evidence([cases.clue]) : path ? evidence(path) : "no single-clue chain found";
+				const previous = states[i - 1];
+				const fromRejection = cases && rejected.has(i - 1) &&
+					previous.row === cases.row && previous.column === cases.column;
+				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
+					detail + " (" + options.length + " other deductions)", { fromRejection });
+			}
+			if (reason && positions[i].placed > placed) {
+				// Date the actual placements, not just the clicked discard.
+				const gained = move.domains.flatMap((row, r) => row.flatMap((bits, symbol) =>
+					bits !== before[r][symbol] && !(bits & (bits - 1)) ?
+						[{ row: r, symbol, column: Math.log2(bits) }] : []));
+				const available = n => positions[n].options.find(o =>
+					gained.every(m => holds(o.after, m)));
+				let start = i - 1;
+				while (start && available(start - 1))
+					start--;
+				const wait = i - 1 - start;
+				if (wait >= 5) {
+					const only = options.every(o => o.clue === reason.clue);
+					add(Math.min(40, wait) + (only ? 35 : 0), i, "available earlier",
+						gained.map(label).join(", ") + " after #" + start + " via " +
+						evidence([available(start).clue]) + ", " + wait + " intervening moves" +
+						(only ? ", last available clue" : ""), { start });
+				}
+			}
+		}
+
+		for (const pair of collisions) {
+			const { start, end, other } = pair;
+			const score = 70 + Math.min(5, end - start) +
+				pair.clues.filter(c => game.clueSlots(c).length === 3).length;
+			add(score, start, "two-clue collision", "through #" + end + ", " +
+				tile(states[start]) + " and " + tile(other) + " via " + evidence(pair.clues), pair);
+		}
+
+		// Anchor the comparison where play diverged, not where a
+		// placement-only finish first became possible.
+		const boundaries = new Set(branches.map(b => b.start));
+		const standalone = i => discard(states[i]) && !states[i].replay && !rejected.has(i) &&
+			positions[i].placed === positions[i - 1].placed;
+		for (let start = 1; start < states.length; start++) {
+			const before = states[start - 1].domains;
+			if (!standalone(start) || positions[start - 1].reach !== before.flat().length)
+				continue;
+			let end = start;
+			while (end + 1 < states.length && !boundaries.has(end) && standalone(end + 1))
+				end++;
+			if (end - start + 1 >= 5) {
+				const route = shortcut(clues, before, states.slice(start, end + 1));
+				if (route) {
+					// Only mention placements justified on the actual board.
+					// Later steps may rely on earlier hypothetical placements.
+					const options = positions[start - 1].options;
+					const available = route.flatMap(m => {
+						const direct = options.find(o => o.placement && o.row === m.row &&
+							o.symbol === m.symbol && holds(o.after, m));
+						return direct ? [{ ...m, clue: direct.clue }] : [];
+					}).slice(0, 2);
+					const score = Math.min(99, 80 + 2 * (end - start + 1 - route.length));
+					add(score, start, "shortcut", "through #" + end + " via " +
+						route.map(m => label(m) + " (" + describe(m.clue) + ")").join(", "),
+						{ end, available });
+				}
+			}
+			start = end;
+		}
+
+		// Look back from an opening for a run of indirect moves, allowing
+		// a single intervening ordinary deduction.
+		for (const end of indirect) {
+			if (positions[end].reach - positions[end - 1].reach < 2)
+				continue;
+			const run = [end];
+			for (const i of indirect.filter(i => i < end).reverse()) {
+				if (run[0] - i > 2 || positions[i].placed !== positions[end - 1].placed)
+					break;
+				run.unshift(i);
+			}
+			if (run.length >= 3)
+				add(90, run[0], "indirect sequence", run.map(i => "#" + i + " " +
+					label(states[i])).join(", ") + " ending with an opening", { end });
+		}
+
+		for (const b of branches) {
+			const steps = b.steps.slice(0, b.position);
+			if (!steps.length)
+				continue;
+			const assumption = steps[0], start = b.start;
+			add(b.outcome === "rejected" ? 60 : 15, start, "Suppose after",
+				label(assumption) + ", depth " + b.depth + ", " + steps.length +
+				(steps.length === 1 ? " step, " : " steps, ") + b.outcome);
+			if (b.depth !== 1)
+				continue;
+			const confirmedAt = states.findIndex((s, i) => i > start && holds(s.domains, assumption));
+			if (b.outcome === "left" && confirmedAt >= 0)
+				add(20, confirmedAt, "earlier assumption", label(assumption) + " explored after #" + start);
+			const path = proof(clues, states[start].domains, assumption);
+			if (path)
+				add(35, start, "derivable assumption after", label(assumption) + " via " + evidence(path));
+			if (b.outcome !== "left")
+				continue;
+
+			// Match a suffix of the exploration to the very next real moves.
+			// Require a fresh justification on the real board for each step.
+			for (let j = 1; j < steps.length; j++) {
+				const tail = steps.slice(j);
+				if (!tail.every((m, k) => {
+					const real = states[start + k + 1];
+					return real && !real.replay && real.row === m.row && real.symbol === m.symbol &&
+						real.column === m.column && discard(real) === discard(m) && direct(start + k, real);
+				}))
+					continue;
+				const end = start + tail.length;
+				const rest = proof(clues, states[end].domains, assumption);
+				// A remote eventual confirmation says little in a solved game.
+				const immediate = rest && confirmedAt >= end && confirmedAt <= end + 1;
+				add(immediate ? 100 : 55, start + 1, "independent sequence",
+					"Suppose steps " + (j + 1) + "–" + steps.length + " repeated through #" + end +
+					" (" + tail.map(label).join(", ") + ")" +
+					(immediate ? "; " + label(assumption) + " follows" +
+						(rest.length ? " via " + evidence(rest) : "") + ", established #" + confirmedAt : ""),
+					{ count: tail.length, confirmedAt, assumption });
+				break;
+			}
+		}
+		candidates.sort((a, b) => b.score - a.score || a.move - b.move);
+		return { states, candidates, puzzle, highlights };
+	}
+
+	return { recap, label };
+};

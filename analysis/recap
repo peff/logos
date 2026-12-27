@@ -1,0 +1,12 @@
+#!/bin/sh
+
+analysis_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$1" in
+-h|--help|'')
+	echo "Usage: analysis/recap MOVE_HISTORY.json..."
+	exit 0 ;;
+esac
+for file do
+	deno run --allow-read="$analysis_dir/../logos.js" \
+		"$analysis_dir/recap.js" <"$file" || exit 1
+done

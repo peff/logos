@@ -4,6 +4,59 @@ These command-line tools use Deno, like the test suite. Run them from any
 working directory; no browser or server is required. They load the generator,
 scorer, and deduction functions from the game's `logos.js`.
 
+## Move recaps
+
+The [sample histories](histories/) use the eight-digit hexadecimal seed
+from each export. Extreme games add `-extreme` before `.json`.
+
+```sh
+./analysis/recap analysis/histories/7a317ee2.json analysis/histories/84f14ffc-extreme.json
+deno test --allow-read=logos.js analysis/recap_test.js
+```
+
+Pass one or more solo move history exports. The report uses the seed and
+mode in each file. It lists all candidate observations in descending order
+of experimental interest score (0–100). These scores are for comparing
+observations within a game. They aren't player scores or puzzle ratings.
+Timing includes regenerating the puzzle and analyzing the history, excluding
+startup, reading the JSON and formatting the report.
+
+Move numbers count real board moves from 1. Position #0 is the starting
+board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
+steps have their own numbering. The tool ignores elapsed time and hints.
+Use successful moves and a fixed clue set throughout the run. A newly
+revealed Extreme clue or a failed board move isn't supported yet.
+
+* A direct move follows from one clue targeting one tile, including automatic
+  row consequences. An indirect move may have a chain of such deductions.
+  The listed clues give one possible explanation, which can be longer than
+  the player's reasoning. For placements the tool also checks whether both
+  candidates in a slot imply the move using the same clue.
+* A two-clue collision tests a discarded tile in its former slot. One clue
+  fixes a second tile and another forces a different tile into the original
+  slot.
+* To find a narrow opening, apply all available single-clue deductions
+  in parallel rounds from the initial board. Look for at least five
+  rounds before a single new placement, matching the player's first
+  placement. Check that just one clue could produce a placement on the
+  board immediately before that move.
+* An opening increases the number of tiles reachable by following only
+  direct placements and automatic consequences, including tiles already
+  placed. The report flags gains of at least two. An earlier opportunity
+  requires the resulting placements to have been directly available for
+  at least five intervening moves.
+* Once a placement-only finish is available, look for at least five
+  consecutive discards without any placements. A shortcut must account
+  for every one of those discards in at least two fewer moves. The search
+  follows direct placements from the same starting board, expanding at
+  most 128 positions per run. It may miss alternatives. A placement-only
+  finish on its own gets a caption only at the first placement.
+* For a top-level Suppose left without applying or rejecting, the tool checks
+  whether a suffix was repeated immediately on the board. Each repeated move
+  must be justified there independently. Immediate confirmation of the
+  assumption earns extra weight. Nested branches contribute to the parent's
+  sequence when applied.
+
 ## Difficulty
 
 ```sh
