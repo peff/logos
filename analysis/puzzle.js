@@ -11,13 +11,14 @@ Paste a snapshot after running --position, then press Ctrl-D to finish input.`;
 
 // Use the same DOM-free generator, scorer, and hint logic as the game. The
 // browser script registers one document listener when loaded; no UI is built.
-async function loadGame() {
+export async function loadGame() {
 	const source = await Deno.readTextFile(new URL("../logos.js", import.meta.url));
 	return new Function("document", source + `\nreturn {
 		puzzleGeneratorVersion, parseSeed, formatSeed, defaultSymbols,
 		puzzleFromSeed, measureDifficulty, difficultyRating,
 		difficultyOpportunities, nextHintStep, buildHintSteps, clueSlots, proofMessageText,
-		drainForcedProofSteps, extremeClueIndices, measureExtremeDifficulty
+		drainForcedProofSteps, extremeClueIndices, measureExtremeDifficulty,
+		copyDomains, difficultyPlacements, applyMove, propagatePencilRow, cluePairTuples
 	};`)({ addEventListener() {} });
 }
 
@@ -38,7 +39,7 @@ function seedFromInput(game, input) {
 	return { seed, extreme };
 }
 
-function validatePosition(game, puzzle, snapshot) {
+export function validatePosition(game, puzzle, snapshot) {
 	if (snapshot.generatorVersion !== game.puzzleGeneratorVersion)
 		throw new Error(`unsupported generator version: ${snapshot.generatorVersion}`);
 	const validMask = bits => Number.isInteger(bits) && bits >= 0 && bits <= 63;
@@ -67,7 +68,7 @@ function columns(bits) {
 	return [1, 2, 3, 4, 5, 6].filter(col => bits & (1 << (col - 1))).join(", ");
 }
 
-function clueText(game, puzzle, clue) {
+export function clueText(game, puzzle, clue) {
 	const symbols = game.clueSlots(clue).map(slot =>
 		game.defaultSymbols[puzzle.rows.indexOf(slot.row)][slot.value]);
 	switch (clue.constructor.name) {
@@ -258,9 +259,11 @@ function analyzePuzzle(game, seed, snapshot, trace, extreme) {
 		walkthrough(game, puzzle, domains, placements);
 }
 
-try {
-	await main(Deno.args);
-} catch (error) {
-	console.error("puzzle: " + error.message);
-	Deno.exitCode = 1;
+if (import.meta.main) {
+	try {
+		await main(Deno.args);
+	} catch (error) {
+		console.error("puzzle: " + error.message);
+		Deno.exitCode = 1;
+	}
 }
