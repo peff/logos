@@ -203,6 +203,8 @@
 					<div class="proof-step">
 						<div class="proof-position"></div>
 						<div class="proof-deduction"></div>
+						<button class="recap-return" type="button" hidden
+						        onclick="puzzle.closeProof()">Back to analysis</button>
 						<div class="proof-alternative">Or
 							<button class="proof-reveal" type="button" hidden
 							        onClick="puzzle.requestExtremeClue()"
@@ -218,10 +220,16 @@
 			     aria-labelledby="analysis-title">
 				<h2 id="analysis-title">Puzzle analysis</h2>
 				<pre class="analysis-summary"></pre>
+				<section class="analysis-recap" hidden>
+					<h3>Recap <small>(experimental)</small></h3>
+					<div class="recap-moments"></div>
+					<button type="button" class="recap-all">Replay from start</button>
+				</section>
 				<section class="analysis-removed" hidden>
 					<h3>Removed clues</h3>
 					<ul></ul>
 				</section>
+				<p class="analysis-error" role="status" hidden></p>
 				<div class="analysis-actions">
 					<button class="option-action analysis-copy" type="button"
 					        onClick="puzzle.copyAnalysisPosition()">Copy position</button>

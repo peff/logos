@@ -953,6 +953,7 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	display: none;
 }
 
+#proof-controls .recap-return,
 #proof-controls .proof-reveal {
 	padding: 0;
 	border: 0;
@@ -3921,11 +3922,46 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	font-size: 0.75em;
 }
 
+.analysis-recap button {
+	display: block;
+	width: 100%;
+	border: 0;
+	border-top: 1px solid #a48c65;
+	padding: 0.55em 0.2em;
+	text-align: left;
+	background: transparent;
+	color: #74191d;
+	font: inherit;
+	cursor: pointer;
+}
+
+.analysis-recap button::before {
+	content: "▶";
+	margin-right: 0.55em;
+	font-size: 0.8em;
+}
+
+.recap-caption {
+	display: block;
+	margin-top: 0.15em;
+	color: #382a1f;
+}
+
+.analysis-recap button:hover {
+	background: rgb(164 140 101 / 15%);
+}
+
+.analysis-recap small {
+	font-weight: normal;
+}
+
+.analysis-recap,
 .analysis-removed {
 	font-size: 0.85em;
 	margin: 1rem 0;
 }
 
+.analysis-recap h3,
 .analysis-removed h3 {
 	font-size: 1em;
 }

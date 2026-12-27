@@ -6,6 +6,26 @@ scorer, and deduction functions from the game's `logos.js`.
 
 ## Move recaps
 
+After solving a solo game, open Options and click the current seed's
+difficulty to open Puzzle analysis. Click three times on the first visit
+to unlock it. The experimental Recap section uses the same selection
+rules as `--moments`. Select a caption to jump to that part of the game,
+or choose **Replay from start**. Use the arrows to step through the moves,
+including Suppose branches. **Back to analysis** restores the solved board.
+
+For a shortcut, the first discard in the run highlights the clues for
+up to two placements already available at that point. The arrows always
+follow the recorded moves. The detailed command-line report includes the
+shorter sequence used to verify the shortcut.
+
+The replay uses the current game's recorded positions. It skips failed
+clicks and hints. Clue highlights show possible deductions, and dimming
+reflects which clues are exhausted because manual dismissals aren't
+recorded. Revealing an Extreme clue changes the clue set, so those games
+offer replay without captions.
+
+### Command line
+
 The [sample histories](histories/) use the eight-digit hexadecimal seed
 from each export. Extreme games add `-extreme` before `.json`.
 
@@ -28,7 +48,9 @@ move order. **Clever move** marks a deduction supported by the play,
 including a discovery carried back from Suppose. **Missed opportunity**
 marks an earlier placement or shorter route. **Puzzle highlight** describes
 the opening or a stretch of available placements. Multiple moments can
-share a label. The default report retains tile
+share a label. Replay headings show the category at the start of a
+highlight and on each move explained by combined clues, including when
+stepping through from an earlier move. The default report retains tile
 and column details.
 
 Only observations scoring at least 70 qualify. An indirect
@@ -54,7 +76,8 @@ revealed Extreme clue or a failed board move isn't supported yet.
   reach when those deductions stop. Each round uses the board at its start
   for all clues and then applies automatic row consequences. The recap favors
   a relationship that explains several consecutive moves on the same tile,
-  then fewer source clues and a simpler relationship. This shares
+  then fewer source clues and a simpler relationship. The replay highlights
+  the original clues and describes the inferred relationship. This shares
   a recap slot with the two-clue collision below.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,

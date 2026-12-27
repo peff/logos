@@ -45,6 +45,47 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		assert(selected[2].start === 82 && selected[2].end === 85);
 		assert(selected[2].text.includes("held either way"));
 
+		// The panel is experimental and only available once actually solved.
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		puzzle.renderAnalysisRecap();
+		assert(panel.hidden);
+		play(puzzle, "1@2 ⚃@1 x@3 ○@3 ⚄@4 C@1 ▽!1 A@2 2!3 IV!2 VI!1 ⚁@3 IV!4");
+		assert(puzzle.gameOver);
+		const solved = JSON.stringify(puzzle.moveHistorySnapshot());
+		puzzle.analysisUnlocked = true;
+		puzzle.options.hidden = true;
+		puzzle.toggleOptions();
+		puzzle.openAnalysis();
+		const buttons = panel.querySelector(".recap-moments").children;
+		assert(!panel.hidden && buttons.length === 3);
+		assert(buttons.every(b => b.children[0].textContent === "Clever move"));
+		buttons[0].onclick();
+		assert(puzzle.proof.position === 13);
+		for (const step of puzzle.proof.steps.slice(12, 14)) {
+			assert(step.clues.length === 2);
+			assert(Logos.proofMessageText(puzzle, step.message).includes("between III and V"));
+		}
+		puzzle.closeProof();
+		buttons[2].onclick();
+		const heading = puzzle.proofControls.querySelector(".proof-position");
+		assert(puzzle.analysis.hidden && heading.textContent === "Clever move · Move 81.1");
+		for (let i = 0; i < 10; i++)
+			puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 82");
+		puzzle.closeProof();
+		assert(!puzzle.analysis.hidden && buttons[2].focused && !puzzle.pendingProof);
+		panel.querySelector(".recap-all").onclick();
+		assert(heading.textContent === "Recap · Start");
+		assert(puzzle.proof.position === 0 && !puzzle.rows[0].slots[0].possibleElem.hidden);
+		puzzle.closeProof();
+		assert(puzzle.rows.every(row => row.slots.every(slot => !slot.singleElem.hidden)));
+		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === solved);
+		puzzle.closeAnalysis();
+		puzzle.actionController = {};
+		puzzle.renderAnalysisRecap();
+		assert(panel.hidden);
+		puzzle.actionController = null;
+
 		// Rewinding past the repeated moves removes them from the active branch.
 		const leave = history.events.findIndex(e => e.type === "suppose-leave");
 		history.events.splice(leave, 0, { type: "suppose-rewind", position: 6 });
@@ -68,6 +109,11 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 		puzzle.moveSuppose(1);
 		await puzzle.acceptSuppose();
 		puzzle.backOutSuppose();
+		const steps = puzzle.recapSteps(puzzle.moveHistorySnapshot());
+		assert(steps[0].heading === "Move 0.1");
+		assert(steps[1].heading === "Move 0.1.1");
+		assert(steps[2].heading === "Move 0.1.0");
+		assert(steps[3].heading === "Move 0.1.1");
 		const { candidates } = recap(puzzle.moveHistorySnapshot());
 		assert(candidates.some(c => c.detail.includes("depth 1, 2 steps, left")));
 		assert(candidates.some(c => c.detail.includes("depth 2, 1 step, applied")));
@@ -102,6 +148,53 @@ Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening
 	const selected = moments({ states, candidates: [opening, later] });
 	assert(selected.length === 1 && selected[0].start === 3);
 	assert(selected[0].text === "Placement cascade · 5 more tiles could be placed without another discard.");
+});
+
+Deno.test("recap marks direct placements at the first discard and stays on the recorded path", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x8587f68a);
+	try {
+		play(puzzle, `
+			I!6 I!1 ⚁!2 1!2 ⬠!2 ÷!6 ÷!1 6!6 6!1 ▽!6 ▽!1 ⚂!6 4!1 B!1 B!6
+			E!1 E!2 5!2 √!1 2!3 A!3 □!3 +!1 +!3 +!6 √!6 ⚄!6 −!1 −!5 4!2 △!2
+			△!1 B!3 ÷!2 ◇!1 x!1 ⬠!1 5!1 B!2 E!3 E!4 ÷!5 x!6 √@5 III@4 ⚄@5
+			I!5 +@2 ⚁@3 1@1 ⬠@3 5@3 △@5 B@4 ÷@3 ◇@2
+		`);
+		const before = puzzle.positionSnapshot();
+		assert(!moments(recap(puzzle.moveHistorySnapshot())).length);
+		play(puzzle, "6!2 F!2 F!1 4!6 2!4 3!4 2!5 3!5 F!5 A!1 A!5");
+		play(puzzle, "2!2 V@6 VI@5 4@5 F@3 C!6 A@6 □@6 ⚀!6 ⚀!4 C@1");
+		const solved = JSON.stringify(puzzle.moveHistorySnapshot());
+		puzzle.analysisUnlocked = true;
+		puzzle.options.hidden = true;
+		puzzle.toggleOptions();
+		puzzle.openAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		const [button] = panel.querySelector(".recap-moments").children;
+		assert(button.children[0].textContent === "Missed opportunity");
+		assert(button.children[1].textContent.includes("Moves 57–67"));
+		button.onclick();
+		const original = puzzle.proof;
+		assert(original.position === 57 && original.steps[56].event.action === "remove");
+		const first = original.steps[56];
+		assert(first.clues.length === 1 && first.clues[0].display.classList.contains("proof-current"));
+		assert(Logos.difficultyOpportunities({ clues: first.clues }, before.domains).some(m =>
+			m.row === 0 && m.symbol === 3 && m.after === 1 << 4));
+		assert(Logos.proofMessageText(puzzle, first.message).includes("4 in column 5"));
+		puzzle.moveProof(-1);
+		assert(JSON.stringify(original.steps[55].domains) === JSON.stringify(before.domains));
+		puzzle.moveProof(1);
+		puzzle.moveProof(1);
+		assert(puzzle.proof === original && original.position === 58);
+		assert(original.steps[57].event.action === "remove");
+		puzzle.closeProof();
+		assert(!puzzle.analysis.hidden && JSON.stringify(puzzle.moveHistorySnapshot()) === solved);
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
 });
 
 Deno.test("an order clue resolves both edge discards without a hypothetical", function() {
@@ -172,6 +265,30 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		for (const { row, symbol, column, clue } of moment.available)
 			assert(Logos.difficultyOpportunities({ clues: [clue] }, before.domains).some(m =>
 				m.row === row && m.symbol === symbol && m.after === 1 << column));
+
+		play(puzzle, "+!5 ÷!1 ÷!5 ⬠@1 △@2 4@6 =@5 VI@6 V@5 5!4 √@1 ⚂@3 III@1 II@2 ÷@2 6@5");
+		const recorded = JSON.stringify(puzzle.moveHistorySnapshot());
+		puzzle.renderAnalysisRecap();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[0].onclick();
+		const heading = puzzle.proofControls.querySelector(".proof-position");
+		assert(heading.textContent === "Clever move · Move 53");
+		const discard = puzzle.proof.steps[puzzle.proof.position - 1];
+		assert(discard.clues.length === 2 && !discard.hypothetical);
+		assert(Logos.proofMessageText(puzzle, discard.message) === direct.reasons[0]);
+		puzzle.closeProof();
+
+		panel.querySelector(".recap-moments").children[1].onclick();
+		assert(heading.textContent === "Puzzle highlight · Move 82");
+		for (let i = 82; i < 91; i++)
+			puzzle.moveProof(1);
+		assert(heading.textContent === "Missed opportunity · Move 91");
+		assert(puzzle.proof.steps[90].message.includes("already forced"));
+		puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 92");
+		puzzle.closeProof();
+
+		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === recorded);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
