@@ -75,8 +75,11 @@ and column details.
 
 Only observations scoring at least 70 qualify. An indirect
 sequence shares a caption with its opening. Higher scores take priority
-when move ranges overlap. Separate deductions of the same kind can
-both appear. The analysis looks for clever moves within Suppose, including
+when move ranges overlap, with one exception. A shortcut that would
+skip a clever move stays in the detailed report but gets no caption.
+Separate deductions of the same kind can both appear.
+
+The analysis looks for clever moves within Suppose, including
 nested and abandoned branches, using the tentative board at each step.
 It skips the assumptions themselves and the automatic move after Reject.
 When the player applies moves, the recap links to the original deduction
@@ -107,7 +110,10 @@ revealed Extreme clue or a failed board move isn't supported yet.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in
-  the last two columns.
+  the last two columns. If all three tiles share a row, the recap also
+  checks which columns they occupy in every possible arrangement. For
+  example, if F–C–A fits only in columns 1–3 or 2–4, no other letter
+  can occupy column 2 or 3.
 * A two-clue collision tests a discarded tile in its former slot. One clue
   fixes a second tile and another forces a different tile into the original
   slot. Prefer a direct explanation covering the same moves, even if

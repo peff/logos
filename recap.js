@@ -308,6 +308,40 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// A sliding triple can occupy a column even when we don't know
+	// which of its tiles goes there. Look for discards of other tiles
+	// in that row, using only the board before the first discard.
+	function tripleOverlap(states, start, sequence) {
+		const move = states[start];
+		if (!sequence.every(t => t.row === move.row && t.symbol !== move.symbol))
+			return;
+		const row = states[start - 1].domains[move.row];
+		const starts = [];
+		for (let c = 0; c <= row.length - 3; c++)
+			if (sequence.every((t, j) => row[t.symbol] & (1 << (c + j))))
+				starts.push(c);
+		if (starts.length < 2)
+			return;
+		// The latest start and earliest end bound the shared columns.
+		const first = starts.at(-1), last = starts[0] + 2;
+		if (move.column < first || move.column > last)
+			return;
+
+		let end = start;
+		while (end + 1 < states.length) {
+			const next = states[end + 1];
+			if (!discard(next) || next.row !== move.row || next.column < first || next.column > last)
+				break;
+			// The same arrangements can also rule out a member of the
+			// triple, e.g. its left end in the rightmost shared column.
+			const index = sequence.findIndex(t => t.symbol === next.symbol);
+			if (index >= 0 && starts.some(c => c + index === next.column))
+				break;
+			end++;
+		}
+		return { starts, first, last, end };
+	}
+
 	// An order clue on any two members fixes the direction of a triple.
 	// Its ends cannot occupy the last or first two columns respectively.
 	function orderedTriples(puzzle, states, indirect, add, evidence) {
@@ -326,13 +360,21 @@ globalThis.LogosRecap = function(game) {
 				let run;
 				for (const i of indirect) {
 					const move = states[i];
-					if (!discard(move))
+					if (!discard(move) || (run && i <= run.end))
 						continue;
+					const overlap = tripleOverlap(states, i, sequence);
+					if (overlap) {
+						run = { clues, sequence, overlap, end: overlap.end };
+						add(82, i, "combined clues", sequence.map(tile).join(" → ") +
+							" covers " + (overlap.first + 1) + "–" + (overlap.last + 1) +
+							" via " + evidence(clues), run);
+						continue;
+					}
 					const index = sequence.findIndex(t => t.row === move.row && t.symbol === move.symbol);
 					if (!(index === 0 && move.column >= puzzle.rows.length - 2 ||
 					      index === 2 && move.column < 2))
 						continue;
-					if (run && run.end === i - 1) {
+					if (run && !run.overlap && run.end === i - 1) {
 						run.end = i;
 						continue;
 					}
@@ -642,6 +684,19 @@ globalThis.LogosRecap = function(game) {
 			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
 				" discards, only one clue could produce the first placement." };
 		case "combined clues": {
+			if (facts.overlap) {
+				const { starts, first, last } = facts.overlap;
+				const name = facts.sequence.map(symbol).join("–");
+				const columns = first === last ? "column " + (first + 1) :
+					"columns " + (first + 1) + " and " + (last + 1);
+				const text = (starts.length === 2 ? "Both" : "All three") +
+					" positions of " + name + " cover " + columns + ".";
+				const ranges = starts.map(c => (c + 1) + "–" + (c + 3));
+				const reasons = states.slice(move, facts.end + 1).map(step =>
+					name + " fits in columns " + ranges.join(" or ") + ", so " + symbol(step) +
+					" cannot be in column " + (step.column + 1) + ".");
+				return { category: "Clever move", start: move, end: facts.end, combined: facts, text, reasons };
+			}
 			if (facts.sequence)
 				return { category: "Clever move", start: move, end: facts.end, combined: facts,
 					text: symbol(facts.left) + " is left of " + symbol(facts.right) +
@@ -708,7 +763,7 @@ globalThis.LogosRecap = function(game) {
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play. Distinct stretches can use the same explanation.
 	function moments({ states: main, candidates, order }, symbol = tile) {
-		const choices = [];
+		const eligible = [], clever = new Set();
 		for (const candidate of candidates) {
 			if (candidate.score < 70)
 				break;
@@ -732,17 +787,29 @@ globalThis.LogosRecap = function(game) {
 			const moves = states.slice(moment.start, moment.end + 1);
 			if (moves.some(step => step.replay))
 				continue;
+			if (moment.category === "Clever move")
+				for (const step of moves)
+					clever.add(step);
 			const first = order?.get(moment.entry || moves[0]) ?? moment.start;
 			const last = order?.get(moves.at(-1)) ?? moment.end;
-			if (choices.some(c => c.first <= last && first <= c.last))
-				continue;
 			moment.before = states[moment.start - 1];
 			moment.moves = moves;
 			if (trial) {
 				moment.start = trial.prefix + "." + moves[0].position;
 				moment.end = trial.prefix + "." + moves.at(-1).position;
 			}
-			choices.push({ ...moment, kind: event.kind, first, last });
+			eligible.push({ ...moment, kind: event.kind, first, last });
+		}
+
+		const choices = [];
+		for (const moment of eligible) {
+			// A shorter route can subsume an interesting deduction.
+			// Prefer explaining the deduction even if the shortcut scored higher.
+			if (moment.kind === "shortcut" && moment.moves.some(step => clever.has(step)))
+				continue;
+			if (choices.some(c => c.first <= moment.last && moment.first <= c.last))
+				continue;
+			choices.push(moment);
 			if (choices.length === 3)
 				break;
 		}

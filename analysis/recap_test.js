@@ -345,6 +345,42 @@ Deno.test("an order clue resolves both edge discards without a hypothetical", fu
 	}
 });
 
+Deno.test("an ordered triple explains other tiles' discards ahead of a shortcut", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x4b71b5ed);
+	try {
+		play(puzzle, `
+			II@1 2@1 □!2 □!6 B!2 B!1 C!1 B!6 C!6 E!1 A!1 A!2 F!6 F!5 ○!6 ○!2
+			−!6 ÷!1 x!1 x!2 x!3 √@1 3@2 ▽@3 E!2 F!4 C!5 A!6 ⚀!6 III!2 I!2 I!3
+			I!6 III!4 III!5 V!2 V!4 B!3 x!4 A!5 C!4 D!2 D!3 E!3 F!3 5!6 5!5
+			⚃!5 ⚃!6 ⚄!1 ⚅@1 ⬠!2 ÷!2 =!6 =!5 4!4 4!5 1!3 V!5 ⚃!4 ⚃!3 C@3
+			5@4 ○@4 V@3 I@4 4@3 1@6 =!3 ⚄!4 ⚄!3 VI@5 ⚄@5 ⚁@3 ÷!5 ÷!3 x@6 −!5
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		assert(report.candidates[0].kind === "shortcut" && report.candidates[0].move === 42);
+		const selected = moments(report);
+		assert(selected.length === 2 && selected[0].start === 13);
+		const overlap = selected[1];
+		assert(overlap.start === 42 && overlap.end === 45);
+		assert(overlap.text === "Both positions of F–C–A cover columns 2 and 3.");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[1].onclick();
+		assert(puzzle.proof.position === 42);
+		const steps = puzzle.proof.steps.slice(41, 45);
+		assert(steps.every(s => s.category === "Clever move" && s.clues.length === 2));
+		assert(Logos.proofMessageText(puzzle, steps[0].message) ===
+			"F–C–A fits in columns 1–3 or 2–4, so D cannot be in column 2.");
+		assert(Logos.proofMessageText(puzzle, steps[3].message).endsWith("F cannot be in column 3."));
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap links a nested deduction to its original moves before Apply", async function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
