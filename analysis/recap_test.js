@@ -559,6 +559,44 @@ Deno.test("joined triples explain a run even when a third clue covers the edges"
 	}
 });
 
+Deno.test("missed joined triples point to the move that settles the center", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x825e99ac);
+	try {
+		play(puzzle, `
+			+!6 −!6 +!1 −!1 =!6 B!1 √!6 x!1 ▽!6 ▽!1 D!6 D!1 III!6 III!5 ⚂!6 ⚂!1
+			⚄!1 ⚄!6 6!6 6!1 II!6 II!1 2!6 2!1 ▽!2 ▽!5 III!4 II!5 A!6 ⚄!5 ⚅!6
+			5!6 ⬠!6 IV!1 ⚃!6 ÷!6 ⚀!6 ⚂@5 ⚃@4 ⚀!2 ÷!2 ÷!4 ÷!5 +!4 +!2 D!3
+		`);
+		const find = () => moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "missed center");
+		assert(!find());
+		play(puzzle, "D!5");
+		const missed = find();
+		assert(missed.start === 39 && missed.category === "Missed opportunity");
+		assert(missed.text === "Only one middle column was left for ⚅.");
+		assert(missed.reasons[0] === "⚅ is in the middle of 5–⚄–⚅–6–3. " +
+			"Only one middle column is available.");
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[1].onclick();
+		const step = puzzle.proof.steps[38];
+		assert(puzzle.proof.position === 39 && step.clues.length === 2);
+		assert(step.clues.every(c => c.display.classList.contains("proof-current")));
+		assert(step.event.symbol === 3 && step.domains[3][5] === 7);
+		assert(Logos.proofMessageText(puzzle, step.message) === missed.reasons[0]);
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("neighbors in a mixed triple cover the middle of three slots", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xd824ba62);

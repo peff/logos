@@ -129,6 +129,10 @@ play isn't supported yet.
   consecutive edge discards in the explanation even when another clue
   accounts for those on its own. Once the shared tile is placed, the
   same-row pair reserves two columns at a known distance from it.
+  If the player hasn't used that relationship, look for the move that
+  leaves only one possible center for the five tiles. Report a missed
+  opportunity if the center stays unresolved for eight more moves
+  without a single clue settling it. Skip copied Apply moves.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in

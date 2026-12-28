@@ -489,11 +489,32 @@ globalThis.LogosRecap = function(game) {
 		return { starts, first, last, end };
 	}
 
+	// A five-tile line needs two columns on each side of its center.
+	// Anchor the observation when just one central slot remains. Allow
+	// eight more moves to use it before calling it a missed opportunity.
+	function missedCenter(states, positions, middle, size) {
+		const delay = 8;
+		const mask = ((1 << (size - 4)) - 1) << 2;
+		const bits = step => step.domains[middle.row][middle.symbol];
+		const i = states.findIndex(step => columns(bits(step) & mask).length === 1);
+		if (i <= 0 || i + delay >= states.length || states[i].position === 1)
+			return;
+		const target = bits(states[i]) & mask;
+		const placement = { ...middle, column: Math.log2(target) };
+		for (let k = i; k <= i + delay; k++) {
+			const step = states[k];
+			if (step.replay || !(bits(step) & target) || bits(step) === target ||
+			    positions[k]?.options.some(o => holds(o.after, placement)))
+				return;
+		}
+		return i;
+	}
+
 	// Two triples sharing an end must extend in opposite directions
 	// if the tiles one (or two) steps away compete for the same row.
 	// Keep the entire five-tile line: the middle three alone don't
 	// explain why the shared tile can't be in column 2 or 5.
-	function joinedTriples(puzzle, states, indirect, triples, add, evidence) {
+	function joinedTriples(puzzle, states, positions, indirect, triples, add, evidence) {
 		const size = puzzle.rows.length;
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
 		const arms = new Map();
@@ -562,17 +583,23 @@ globalThis.LogosRecap = function(game) {
 						sequence.map(tile).join("–") + " via " + evidence(clues),
 						{ sequence, clues, end, pair, column });
 				}
+				if (!through) {
+					const missed = missedCenter(states, positions, middle, size);
+					if (missed)
+						add(84, missed, "missed center", sequence.map(tile).join("–") +
+							" via " + evidence(clues), { sequence, clues });
+				}
 			}
 		}
 	}
 
 	// An order clue on any two members fixes the direction of a triple.
 	// Its ends cannot occupy the last or first two columns respectively.
-	function triples(puzzle, states, indirect, add, evidence) {
+	function triples(puzzle, states, positions, indirect, add, evidence) {
 		const orders = puzzle.clues.filter(c => c.constructor.name === "OrderClue");
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
 		const adjacent = puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue");
-		joinedTriples(puzzle, states, indirect, adjacent, add, evidence);
+		joinedTriples(puzzle, states, positions, indirect, adjacent, add, evidence);
 		const pairs = puzzle.clues.filter(c => c.constructor.name === "Adjacent2Clue");
 		for (const clue of [...adjacent, ...pairs]) {
 			const slots = game.clueSlots(clue);
@@ -751,7 +778,7 @@ globalThis.LogosRecap = function(game) {
 				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
 					detail + " (" + options.length + " other deductions)", { fromRejection });
 			}
-			triples(puzzle, states, indirect, add, evidence);
+			triples(puzzle, states, positions, indirect, add, evidence);
 			synthesized(puzzle, states, indirect, collisions, add, evidence);
 			for (const pair of collisions) {
 				const { start, end, other } = pair;
@@ -1031,6 +1058,14 @@ globalThis.LogosRecap = function(game) {
 		case "narrow opening":
 			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
 				" discards, only one clue could produce the first placement." };
+		case "missed center": {
+			const name = facts.sequence.map(symbol).join("–");
+			const center = symbol(facts.sequence[2]);
+			return { category: "Missed opportunity", start: move, end: move, explain: facts,
+				text: "Only one middle column was left for " + center + ".",
+				reasons: [center + " is in the middle of " + name + ". " +
+					"Only one middle column is available."] };
+		}
 		case "joined triples": {
 			const name = facts.sequence.map(symbol).join("–");
 			const center = symbol(facts.sequence[2]);
