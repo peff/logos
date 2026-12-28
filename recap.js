@@ -433,7 +433,10 @@ globalThis.LogosRecap = function(game) {
 				a.result.vars.length - b.result.vars.length);
 			const best = matches[0];
 			through = best.end;
-			const score = (rounds === Infinity ? 86 : 71) + Math.min(6, 3 * (best.end - i));
+			// One relationship accounting for a whole run of discards
+			// is often more interesting than a later shortcut.
+			const bonus = Math.min(15, 5 * (best.end - i));
+			const score = Math.min(99, (rounds === Infinity ? 86 : 71) + bonus);
 			const cost = rounds === Infinity ? "no single-clue chain" : rounds + " rounds";
 			add(score, i, "combined clues", relationText(best.result, tile) + " via " +
 				evidence(best.clues) + " (" + cost + ")", best);
@@ -586,7 +589,7 @@ globalThis.LogosRecap = function(game) {
 				if (route) {
 					const placements = shortcutPlacements(clues, positions[start - 1].options,
 						route, states[start]);
-					const score = Math.min(99, 80 + 2 * (end - start + 1 - route.length));
+					const score = Math.min(99, 75 + 2 * (end - start + 1 - route.length));
 					add(score, start, "shortcut", "through #" + end + " via " +
 						route.map(m => label(m) + " (" + describe(m.clue) + ")").join(", "),
 						{ end, ...placements });

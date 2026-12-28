@@ -77,7 +77,9 @@ Only observations scoring at least 70 qualify. An indirect
 sequence shares a caption with its opening. Higher scores take priority
 when move ranges overlap, with one exception. A shortcut that would
 skip a clever move stays in the detailed report but gets no caption.
-Separate deductions of the same kind can both appear.
+A single relationship explaining several consecutive discards earns
+more weight than one explaining a single move. Separate deductions of
+the same kind can both appear.
 
 The analysis looks for clever moves within Suppose, including
 nested and abandoned branches, using the tentative board at each step.
