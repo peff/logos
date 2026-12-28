@@ -42,9 +42,12 @@ function printMoments(history, report) {
 function printReport(history, { states, candidates }, elapsed) {
 	console.log(history.initial.seed + (history.initial.extreme ? " Extreme" : "") +
 		" — " + (states.length - 1) + " moves, " + elapsed.toFixed(1) + " ms");
-	for (const { score, move, kind, detail } of candidates)
-		console.log(String(score).padStart(3), "#" + move, move ? engine.label(states[move]) : "initial",
+	for (const { score, move, kind, detail, trial } of candidates) {
+		const event = (trial?.states || states)[move];
+		const number = trial ? trial.prefix + "." + event.position : move;
+		console.log(String(score).padStart(3), "#" + number, move ? engine.label(event) : "initial",
 			kind, "—", detail);
+	}
 }
 
 if (import.meta.main) {

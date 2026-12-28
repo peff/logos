@@ -310,6 +310,44 @@ Deno.test("an order clue resolves both edge discards without a hypothetical", fu
 	}
 });
 
+Deno.test("recap links a nested deduction to its original moves before Apply", async function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x4b71b5ed);
+	try {
+		play(puzzle, "II@1 2@1 □!2 □!6 B!2 B!1 C!1 B!6 C!6 E!1");
+		puzzle.enterSuppose();
+		play(puzzle, "A!1");
+		puzzle.enterSuppose();
+		play(puzzle, "A!2 F!6 F!5");
+		await puzzle.acceptSuppose();
+		await puzzle.acceptSuppose();
+		const selected = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(selected.length === 1);
+		const [moment] = selected;
+		assert(moment.start === "11.1.2" && moment.end === "11.1.3");
+		assert(moment.text.includes("F–C–A"));
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		assert(puzzle.gameOver);
+		puzzle.showAnalysis();
+		const buttons = puzzle.analysis.querySelector(".analysis-recap").querySelector(".recap-moments").children;
+		buttons[0].onclick();
+		assert(puzzle.proof.position === 13);
+		for (const step of puzzle.proof.steps.slice(12, 14)) {
+			assert(step.event.type === "suppose-move" && step.category === "Clever move");
+			assert(step.clues.length === 2 && Logos.proofMessageText(puzzle, step.message).includes("F–C–A"));
+		}
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("distinct clever moves of the same kind can share the recap", function() {
 	const states = [{}, {}, {}, {}, {}];
 	const candidates = [3, 2, 4, 1].map((move, i) =>

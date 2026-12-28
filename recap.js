@@ -11,9 +11,11 @@ globalThis.LogosRecap = function(game) {
 
 	// Keep the clue and automatic row consequences with each observation. A
 	// discard that places a tile and a click placing it can have the same proof.
-	function* observations(clues, domains) {
+	function* observations(clues, domains, tentative = false) {
 		for (const clue of clues) {
-			for (const move of game.difficultyOpportunities({ clues: [clue] }, domains)) {
+			for (const move of game.difficultyOpportunities({ clues: [clue] }, domains, tentative)) {
+				if (!move.after)
+					continue;
 				const after = game.copyDomains(domains);
 				after[move.row][move.symbol] = move.after;
 				game.propagatePencilRow(after[move.row]);
@@ -86,9 +88,12 @@ globalThis.LogosRecap = function(game) {
 
 	function readHistory(history, validate) {
 		const { initial, events } = history;
-		const states = [initial], branches = [], stack = [];
+		const states = [initial], branches = [], stack = [], trials = [];
+		let trial, rejected = false;
 		for (const e of events) {
 			const branch = stack.at(-1);
+			if (e.type !== "suppose-move")
+				trial = null;
 			switch (e.type) {
 			case "move":
 				validate(e);
@@ -97,10 +102,22 @@ globalThis.LogosRecap = function(game) {
 				states.push(e);
 				break;
 			case "suppose-enter":
+				rejected = false;
 				stack.push({ start: states.length - 1, depth: stack.length + 1,
 					steps: [], outcome: "left", position: 0 });
 				break;
 			case "suppose-move":
+				// Start a new stretch after nesting or rewinding. Neither the
+				// assumption nor the automatic result of Reject is a deduction.
+				if (e.position > 1 && !rejected && branch.steps[branch.position - 1]) {
+					if (!trial) {
+						const prefix = [states.length, ...stack.slice(0, -1).map(b => b.position)].join(".");
+						trial = { prefix, states: [branch.steps[branch.position - 1]] };
+						trials.push(trial);
+					}
+					trial.states.push(e);
+				}
+				rejected = false;
 				branch.steps.splice(e.position - 1, Infinity, e);
 				branch.position = e.position;
 				break;
@@ -109,6 +126,7 @@ globalThis.LogosRecap = function(game) {
 				break;
 			case "suppose-keep":
 			case "suppose-reject":
+				rejected = e.type === "suppose-reject";
 				branch.outcome = e.type === "suppose-keep" ? "applied" : "rejected";
 				if (branch.outcome === "applied" && stack.length > 1) {
 					// The game folds these steps into the parent's history
@@ -129,7 +147,7 @@ globalThis.LogosRecap = function(game) {
 				throw new Error("unsupported event: " + e.type);
 			}
 		}
-		return { states, branches };
+		return { states, branches, trials };
 	}
 
 	// Search a few placements ahead. A step that eliminates none of the
@@ -164,13 +182,17 @@ globalThis.LogosRecap = function(game) {
 	function* waves(puzzle, initial) {
 		const domains = game.copyDomains(initial);
 		for (;;) {
-			const options = game.difficultyOpportunities(puzzle, domains);
+			const options = game.difficultyOpportunities(puzzle, domains, true);
 			if (!options.length)
 				return;
 			for (const { row, symbol, after } of options)
 				domains[row][symbol] &= after;
 			for (const row of domains)
 				game.propagatePencilRow(row);
+			// An assumption may lead to a contradiction. Stop before
+			// an empty domain can appear to justify any discard.
+			if (domains.some(row => row.includes(0)))
+				return;
 			yield domains;
 		}
 	}
@@ -351,14 +373,64 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	function recap(history, puzzle, validate = () => {}, describe = () => "") {
-		const { states, branches } = readHistory(history, validate);
+		const { states, branches, trials } = readHistory(history, validate);
 		const { clues } = puzzle;
 		const evidence = list => list.map(c => describe(c)).join(" + ");
 		const candidates = [];
-		const indirect = [];
-		const highlights = [];
+		const highlights = new Map();
 		function add(score, move, kind, detail, facts) {
 			candidates.push({ score, move, kind, detail, facts });
+		}
+
+		function deductions(states, positions, rejected, add, trial) {
+			const indirect = [], collisions = [];
+			for (let i = 1; i < states.length; i++) {
+				const move = states[i], before = states[i - 1].domains;
+				const { options } = positions[i - 1];
+				const reason = options.find(o => holds(o.after, move));
+				if (reason)
+					highlights.set(move, [reason.clue]);
+				if (reason || rejected.has(i) || move.replay)
+					continue;
+				indirect.push(i);
+				const cases = !discard(move) && eitherWay(puzzle, before, move);
+				const pair = discard(move) && collision(puzzle, before, move);
+				// A tentative board may be inconsistent. Use local explanations
+				// there, since following arbitrary clues can hit a contradiction.
+				const path = pair?.clues || (!cases && !trial && proof(clues, before, move));
+				highlights.set(move, cases ? [cases.clue] : path || []);
+				if (pair) {
+					const last = collisions.at(-1);
+					if (last && last.end === i - 1 && states[last.start].symbol === move.symbol &&
+					    last.other.symbol === pair.other.symbol && last.other.row === move.row &&
+					    last.clues.every((c, k) => c === pair.clues[k]))
+						last.end = i;
+					else
+						collisions.push({ ...pair, start: i, end: i });
+				}
+				if (trial && !cases)
+					continue;
+				const score = cases ? 75 : path ? 25 : 40;
+				const detail = cases ? cases.symbols.map(symbol => label({ ...cases, symbol })).join(" or ") +
+					" with " + evidence([cases.clue]) : path ? evidence(path) : "no single-clue chain found";
+				const previous = states[i - 1];
+				const fromRejection = cases && rejected.has(i - 1) &&
+					previous.row === cases.row && previous.column === cases.column;
+				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
+					detail + " (" + options.length + " other deductions)", { fromRejection });
+			}
+			orderedTriples(puzzle, states, indirect, add, evidence);
+			synthesized(puzzle, states, indirect, collisions, add, evidence);
+			for (const pair of collisions) {
+				const { start, end, other } = pair;
+				const score = 70 + Math.min(5, end - start) +
+					pair.clues.filter(c => game.clueSlots(c).length === 3).length;
+				const through = trial ? trial.prefix + "." + states[end].position : end;
+				add(score, start, "two-clue collision", "through #" + through + ", " +
+					tile(states[start]) + " and " + tile(other) + " via " + evidence(pair.clues), pair);
+			}
+
+			return indirect;
 		}
 
 		const positions = states.map(({ domains }) => ({
@@ -369,14 +441,12 @@ globalThis.LogosRecap = function(game) {
 		const direct = (i, m) => positions[i].options.find(o => holds(o.after, m));
 		const rejected = new Set(branches.filter(b => b.depth === 1 && b.outcome === "rejected")
 			.map(b => b.start + 1));
-		const collisions = [];
 		let first = true;
 		for (let i = 1; i < states.length; i++) {
 			const move = states[i], before = states[i - 1].domains;
 			const { options, reach, placed } = positions[i - 1];
 			const gain = positions[i].reach - reach;
 			const reason = direct(i - 1, move);
-			highlights[i] = reason ? [reason.clue] : [];
 			if (first && positions[i].placed > placed) {
 				add(Math.min(45, i), i, "first placement", (i - 1) + " earlier moves");
 				if (i > 1 && !branches.some(b => b.start < i) && reason) {
@@ -401,30 +471,6 @@ globalThis.LogosRecap = function(game) {
 			}
 			if (!options.length)
 				add(65, i, "bottleneck", "no single-clue deductions before this move");
-			if (!reason && !rejected.has(i) && !move.replay) {
-				indirect.push(i);
-				const cases = !discard(move) && eitherWay(puzzle, before, move);
-				const pair = discard(move) && collision(puzzle, before, move);
-				const path = pair ? pair.clues : cases ? null : proof(clues, before, move);
-				highlights[i] = cases ? [cases.clue] : path || [];
-				if (pair) {
-					const last = collisions.at(-1);
-					if (last && last.end === i - 1 && states[last.start].symbol === move.symbol &&
-					    last.other.symbol === pair.other.symbol && last.other.row === move.row &&
-					    last.clues.every((c, k) => c === pair.clues[k]))
-						last.end = i;
-					else
-						collisions.push({ ...pair, start: i, end: i });
-				}
-				const score = cases ? 75 : path ? 25 : 40;
-				const detail = cases ? cases.symbols.map(symbol => label({ ...cases, symbol })).join(" or ") +
-					" with " + evidence([cases.clue]) : path ? evidence(path) : "no single-clue chain found";
-				const previous = states[i - 1];
-				const fromRejection = cases && rejected.has(i - 1) &&
-					previous.row === cases.row && previous.column === cases.column;
-				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
-					detail + " (" + options.length + " other deductions)", { fromRejection });
-			}
 			if (reason && positions[i].placed > placed) {
 				// Date the actual placements, not just the clicked discard.
 				const gained = move.domains.flatMap((row, r) => row.flatMap((bits, symbol) =>
@@ -446,14 +492,13 @@ globalThis.LogosRecap = function(game) {
 			}
 		}
 
-		orderedTriples(puzzle, states, indirect, add, evidence);
-		synthesized(puzzle, states, indirect, collisions, add, evidence);
-		for (const pair of collisions) {
-			const { start, end, other } = pair;
-			const score = 70 + Math.min(5, end - start) +
-				pair.clues.filter(c => game.clueSlots(c).length === 3).length;
-			add(score, start, "two-clue collision", "through #" + end + ", " +
-				tile(states[start]) + " and " + tile(other) + " via " + evidence(pair.clues), pair);
+		const indirect = deductions(states, positions, rejected, add);
+		for (const trial of trials) {
+			const options = trial.states.slice(0, -1).map(s => ({
+				options: [...observations(clues, s.domains, true)],
+			}));
+			deductions(trial.states, options, new Set(), (score, move, kind, detail, facts) =>
+				candidates.push({ score, move, kind, detail, facts, trial }), trial);
 		}
 
 		// Anchor the comparison where play diverged, not where a
@@ -546,8 +591,10 @@ globalThis.LogosRecap = function(game) {
 				break;
 			}
 		}
-		candidates.sort((a, b) => b.score - a.score || a.move - b.move);
-		return { states, candidates, puzzle, highlights };
+		const order = new Map(history.events.map((event, i) => [event, i]));
+		const when = c => order.get((c.trial?.states || states)[c.move]) ?? -1;
+		candidates.sort((a, b) => b.score - a.score || when(a) - when(b));
+		return { states, candidates, puzzle, highlights, order };
 	}
 
 	// The opposite end of a triple must be exactly two columns away.
@@ -639,17 +686,19 @@ globalThis.LogosRecap = function(game) {
 
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play. Distinct stretches can use the same explanation.
-	function moments({ states, candidates }, symbol = tile) {
+	function moments({ states: main, candidates, order }, symbol = tile) {
 		const choices = [];
 		for (const candidate of candidates) {
 			if (candidate.score < 70)
 				break;
+			const { trial } = candidate;
+			const states = trial?.states || main;
 			const run = candidate.kind === "indirect sequence";
 			let event = run ? candidates.find(c =>
 				c.kind === "opening" && c.move === candidate.facts.end) : candidate;
 			// Rank the play independently of how we explain it.
 			if (event.kind === "two-clue collision")
-				event = candidates.find(c => c.kind === "combined clues" &&
+				event = candidates.find(c => c.kind === "combined clues" && c.trial === trial &&
 					c.move === event.move && c.facts.end >= event.facts.end) || event;
 			const moment = caption(event, states, symbol);
 			if (!moment)
@@ -659,15 +708,24 @@ globalThis.LogosRecap = function(game) {
 			// Apply Moves copies decisions already made inside Suppose.
 			// Keep their effects in the analysis, but don't present the
 			// playback itself as a discovery on the main board.
-			if (states.slice(moment.start, moment.end + 1).some(step => step.replay))
+			const moves = states.slice(moment.start, moment.end + 1);
+			if (moves.some(step => step.replay))
 				continue;
-			if (choices.some(c => c.start <= moment.end && moment.start <= c.end))
+			const first = order?.get(moment.entry || moves[0]) ?? moment.start;
+			const last = order?.get(moves.at(-1)) ?? moment.end;
+			if (choices.some(c => c.first <= last && first <= c.last))
 				continue;
-			choices.push({ ...moment, kind: event.kind });
+			moment.before = states[moment.start - 1];
+			moment.moves = moves;
+			if (trial) {
+				moment.start = trial.prefix + "." + moves[0].position;
+				moment.end = trial.prefix + "." + moves.at(-1).position;
+			}
+			choices.push({ ...moment, kind: event.kind, first, last });
 			if (choices.length === 3)
 				break;
 		}
-		return choices.sort((a, b) => a.start - b.start);
+		return choices.sort((a, b) => a.first - b.first);
 	}
 
 	return { recap, moments, label };

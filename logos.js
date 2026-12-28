@@ -1968,19 +1968,19 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			caption.className = "recap-caption";
 			renderProofMessage(this, caption, moment.text);
 			button.append(category, document.createTextNode(" · " + range), caption);
-			const entry = moment.entry || report.states[moment.start];
+			const entry = moment.entry || moment.moves[0];
 			const position = steps.findIndex(step => step.event === entry) + 1;
 			// Mark the step itself so the heading also explains commentary
 			// encountered while stepping through a different highlight.
 			steps[position - 1].category = moment.category;
 			if (moment.combined) {
 				// Suppose steps may intervene between main-board moves.
-				for (let i = moment.start; i <= moment.end; i++) {
-					const step = steps.find(s => s.event === report.states[i]);
+				for (const [i, move] of moment.moves.entries()) {
+					const step = steps.find(s => s.event === move);
 					step.category = moment.category;
 					step.clues = moment.combined.clues;
 					if (moment.reasons)
-						step.message = moment.reasons[i - moment.start];
+						step.message = moment.reasons[i];
 					else
 						step.message += " " + moment.text;
 				}
@@ -2000,7 +2000,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				if (moment.collision) {
 					// Explain the first discard on a temporary copy of the
 					// replay. Other entry points keep just the recorded moves.
-					const trial = this.recapCollision(report.states[moment.start - 1],
+					const trial = this.recapCollision(moment.before,
 						steps[position - 1], moment.collision);
 					replay = [...steps.slice(0, position - 1), ...trial, ...steps.slice(position - 1)];
 				}
@@ -2090,8 +2090,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				step.symbol = event.symbol;
 				step.placement = !discard;
 				step.removed = 1 << event.column;
-				if (!trial)
-					step.clues = report?.highlights[number] || [];
+				step.clues = report?.highlights.get(event) || [];
 			} else if (event.type === "suppose-enter") {
 				bases.push(event);
 				continue;

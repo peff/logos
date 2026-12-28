@@ -72,10 +72,12 @@ and column details.
 Only observations scoring at least 70 qualify. An indirect
 sequence shares a caption with its opening. Higher scores take priority
 when move ranges overlap. Separate deductions of the same kind can
-both appear. Moves replayed
-by Apply Moves remain in the detailed report but cannot be featured as
-discoveries on the main board. A game with no qualifying moments gets
-just the heading.
+both appear. The analysis looks for clever moves within Suppose, including
+nested and abandoned branches, using the tentative board at each step.
+It skips the assumptions themselves and the automatic move after Reject.
+When the player applies moves, the recap links to the original deduction
+inside Suppose. Puzzle highlights and missed opportunities use the main
+board. A game with no qualifying moments gets just the heading.
 
 Move numbers count real board moves from 1. Position #0 is the starting
 board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
