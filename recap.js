@@ -19,7 +19,7 @@ globalThis.LogosRecap = function(game) {
 				const after = game.copyDomains(domains);
 				after[move.row][move.symbol] = move.after;
 				game.propagatePencilRow(after[move.row]);
-				yield { clue, after, row: move.row, symbol: move.symbol, placement: move.placement };
+				yield { clue, after, row: move.row, symbol: move.symbol, mask: move.after, placement: move.placement };
 			}
 		}
 	}
@@ -308,6 +308,59 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	const columns = mask => [1, 2, 3, 4, 5, 6].filter(n => mask & (1 << (n - 1)));
+
+	// Describe a triple by just two of its tiles only if their distance
+	// accounts for the whole restriction without help from the third.
+	function spatialRelation(puzzle, before, cut) {
+		const tiles = game.clueSlots(cut.clue).map(slot =>
+			({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value }));
+		const index = tiles.findIndex(t => t.row === cut.row && t.symbol === cut.symbol);
+		const bits = t => before[t.row][t.symbol];
+		const fixed = t => !(bits(t) & (bits(t) - 1));
+		const other = tiles[1 - index];
+		switch (cut.clue.constructor.name) {
+		case "Adjacent3Clue": {
+			const matches = [];
+			for (const [i, tile] of tiles.entries()) {
+				if (i === index)
+					continue;
+				const distance = Math.abs(index - i);
+				const allowed = (bits(tile) << distance) | (bits(tile) >> distance);
+				if ((bits(cut) & allowed) === cut.mask)
+					matches.push({ phrase: distance === 2 ? "two away from" : "next to",
+						tile, fixed: fixed(tile) });
+			}
+			return matches.find(m => m.fixed) || matches[0];
+		}
+		case "Adjacent2Clue":
+			return { phrase: "next to", tile: other, fixed: fixed(other) };
+		case "OrderClue":
+			return { phrase: index === 0 ? "left of" : "right of", tile: other, fixed: fixed(other) };
+		case "ColumnClue":
+			return { phrase: "in the same column as", tile: other, fixed: fixed(other) };
+		}
+	}
+
+	// Each clue leaves a choice. Together they fix the tile. Use the
+	// masks from the clues themselves, before automatic row deductions.
+	function intersection(puzzle, before, options, move) {
+		const cuts = options.filter(o => o.row === move.row && o.symbol === move.symbol);
+		// Start with the shortest list of alternatives, then explain
+		// how the second clue settles the choice.
+		// For equal choices, start from a known tile. Otherwise save
+		// the spatial explanation for the deciding clue if possible.
+		const ranked = cuts.map(cut => ({ ...cut, relation: spatialRelation(puzzle, before, cut) }));
+		const priority = cut => cut.relation?.fixed ? 0 : cut.relation ? 2 : 1;
+		ranked.sort((a, b) => columns(a.mask).length - columns(b.mask).length ||
+			priority(a) - priority(b));
+		for (const [i, a] of ranked.entries())
+			for (const b of ranked.slice(i + 1))
+				if ((a.mask & b.mask) === (1 << move.column))
+					return { clues: [a.clue, b.clue], masks: [a.mask, b.mask],
+						relations: [a.relation, b.relation] };
+	}
+
 	// A sliding triple can occupy a column even when we don't know
 	// which of its tiles goes there. Look for discards of other tiles
 	// in that row, using only the board before the first discard.
@@ -464,6 +517,11 @@ globalThis.LogosRecap = function(game) {
 				if (reason || rejected.has(i) || move.replay)
 					continue;
 				indirect.push(i);
+				if (!discard(move)) {
+					const match = intersection(puzzle, before, options, move);
+					if (match)
+						add(84, i, "intersection", evidence(match.clues), match);
+				}
 				const cases = !discard(move) && eitherWay(puzzle, before, move);
 				const pair = discard(move) && collision(puzzle, before, move);
 				// A tentative board may be inconsistent. Use local explanations
@@ -683,6 +741,22 @@ globalThis.LogosRecap = function(game) {
 
 	function caption({ move, kind, facts }, states, symbol) {
 		switch (kind) {
+		case "intersection": {
+			const step = states[move], name = symbol(step);
+			const choices = columns(facts.masks[0]);
+			const [a, b] = facts.relations;
+			const describe = r => r.phrase + " " + symbol(r.tile);
+			const text = "Only one position for " + name + " fits both clues.";
+			let first;
+			if (a?.fixed || (a && choices.length > 2))
+				first = name + " must be " + describe(a) + ".";
+			else if (choices.length === 2)
+				first = "One clue puts " + name + " in column " + choices.join(" or ") + ".";
+			const second = b ? "Only one of those positions can be " + describe(b) + "." :
+				"Only one of those positions fits the other clue.";
+			return { category: "Clever move", start: move, end: move, explain: facts,
+				text, reasons: [first ? first + " " + second : text] };
+		}
 		case "narrow opening":
 			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
 				" discards, only one clue could produce the first placement." };

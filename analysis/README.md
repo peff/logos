@@ -101,6 +101,11 @@ play isn't supported yet.
   The listed clues give one possible explanation, which can be longer than
   the player's reasoning. For placements the tool also checks whether both
   candidates in a slot imply the move using the same clue.
+* Two clues can narrow the same tile to different sets of columns. When
+  the player places it in the only column common to both sets, highlight
+  both clues. Describe the choice spatially when possible. For a triple,
+  check that the distance from one tile explains the full restriction.
+  Only list column numbers when there are two alternatives.
 * [Synthesized clues](#synthesized-clues) can explain a move that requires
   at least five parallel rounds of ordinary deductions, or remains out of
   reach when those deductions stop. Each round uses the board at its start

@@ -1986,12 +1986,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			// Mark the step itself so the heading also explains commentary
 			// encountered while stepping through a different highlight.
 			steps[position - 1].category = moment.category;
-			if (moment.combined) {
+			const explanation = moment.combined || moment.explain;
+			if (explanation) {
 				// Suppose steps may intervene between main-board moves.
 				for (const [i, move] of moment.moves.entries()) {
 					const step = steps.find(s => s.event === move);
 					step.category = moment.category;
-					step.clues = moment.combined.clues;
+					step.clues = explanation.clues;
 					if (moment.reasons)
 						step.message = moment.reasons[i];
 					else

@@ -224,6 +224,43 @@ Deno.test("an incorrect first discard leaves the board and move number unchanged
 	}
 });
 
+Deno.test("recap explains the smaller choice before applying the other clue", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xc82bd9c9);
+	try {
+		play(puzzle, "+@2 2@3 III@1 5@5");
+		const [cross] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(cross.reasons[0] === "5 must be two away from 2. " +
+			"Only one of those positions can be next to x.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap explains a placement at the intersection of two clues", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xf7c64a54);
+	try {
+		play(puzzle, `
+			IV!6 ÷!1 +!2 +!6 √!1 √!6 ⬠!1 ⬠!6 B!1 ○!1 +!1 −!1 −!6 F!1 F!6 II!1
+			II!6 A!1 A!2 1!1 1!3 2!1 2!5 ⬠!2 IV!2 1!4 2!2 2!6 1!5 2@4 ⬠!4
+			IV!4 +!4 √@4 ⚃!1 ⚃!2 ⚃!6 V!1 V!3 x!2 V!5 x!6 B!3 B!5 ○!3 ○!5 C!1 C!3
+			4!2 C!5 4!6 −!2 ÷!3 ÷!5 x!3 x!5 =!3 =!5
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const [cross] = moments(report);
+		assert(cross.start === 34 && cross.text === "Only one position for √ fits both clues.");
+		assert(cross.reasons[0] === "One clue puts √ in column 3 or 4. " +
+			"Only one of those positions can be next to +.");
+		const [a, b] = cross.explain.masks;
+		assert(a !== 8 && b !== 8 && (a & b) === 8);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
 	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
 	const states = [before, before, before, {
