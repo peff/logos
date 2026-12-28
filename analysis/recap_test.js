@@ -281,6 +281,66 @@ Deno.test("a placement opens three distinct clues for three different tiles", fu
 	}
 });
 
+Deno.test("a two-way breakthrough is anchored at the original assumption", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0x8394c44a, false, false, true);
+	try {
+		play(puzzle, `
+			F!1 F!6 B!1 √!6 ○!1 ○!2 ○!4 ○!6 x!1 x!3 x!4 x!5 E!1 ⚀!6 A!6 A!1 √!1
+			B!2 ⚂!1 ⚂!2 I!1 +!1 I!6 +!6 △!2 △!6 A!2 √!2 B!3 F!2 =!1 =!5 D!1 ▽!1
+			⚂!3 2!1 3!1 △!1 A!4 √!4 D!3 D!5 ▽!3 ▽!5 2!3 2!5 III!4 IV!4 ⚁!1 ⚁!6
+		`);
+		puzzle.enterSuppose();
+		play(puzzle, "2@2");
+		puzzle.backOutSuppose();
+		const [moment] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(moment.kind === "decisive assumption" && moment.start === "51.1");
+		assert(moment.moves[0].type === "suppose-move");
+		assert(moment.category === "Clever move");
+		assert(moment.reasons[0] === "Suppose 2 goes here. " +
+			"Placements alone solve one branch and expose a contradiction in the other.");
+		puzzle.enterSuppose();
+		play(puzzle, "2!2");
+		puzzle.backOutSuppose();
+		const [, opposite] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(opposite.reasons[0] === "Suppose 2 goes elsewhere. " +
+			"Placements alone solve one branch and expose a contradiction in the other.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0x8394c44a, false, false, true);
+	try {
+		play(puzzle, `
+			x!4 x!5 x!3 A!6 A!4 A!2 x!1 √!6 √!4 √!2 ○!4 ○!6 ○!2 ○!1 F!1 ⚁!1 ⚁!6
+			F!6 D!5 D!3 D!1 A!1 √!1 ▽!1 ▽!3 ▽!5 △!6 △!2 B!1 B!2 B!3 ⚂!3 ⚂!2 ⚂!1
+			F!2 =!1 =!5 2!5 2!3 2!1 3!1 △!1 IV!4 ⚀!6 E!1 III!4 ⚃!1
+		`);
+		puzzle.enterSuppose();
+		play(puzzle, "D@2 A@3 ▽@4 E!5 =!2 √@3 F!4 3@6");
+		puzzle.rejectSuppose();
+		play(puzzle, "⚀@1 ⚃@3 ⬠!2 IV!2");
+		puzzle.enterSuppose();
+		play(puzzle, "B@6");
+		puzzle.backOutSuppose();
+		const report = recap(puzzle.moveHistorySnapshot());
+		const options = Logos.difficultyOpportunities(report.puzzle, report.states[52].domains);
+		assert(options.length && options.every(o => !o.placement));
+		const forks = moments(report).filter(m => m.kind === "decisive assumption");
+		assert(forks.length === 1 && forks[0].start === "53.1");
+		assert(forks[0].category === "Clever move");
+		assert(forks[0].reasons[0] === "Suppose B goes here. " +
+			"Placements alone solve one branch and expose a contradiction in the other.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap gives a contradiction room for follow-up moves and links to its first appearance", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

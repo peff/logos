@@ -415,6 +415,32 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// Try both sides of an assumption on a stalled board. Only count
+	// placements and automatic row consequences, and check the clues
+	// even on a full board before calling it solved.
+	function placementOutcome(puzzle, base, move, remove) {
+		const domains = game.copyDomains(base);
+		const { row, column, symbol } = move;
+		game.applyMove(domains, puzzle.rows[row].slots[column], symbol, remove, puzzle.rows);
+		// Count explicit placements along this route, not automatic
+		// consequences or the initial assumption.
+		let changed = row, count = 0;
+		while (!game.propagatePencilRow(domains[changed])) {
+			const options = game.difficultyOpportunities(puzzle, domains, true);
+			if (options.some(o => !o.after))
+				break;
+			const place = options.find(o => o.placement);
+			if (!place) {
+				const solved = game.difficultyPlacements(domains) === domains.flat().length;
+				return { outcome: solved ? "solved" : "stalled", count };
+			}
+			count++;
+			changed = place.row;
+			domains[changed][place.symbol] = place.after;
+		}
+		return { outcome: "contradiction", count };
+	}
+
 	// A sliding triple can occupy a column even when we don't know
 	// which of its tiles goes there. Look for discards of other tiles
 	// in that row, using only the board before the first discard.
@@ -780,6 +806,22 @@ globalThis.LogosRecap = function(game) {
 				(steps.length === 1 ? " step, " : " steps, ") + b.outcome);
 			if (b.depth !== 1)
 				continue;
+			const base = states[start].domains;
+			// A leftover discard needn't have any bearing on the fork.
+			// Test the actual board whenever placements have stalled.
+			const { placed, reach } = positions[start];
+			if (reach === placed && base.flat().length - placed >= 10) {
+				const placing = placementOutcome(puzzle, base, assumption, false);
+				const removing = placementOutcome(puzzle, base, assumption, true);
+				if (placing.outcome !== removing.outcome &&
+				    placing.outcome !== "stalled" && removing.outcome !== "stalled") {
+					const trial = { prefix: String(start + 1), states: [b.base, assumption] };
+					candidates.push({ score: 84, move: 1, trial, kind: "decisive assumption",
+						detail: label(assumption) + ", placing: " + placing.outcome +
+							" (" + placing.count + "), discarding: " + removing.outcome +
+							" (" + removing.count + ")" });
+				}
+			}
 			const confirmedAt = states.findIndex((s, i) => i > start && holds(s.domains, assumption));
 			if (b.outcome === "left" && confirmedAt >= 0)
 				add(20, confirmedAt, "earlier assumption", label(assumption) + " explored after #" + start);
@@ -845,6 +887,14 @@ globalThis.LogosRecap = function(game) {
 			return { category: "Missed opportunity", start: move, end: move,
 				explain: facts.conflict, text: what + " was already impossible here. " +
 					facts.extra + " more moves followed in Suppose.", reasons: [reason] };
+		}
+		case "decisive assumption": {
+			const step = states[move];
+			const assumption = symbol(step) + (discard(step) ? " goes elsewhere" : " goes here");
+			return { category: "Clever move", start: move, end: move, explain: { clues: [] },
+				text: "Placements alone solve one branch and disprove the other.",
+				reasons: ["Suppose " + assumption + ". " +
+					"Placements alone solve one branch and expose a contradiction in the other."] };
 		}
 		case "reserved columns": {
 			const names = list(facts.tiles.map(symbol));
