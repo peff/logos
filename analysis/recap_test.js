@@ -248,6 +248,40 @@ Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening
 	assert(selected[0].text === "Placement cascade · 5 more tiles could be placed without another discard.");
 });
 
+Deno.test("recap connects an available placement to the tile discarded from that column", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xebda0382);
+	try {
+		play(puzzle, "−@3 VI@4 III@5 I@6 =@4");
+		const before = puzzle.positionSnapshot();
+		play(puzzle, `
+			⚀!1 ⚀!3 ⚀!5 ⚀!6 ⚄!6 ⚄!4 ⚄!2 ⚂!2 ⚂!4 ⚂!5 ⚂!6 IV!3 √@1 ○@1 ⚂@1 ⚀@2
+			⚄@3 ⬠!4 ⬠!2 ⬠!6 ⚃!6 ⚃@4 △@5 ◇@2 ▽!6 x@5 D@5 B!6 F!6 F@4 ⚁!5 E@6
+			3!4 3!3 3!2 3!1 B@3 A!1 5@1 2@4 4@5 1@3 ÷@2
+		`);
+		puzzle.showAnalysis();
+		puzzle.analysis.querySelector(".analysis-recap").querySelector(".recap-moments").children[0].onclick();
+		const step = puzzle.proof.steps[5];
+		assert(puzzle.proof.position === 6 && step.event.action === "remove");
+		assert(Logos.proofMessageText(puzzle, step.message) ===
+			"You discarded ⚀ from column 1, but placing IV there would have forced ⚀ into column 2.");
+		assert(step.clues.length === 2 && step.clues.every(c => c.display.classList.contains("proof-current")));
+		const [first, second] = step.clues;
+		const placesDie = m => m.row === 3 && m.symbol === 0 && m.after === 2;
+		assert(!Logos.difficultyOpportunities({ clues: [second] }, before.domains).some(placesDie));
+		assert(Logos.difficultyOpportunities({ clues: [first] }, before.domains).some(m =>
+			m.row === 2 && m.symbol === 3 && m.after === 1));
+		before.domains[2][3] = 1;
+		assert(Logos.difficultyOpportunities({ clues: [second] }, before.domains).some(placesDie));
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap marks direct placements at the first discard and stays on the recorded path", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
@@ -276,10 +310,11 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 		const original = puzzle.proof;
 		assert(original.position === 57 && original.steps[56].event.action === "remove");
 		const first = original.steps[56];
-		assert(first.clues.length === 1 && first.clues[0].display.classList.contains("proof-current"));
+		assert(first.clues.length === 2 && first.clues.every(c => c.display.classList.contains("proof-current")));
 		assert(Logos.difficultyOpportunities({ clues: first.clues }, before.domains).some(m =>
 			m.row === 0 && m.symbol === 3 && m.after === 1 << 4));
-		assert(Logos.proofMessageText(puzzle, first.message).includes("4 in column 5"));
+		assert(Logos.proofMessageText(puzzle, first.message) ===
+			"You discarded 6 from column 2, but placing 4 in column 5 would have forced 6 into column 4.");
 		puzzle.moveProof(-1);
 		assert(JSON.stringify(original.steps[55].domains) === JSON.stringify(before.domains));
 		puzzle.moveProof(1);

@@ -18,7 +18,9 @@ JSON export in the current tab. It replaces the current puzzle without
 recording a result. Use it again to switch between saved games.
 
 For a shortcut, the first discard in the run highlights the clues for
-up to two placements already available at that point. The arrows always
+up to two placements already available at that point. If one placement
+would immediately force the discarded tile into another column, the
+replay explains that connection and highlights both clues. The arrows
 follow the recorded moves. The detailed command-line report includes the
 shorter sequence used to verify the shortcut.
 

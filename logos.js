@@ -1989,11 +1989,22 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				steps[position - 1].message += " No further discards were needed.";
 			if (moment.available) {
 				const step = steps[position - 1];
-				const placements = moment.available.map(m =>
-					proofSymbolReference(this, m.row, m.symbol) + " in column " + (m.column + 1));
-				step.message += " " + placements.join(" and ") +
-					(placements.length === 1 ? " was" : " were") + " already forced.";
-				step.clues = moment.available.map(m => m.clue);
+				const ref = m => proofSymbolReference(this, m.row, m.symbol);
+				const column = m => "column " + (m.column + 1);
+				const tile = ref(step.event);
+				step.message = "You discarded " + tile + " from " + column(step.event);
+				if (moment.followup) {
+					const [first] = moment.available;
+					const where = first.column === step.event.column ? " there" : " in " + column(first);
+					step.message += ", but placing " + ref(first) + where +
+						" would have forced " + tile + " into " + column(moment.followup) + ".";
+					step.clues = [first.clue, moment.followup.clue];
+				} else {
+					const placements = moment.available.map(m => ref(m) + " in " + column(m));
+					step.message += ". " + placements.join(" and ") +
+						(placements.length === 1 ? " was" : " were") + " already forced.";
+					step.clues = moment.available.map(m => m.clue);
+				}
 			}
 			button.onclick = () => {
 				let replay = steps;

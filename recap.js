@@ -176,6 +176,32 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// Only suggest placements available before the first discard. Prefer
+	// one that immediately fixes the discarded tile via a second clue.
+	function shortcutPlacements(clues, options, route, move) {
+		const { row, symbol } = move;
+		const placesTile = o => o.placement && o.row === row && o.symbol === symbol;
+		const alreadyAvailable = options.some(placesTile);
+		const available = [];
+		for (const m of route) {
+			const direct = options.find(o => o.placement && o.row === m.row &&
+				o.symbol === m.symbol && holds(o.after, m));
+			if (!direct)
+				continue;
+			const first = { ...m, clue: direct.clue };
+			if (!alreadyAvailable) {
+				const next = observations(clues, direct.after).find(placesTile);
+				if (next)
+					return { available: [first], followup: {
+						clue: next.clue, column: Math.log2(next.after[row][symbol]),
+					} };
+			}
+			if (available.length < 2)
+				available.push(first);
+		}
+		return { available };
+	}
+
 	// Give every clue the same starting board for each round. This
 	// distinguishes a long opening inherent in the clues from a player
 	// simply choosing to do lots of discards before placing anything.
@@ -516,18 +542,12 @@ globalThis.LogosRecap = function(game) {
 			if (end - start + 1 >= 5) {
 				const route = shortcut(clues, before, states.slice(start, end + 1));
 				if (route) {
-					// Only mention placements justified on the actual board.
-					// Later steps may rely on earlier hypothetical placements.
-					const options = positions[start - 1].options;
-					const available = route.flatMap(m => {
-						const direct = options.find(o => o.placement && o.row === m.row &&
-							o.symbol === m.symbol && holds(o.after, m));
-						return direct ? [{ ...m, clue: direct.clue }] : [];
-					}).slice(0, 2);
+					const placements = shortcutPlacements(clues, positions[start - 1].options,
+						route, states[start]);
 					const score = Math.min(99, 80 + 2 * (end - start + 1 - route.length));
 					add(score, start, "shortcut", "through #" + end + " via " +
 						route.map(m => label(m) + " (" + describe(m.clue) + ")").join(", "),
-						{ end, available });
+						{ end, ...placements });
 				}
 			}
 			start = end;
@@ -645,7 +665,8 @@ globalThis.LogosRecap = function(game) {
 					"The same two clues ruled out " + (facts.end - move + 1) +
 						" columns for " + symbol(states[move]) + "." };
 		case "shortcut": {
-			return { category: "Missed opportunity", start: move, end: facts.end, available: facts.available,
+			return { category: "Missed opportunity", start: move, end: facts.end,
+				available: facts.available, followup: facts.followup,
 				text: facts.available.map(symbol).join(" and ") + " could already be placed before these " +
 					(facts.end - move + 1) + " discards." };
 		}
