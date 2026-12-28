@@ -274,7 +274,7 @@ body #timer::after {
 		display: none;
 	}
 
-	body.game-started #logo {
+	body.game-started #logo .logo-greek {
 		display: none;
 	}
 
@@ -339,18 +339,7 @@ body #timer::after {
 	}
 	body:not(.game-started):not(.multiplayer) #game-panel { --game-panel-height: max(3.7rem, 60px); }
 	#controls #friends-roster { padding-block: 0.1rem; }
-	body.game-started:not(.multiplayer):not(:has(
-		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
-		content: "LOGOS";
-		position: absolute;
-		inset: 0.1rem 2.6rem auto;
-		height: var(--game-toolbar-height);
-		display: flex;
-		align-items: center;
-		font: max(0.8rem, 12px) Forum, Georgia, serif;
-		letter-spacing: 0.18em;
-		padding-bottom: 0.12rem;
-	}
+	body.game-started #logo { --logo-name-size: max(0.8rem, 12px); }
 	#controls :is(.proof-position, .suppose-label) { font-size: 0.8rem; }
 	#controls :is(.proof-alternative, .proof-reveal, .suppose-actions button) { font-size: 0.8rem; }
 	#controls .proof-deduction { font-size: var(--panel-prose-size); }
@@ -760,7 +749,30 @@ body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; 
 
 #game-panel > * { grid-area: 1 / 1; }
 
-#game-panel .game-panel-logo { display: none; }
+body.game-started #logo { display: none; }
+
+body.game-started:not(.multiplayer):not(:has(
+	#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #logo {
+	position: absolute;
+	inset: 0.1rem 2.6rem 0;
+	width: auto;
+	display: flex;
+	flex-direction: column-reverse;
+}
+
+body.game-started #logo .logo-name {
+	height: var(--game-toolbar-height);
+	margin: 0;
+	padding-bottom: 0.12rem;
+	font: var(--logo-name-size, 0.7rem) Forum, Georgia, serif;
+	letter-spacing: 0.18em;
+}
+
+body.game-started #logo .logo-name::before,
+body.game-started #logo .logo-name::after,
+body.game-started #logo .logo-tagline {
+	display: none;
+}
 
 #controls :is(.suppose-heading, .proof-step > .proof-position, .friends-roster-heading) {
 	box-sizing: border-box;
@@ -1157,34 +1169,17 @@ body.roster-peek #game-panel :is(#proof-controls, #suppose-controls) {
 
 	#game-panel { grid-area: 1 / 1; width: var(--game-panel-width); }
 	#application-footer { grid-area: 2 / 1; }
-	body.game-started #logo { display: none; }
 	body:not(.game-started) #game-tools { visibility: hidden; }
 
-	body.game-started:not(.multiplayer):not(:has(
-		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel::before {
-		content: "LOGOS";
-		position: absolute;
-		left: 2.6rem;
-		right: 2.6rem;
-		top: 0.1rem;
-		height: var(--game-toolbar-height);
-		display: flex;
-		align-items: center;
-		font: 0.7rem Forum, Georgia, serif;
-		letter-spacing: 0.18em;
+	body.game-started #logo .logo-name {
 		border-bottom: 1px solid #b9ae98;
-		padding-bottom: 0.12rem;
 	}
 
-	body.game-started:not(.multiplayer):not(:has(
-		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel .game-panel-logo {
-		position: absolute;
-		inset: calc(var(--game-toolbar-height) + 0.22rem + 1px) 0 0;
+	body.game-started #logo .logo-greek {
 		display: flex;
+		flex: 1;
 		align-items: center;
 		justify-content: center;
-		font-family: Forum, Georgia, "Times New Roman", serif;
-		pointer-events: none;
 	}
 
 	#game-tools svg { width: 0.85rem; height: 0.85rem; }
