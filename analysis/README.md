@@ -71,7 +71,8 @@ and column details.
 
 Only observations scoring at least 70 qualify. An indirect
 sequence shares a caption with its opening. Higher scores take priority
-when move ranges overlap or the same kind of moment recurs. Moves replayed
+when move ranges overlap. Separate deductions of the same kind can
+both appear. Moves replayed
 by Apply Moves remain in the detailed report but cannot be featured as
 discoveries on the main board. A game with no qualifying moments gets
 just the heading.
@@ -95,8 +96,8 @@ revealed Extreme clue or a failed board move isn't supported yet.
   for all clues and then applies automatic row consequences. The recap favors
   a relationship that explains several consecutive moves on the same tile,
   then fewer source clues and a simpler relationship. The replay highlights
-  the original clues and describes the inferred relationship. This shares
-  a recap slot with the two-clue collision below.
+  the original clues and describes the inferred relationship. A direct
+  explanation takes precedence over a collision covering the same moves.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in

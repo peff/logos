@@ -310,6 +310,14 @@ Deno.test("an order clue resolves both edge discards without a hypothetical", fu
 	}
 });
 
+Deno.test("distinct clever moves of the same kind can share the recap", function() {
+	const states = [{}, {}, {}, {}, {}];
+	const candidates = [3, 2, 4, 1].map((move, i) =>
+		({ kind: "either way", score: 90 - i, move, facts: { fromRejection: false } }));
+	const selected = moments({ states, candidates });
+	assert(selected.map(m => m.start).join() === "2,3,4");
+});
+
 Deno.test("a direct explanation must cover the collision and use each move's starting board", function() {
 	const states = [
 		{ domains: [[63, 63, 63, 63, 63, 63], [14, 63, 63, 63, 63, 63]] },

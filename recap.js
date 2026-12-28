@@ -638,7 +638,7 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	// Attach an indirect run to its opening, then let the highest-ranked
-	// observation describe each stretch of play. Keep at most one of each kind.
+	// observation describe each stretch of play. Distinct stretches can use the same explanation.
 	function moments({ states, candidates }, symbol = tile) {
 		const choices = [];
 		for (const candidate of candidates) {
@@ -661,9 +661,7 @@ globalThis.LogosRecap = function(game) {
 			// playback itself as a discovery on the main board.
 			if (states.slice(moment.start, moment.end + 1).some(step => step.replay))
 				continue;
-			if (choices.some(c => c.kind === event.kind ||
-			    ((c.combined || c.collision) && (moment.combined || moment.collision)) ||
-			    (c.start <= moment.end && moment.start <= c.end)))
+			if (choices.some(c => c.start <= moment.end && moment.start <= c.end))
 				continue;
 			choices.push({ ...moment, kind: event.kind });
 			if (choices.length === 3)
