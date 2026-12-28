@@ -123,6 +123,12 @@ play isn't supported yet.
   then fewer source clues and a simpler relationship. The replay highlights
   the original clues and describes the inferred relationship. A direct
   explanation takes precedence over a collision covering the same moves.
+* Two triples that share an end must extend in opposite directions if
+  their middle tiles are distinct and in the same row, or if their far
+  ends are. The shared tile needs two columns on each side. Include
+  consecutive edge discards in the explanation even when another clue
+  accounts for those on its own. Once the shared tile is placed, the
+  same-row pair reserves two columns at a known distance from it.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in

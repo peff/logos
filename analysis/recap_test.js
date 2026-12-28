@@ -521,6 +521,44 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 	}
 });
 
+Deno.test("joined triples explain a run even when a third clue covers the edges", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x7a84853a);
+	try {
+		play(puzzle, "4@4 ○!5 ○!6 ○!1 ○!2");
+		const report = recap(puzzle.moveHistorySnapshot());
+		assert(report.candidates.filter(c => c.kind === "joined triples").length === 1);
+		const [moment] = moments(report);
+		assert(moment.start === 2 && moment.end === 5 && moment.category === "Clever move");
+		assert(moment.text.includes("F–x–○–=–E"));
+		assert(moment.reasons.every(reason => reason.includes("only columns 3 and 4")));
+		play(puzzle, `
+			x!6 =!6 x!1 =!1 E!3 F!3 E!4 F!4 C!6 C!5 C!1 C!2 B!1 B!6 +!6 D!1
+			B!2 E!1 −!6 −!5 5!2 x!4 x!2 ○!3 A!6 D!6 A!2 D!2
+		`);
+		const [, ends] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(ends.start === 30 && ends.end === 33);
+		assert(ends.text === "With ○ in column 4, F and E must occupy columns 2 and 6.");
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[0].onclick();
+		assert(puzzle.proof.position === 2);
+		const steps = puzzle.proof.steps.slice(1, 5);
+		assert(steps.every(s => s.clues.length === 2 && s.clues === steps[0].clues));
+		assert(steps[0].clues.every(c => c.display.classList.contains("proof-current")));
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("neighbors in a mixed triple cover the middle of three slots", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xd824ba62);

@@ -489,12 +489,90 @@ globalThis.LogosRecap = function(game) {
 		return { starts, first, last, end };
 	}
 
+	// Two triples sharing an end must extend in opposite directions
+	// if the tiles one (or two) steps away compete for the same row.
+	// Keep the entire five-tile line: the middle three alone don't
+	// explain why the shared tile can't be in column 2 or 5.
+	function joinedTriples(puzzle, states, indirect, triples, add, evidence) {
+		const size = puzzle.rows.length;
+		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
+		const arms = new Map();
+		for (const clue of triples) {
+			const [left, near, right] = game.clueSlots(clue);
+			for (const [center, far] of [[left, right], [right, left]]) {
+				if (!arms.has(center))
+					arms.set(center, []);
+				arms.get(center).push({ clue, near, far });
+			}
+		}
+		for (const [center, sides] of arms) {
+			for (const [j, a] of sides.entries()) for (const b of sides.slice(j + 1)) {
+				const pairs = [];
+				if (a.near !== b.near && a.near.row === b.near.row)
+					pairs.push({ distance: 1, tiles: [ref(a.near), ref(b.near)] });
+				if (a.far !== b.far && a.far.row === b.far.row)
+					pairs.push({ distance: 2, tiles: [ref(a.far), ref(b.far)] });
+				if (!pairs.length)
+					continue;
+				const sequence = [a.far, a.near, center, b.near, b.far].map(ref);
+				const middle = sequence[2], clues = [a.clue, b.clue];
+				let through = 0;
+				for (const i of indirect) {
+					const move = states[i];
+					if (i <= through || !discard(move))
+						continue;
+					const bits = states[i - 1].domains[middle.row][middle.symbol];
+					const column = Math.log2(bits);
+					let matches, pair;
+					if (Number.isInteger(column)) {
+						// With the center placed, each same-row pair reserves
+						// two columns even when its order is unknown.
+						if (column < 2 || column >= size - 2)
+							continue;
+						pair = pairs.find(p => p.tiles[0].row === move.row &&
+							p.distance === Math.abs(move.column - column));
+						if (!pair)
+							continue;
+						matches = m => m.row === move.row && !pair.tiles.some(t => t.symbol === m.symbol) &&
+							Math.abs(m.column - column) === pair.distance;
+					} else {
+						if (move.column !== 1 && move.column !== size - 2)
+							continue;
+						matches = m => m.row === middle.row && m.symbol === middle.symbol &&
+							(m.column < 2 || m.column >= size - 2);
+					}
+					if (!matches(move))
+						continue;
+					// Include neighboring discards even if another clue
+					// would have explained them on its own.
+					const follows = k => {
+						const m = states[k];
+						return k > 0 && m && discard(m) && !m.replay && m.position !== 1 &&
+							(!pair || states[k - 1].domains[middle.row][middle.symbol] === bits) && matches(m);
+					};
+					let start = i, end = i;
+					while (follows(start - 1))
+						start--;
+					while (follows(end + 1))
+						end++;
+					if (pair && start === end)
+						continue;
+					through = end;
+					add(79 + 3 * (end - start), start, "joined triples",
+						sequence.map(tile).join("–") + " via " + evidence(clues),
+						{ sequence, clues, end, pair, column });
+				}
+			}
+		}
+	}
+
 	// An order clue on any two members fixes the direction of a triple.
 	// Its ends cannot occupy the last or first two columns respectively.
 	function triples(puzzle, states, indirect, add, evidence) {
 		const orders = puzzle.clues.filter(c => c.constructor.name === "OrderClue");
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
 		const adjacent = puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue");
+		joinedTriples(puzzle, states, indirect, adjacent, add, evidence);
 		const pairs = puzzle.clues.filter(c => c.constructor.name === "Adjacent2Clue");
 		for (const clue of [...adjacent, ...pairs]) {
 			const slots = game.clueSlots(clue);
@@ -953,6 +1031,21 @@ globalThis.LogosRecap = function(game) {
 		case "narrow opening":
 			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
 				" discards, only one clue could produce the first placement." };
+		case "joined triples": {
+			const name = facts.sequence.map(symbol).join("–");
+			const center = symbol(facts.sequence[2]);
+			if (facts.pair) {
+				const { distance, tiles } = facts.pair, column = facts.column + 1;
+				return { category: "Clever move", start: move, end: facts.end, explain: facts,
+					text: "With " + center + " in column " + column + ", " + list(tiles.map(symbol)) +
+						" must occupy columns " + (column - distance) + " and " + (column + distance) + "." };
+			}
+			return { category: "Clever move", start: move, end: facts.end, explain: facts,
+				text: "The two clues form " + name + " in either direction.",
+				reasons: states.slice(move, facts.end + 1).map(() =>
+					name + " needs two columns on each side of " + center +
+					", leaving only columns 3 and 4.") };
+		}
 		case "blocked triple": {
 			const step = states[move];
 			const range = step.column + "–" + (step.column + 2);
