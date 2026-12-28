@@ -1926,6 +1926,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 	}
 
+	this.recapMoveSucceeded = function(move) {
+		return (this.rows[move.row].slots[move.column].value === move.symbol) === (move.action === "place");
+	}
+
 	this.renderAnalysisRecap = function() {
 		const panel = this.analysis.querySelector(".analysis-recap");
 		panel.hidden = true;
@@ -1940,13 +1944,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		/* Mistakes in Zen mode leave the board unchanged. Number only
 		 * successful moves, as in the exported recap. */
 		const history = this.moveHistorySnapshot();
-		history.events = history.events.filter(e => e.type !== "move" ||
-			(this.rows[e.row].slots[e.column].value === e.symbol) === (e.action === "place"));
+		const events = history.events.filter(e => e.type !== "move" || this.recapMoveSucceeded(e));
 		const engine = globalThis.LogosRecap({ defaultSymbols, difficultyOpportunities,
 			copyDomains, propagatePencilRow, applyMove, difficultyPlacements, clueSlots, cluePairTuples });
 		let report, moments = [];
 		if (!history.events.some(e => e.type === "reveal-clue")) {
-			report = engine.recap(history, this);
+			report = engine.recap({ ...history, events }, this);
 			moments = engine.moments(report, m => proofSymbolReference(this, m.row, m.symbol));
 		}
 		const steps = this.recapSteps(history, report);
@@ -2046,7 +2049,37 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		// outermost supposition at the last main-board move.
 		const trialHeading = position => "Move " +
 			[number, ...bases.slice(1).map(base => base.position), position].join(".");
-		for (const event of history.events) {
+		for (const [index, event] of history.events.entries()) {
+			if (event.type === "move") {
+				const success = this.recapMoveSucceeded(event);
+				const apply = steps.at(-1);
+				if (event.replay && apply?.event.type === "suppose-keep") {
+					// These decisions already appeared in the supposition.
+					// Keep the actual board and clock, even if applying the
+					// moves stopped partway through the branch.
+					apply.domains = event.domains;
+					apply.placements = event.placements;
+					apply.clock = event;
+					if (success)
+						number++;
+					const applied = number < apply.first ? "" : number === apply.first ?
+						"Applied move " + number : "Applied moves " + apply.first + "–" + number;
+					if (success) {
+						apply.message = applied + ".";
+					} else {
+						apply.failure = event;
+						const tile = proofSymbolReference(this, event.row, event.symbol);
+						const action = event.action === "place" ?
+							"placing " + tile + " in" : "discarding " + tile + " from";
+						apply.message = (applied ? applied + ", but " + action :
+							action[0].toUpperCase() + action.slice(1)) +
+							" column " + (event.column + 1) + " was a mistake.";
+					}
+					continue;
+				}
+				if (!success)
+					continue;
+			}
 			const step = { event, domains: event.domains, placements: event.placements, clues: [] };
 			if (event.type === "move" || event.type === "suppose-move") {
 				const trial = event.type === "suppose-move";
@@ -2065,16 +2098,28 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			} else if (event.type === "suppose-leave") {
 				const base = event.all ? bases[0] : bases.at(-1);
 				bases.length = event.all ? 0 : bases.length - 1;
-				const applied = steps.at(-1)?.event.type === "suppose-keep";
-				if (applied && bases.length)
+				if (history.events[index - 1].type === "suppose-keep") {
+					// A nested Apply folds into the parent without testing
+					// any moves. Only the outermost Apply returns to the board.
+					if (!bases.length) {
+						const apply = steps.at(-1);
+						apply.first = number + 1;
+						apply.domains = base.domains;
+						apply.placements = base.placements;
+						apply.message = "No moves applied.";
+					}
 					continue;
+				}
 				step.domains = base.domains;
 				step.placements = base.placements;
 				step.heading = bases.length ? "Suppose" : "Main board";
 				step.message = bases.length ? "Return to the outer supposition." : "Return to the main board.";
-			} else if (event.type === "suppose-keep" || event.type === "suppose-reject") {
+			} else if (event.type === "suppose-keep") {
+				step.heading = "Apply moves";
+				step.message = "Apply moves to the outer supposition.";
+			} else if (event.type === "suppose-reject") {
 				step.heading = "Suppose";
-				step.message = event.type === "suppose-keep" ? "Apply moves." : "Reject assumption.";
+				step.message = "Reject assumption.";
 			} else if (event.type === "suppose-rewind") {
 				step.heading = trialHeading(event.position);
 				step.message = "Return to this position.";
@@ -2950,6 +2995,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			if (step.conflictRow !== undefined)
 				this.rows[step.conflictRow].elem.classList.add("pencil-conflict");
 			if (this.proof.recap) {
+				if (step.failure) {
+					const { row, column, symbol } = step.failure;
+					this.rows[row].slots[column].possibilityElems[symbol].classList.add("failed-action");
+				}
 				positionElem.textContent = (step.hypothetical ? "What if?" : step.category || "Recap") +
 					" · " + step.heading;
 			} else if (step.conclusion) {

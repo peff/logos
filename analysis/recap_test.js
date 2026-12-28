@@ -124,6 +124,104 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 	}
 });
 
+Deno.test("recap shows nested decisions once and commits their result at Apply", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		const place = row => {
+			const slot = puzzle.rows[row].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "place");
+		};
+		puzzle.enterSuppose();
+		place(4);
+		puzzle.enterSuppose();
+		place(1);
+		await puzzle.acceptSuppose();
+		await puzzle.acceptSuppose();
+		place(0);
+		const history = puzzle.moveHistorySnapshot();
+		const applied = history.events.filter(e => e.replay);
+		assert(applied.length === 2);
+		const steps = puzzle.recapSteps(history);
+		assert(steps.map(s => s.heading).join(",") ===
+			"Move 0.1,Move 0.1.1,Apply moves,Apply moves,Move 3");
+		assert(steps[2].message.includes("outer supposition") && !steps[2].failure);
+		assert(steps[3].message === "Applied moves 1–2.");
+		assert(steps[3].clock === applied[1] && steps[3].domains === applied[1].domains &&
+			steps[3].placements === applied[1].placements);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("a failed Apply reports the mistake after the entire tentative branch", async function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0);
+	puzzle.applyPracticeMode(true);
+	try {
+		const first = puzzle.rows[4].slots[0], wrong = puzzle.rows[1].slots[0], last = puzzle.rows[0].slots[0];
+		const value = (wrong.value + 1) % 6;
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(first, first.value, "place");
+		puzzle.requestTileAction(wrong, value, "place");
+		puzzle.requestTileAction(last, last.value, "place");
+		await puzzle.acceptSuppose();
+		assert(puzzle.losses === 1 && first.single && !last.single);
+		// Finish on the main board to exercise the analysis panel's
+		// filtering of unsuccessful moves as well as the replay itself.
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		assert(puzzle.gameOver);
+		puzzle.showAnalysis();
+		puzzle.analysis.querySelector(".analysis-recap").querySelector(".recap-all").onclick();
+		const steps = puzzle.proof.steps;
+		assert(steps.slice(0, 3).every(s => s.event.type === "suppose-move" && !s.failure));
+		const apply = steps[3];
+		assert(apply.heading === "Apply moves" && apply.failure.symbol === value);
+		assert(Logos.proofMessageText(puzzle, apply.message) ===
+			"Applied move 1, but placing " + Logos.defaultSymbols[1][value] + " in column 1 was a mistake.");
+		assert(apply.clock === apply.failure && apply.domains === apply.failure.domains);
+		assert(apply.placements[4] && !apply.placements[0] && !apply.placements[1]);
+		assert(steps[4].heading === "Move 2");
+		puzzle.moveProof(4);
+		assert(wrong.possibilityElems[value].classList.contains("failed-action"));
+		puzzle.moveProof(-1);
+		assert(puzzle.proof.position === 3 && !last.singleElem.hidden);
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("an incorrect first discard leaves the board and move number unchanged", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	puzzle.applyPracticeMode(true);
+	try {
+		const slot = puzzle.rows[4].slots[0];
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(slot, slot.value, "remove");
+		await puzzle.acceptSuppose();
+		puzzle.requestTileAction(slot, slot.value, "place");
+		const history = puzzle.moveHistorySnapshot();
+		const [, apply, next] = puzzle.recapSteps(history);
+		assert(apply.failure.action === "remove");
+		assert(Logos.proofMessageText(puzzle, apply.message) ===
+			"Discarding " + Logos.defaultSymbols[4][slot.value] + " from column 1 was a mistake.");
+		assert(JSON.stringify(apply.domains) === JSON.stringify(history.initial.domains));
+		assert(next.heading === "Move 1");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
 	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
 	const states = [before, before, before, {

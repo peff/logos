@@ -28,8 +28,14 @@ event, with `null` for the Zen infinity display. Older exports only have
 `elapsed`, the time since recording started including pauses. The replay
 uses that approximation for those files.
 
-The replay uses the current game's recorded positions. It skips failed
-clicks and hints. Clue highlights show possible deductions, and dimming
+The replay shows each supposition as played, including nested branches.
+**Apply moves** jumps to the resulting board and clock without repeating
+the tentative moves. If the application stopped at a mistake, the step
+marks the failed tile and shows which moves took effect. The next move
+number counts only successful main-board moves.
+
+The replay uses the current game's recorded positions. It skips other
+failed clicks and hints. Clue highlights show possible deductions, and dimming
 reflects which clues are exhausted because manual dismissals aren't
 recorded. Revealing an Extreme clue changes the clue set, so those games
 offer replay without captions.
