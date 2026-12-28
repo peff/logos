@@ -264,6 +264,23 @@ Deno.test("recap finds intersecting clues but leaves a pair in the detailed repo
 	}
 });
 
+Deno.test("a placement opens three distinct clues for three different tiles", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xeaf955f3);
+	try {
+		play(puzzle, "B!5 B!1 D!1 V@6 ⬠@5 5@4");
+		const report = recap(puzzle.moveHistorySnapshot());
+		const leads = report.candidates.find(c => c.kind === "new leads");
+		assert(leads.move === 6);
+		assert(new Set(leads.facts.leads.map(o => o.clue)).size === 3);
+		assert(new Set(leads.facts.leads.map(o => Logos.defaultSymbols[o.row][o.symbol])).size === 3);
+		assert(moments(report).length === 0);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
 	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
 	const states = [before, before, before, {

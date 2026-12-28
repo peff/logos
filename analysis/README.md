@@ -110,6 +110,10 @@ play isn't supported yet.
   them. Look for at least two consecutive discards of other tiles from
   those columns. Keep ordinary pairs in the detailed report. Only show
   a triple in the recap when the other side of the row is also a triple.
+* A newly placed tile can open three clues at once. Each clue must
+  independently place a different tile that could not already be placed
+  directly. Ignore stacks where all three targets share a column. Keep
+  these follow-ups in the detailed report only.
 * [Synthesized clues](#synthesized-clues) can explain a move that requires
   at least five parallel rounds of ordinary deductions, or remains out of
   reach when those deductions stop. Each round uses the board at its start

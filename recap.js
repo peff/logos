@@ -395,6 +395,26 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// Count genuinely different continuations. Three tiles from one
+	// clue, or three clues placing the same tile, are a single lead.
+	function newLeads(before, after, slot) {
+		const old = before.filter(o => o.placement);
+		const same = (a, b) => a.clue === b.clue || (a.row === b.row && a.symbol === b.symbol);
+		const fresh = after.filter(o => o.placement && game.clueSlots(o.clue).includes(slot) &&
+			!old.some(p => same(p, o)));
+		for (const [i, a] of fresh.entries()) {
+			for (const b of fresh.slice(i + 1)) {
+				if (same(a, b))
+					continue;
+				// A stack of same-column clues is a single observation.
+				const c = fresh.find(c => !same(a, c) && !same(b, c) &&
+					(a.mask !== b.mask || b.mask !== c.mask));
+				if (c)
+					return [a, b, c];
+			}
+		}
+	}
+
 	// A sliding triple can occupy a column even when we don't know
 	// which of its tiles goes there. Look for discards of other tiles
 	// in that row, using only the board before the first discard.
@@ -645,11 +665,21 @@ globalThis.LogosRecap = function(game) {
 			}
 			if (!options.length)
 				add(65, i, "bottleneck", "no single-clue deductions before this move");
-			if (reason && positions[i].placed > placed) {
-				// Date the actual placements, not just the clicked discard.
+			if (positions[i].placed > placed) {
+				// A discard can itself cause several placements.
 				const gained = move.domains.flatMap((row, r) => row.flatMap((bits, symbol) =>
 					bits !== before[r][symbol] && !(bits & (bits - 1)) ?
 						[{ row: r, symbol, column: Math.log2(bits) }] : []));
+				for (const source of gained) {
+					const slot = puzzle.rows[source.row].slots[source.column];
+					const leads = newLeads(options, positions[i].options, slot);
+					if (leads) {
+						add(50, i, "new leads", evidence(leads.map(o => o.clue)), { source, leads });
+						break;
+					}
+				}
+				if (!reason)
+					continue;
 				const available = n => positions[n].options.find(o =>
 					gained.every(m => holds(o.after, m)));
 				let start = i - 1;
