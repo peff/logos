@@ -11,6 +11,17 @@
      "use host's symbols" action to make discussing moves easier.
  - single player game end info
    - could/should we show something in the logo area? Reveal difficulty?
+ - flag games as "particularly fun" or interesting
+   - you probably don't want to play them again, but they could be
+     available for your logos friends (that are in your scoring groups).
+     Possibly with custom commentary, though I'm not sure if anybody
+     would actually bother.
+   - we need some way to mark them; possibly an option in the post-game
+     screen we envision above?
+   - we need some way to look at what your friends have starred. Perhaps
+     the new screen is The Vault?
+   - probably store/show: seed, submitter, played/unplayed, other
+     people's scores?
  - howto/help improvements
    - tips
      - ordinary puzzles solvable by deduction
