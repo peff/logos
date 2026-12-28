@@ -3501,12 +3501,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.supposeControls.querySelector(".proof-previous").disabled = true;
 		this.supposeControls.querySelector(".proof-next").disabled = true;
 		this.renderSupposeReminder({ ...move, discard: !move.discard });
-		var position = this.supposeControls.querySelector(".proof-position");
-		position.textContent = "· Rejected";
-		position.title = position.textContent;
-		position.hidden = false;
+		this.supposeControls.querySelector(".suppose-label").textContent = "Rejected:";
+		this.supposeControls.querySelector(".proof-position").hidden = true;
+		var tile = proofSymbolReference(this, move.row, move.symbol);
+		var message = "Therefore " + tile + (move.discard ? " cannot" : " must") +
+			" be in column " + (move.column + 1) + ".";
 		renderProofMessage(this, this.supposeControls.querySelector(".suppose-assumption"),
-			this.supposeMoveMessage(move), false);
+			message, false);
 		this.updateSupposeControls();
 	}
 
@@ -3516,6 +3517,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.supposeResult = null;
 		document.body.classList.remove("suppose-result");
 		this.supposeControls.classList.remove("suppose-result");
+		this.supposeControls.querySelector(".suppose-label").textContent = "Suppose";
 		this.updateSupposeControls();
 	}
 
@@ -5396,8 +5398,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var explanation = !!(this.proof || this.hintRequest && !this.proofControls.hidden);
 		this.explainButton.setAttribute("aria-pressed", String(explanation && !this.rosterPeek));
 		this.explainButton.classList[explanation && !this.rosterPeek ? "add" : "remove"]("active");
-		var supposing = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;
-		var nesting = !!this.suppose && supposing;
+		var supposeVisible = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;
+		var nesting = !!this.suppose && supposeVisible;
 		var supposeLabel = nesting ? "Start a nested supposition" :
 			this.suppose ? "Show supposition" : "Enter suppose mode";
 		this.supposeButton.title = supposeLabel;
@@ -5406,8 +5408,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			!!(this.actionController?.joinRequest || this.gameOver || this.paused ||
 			   this.supposeReplay || this.pendingSeed !== undefined ||
 			   nesting && (!this.suppose.assumption || this.suppose.pending || this.hasSupposeConflict()));
-		this.supposeButton.setAttribute("aria-pressed", String(supposing));
-		this.supposeButton.setAttribute("aria-expanded", String(supposing));
+		this.supposeButton.setAttribute("aria-pressed", String(nesting));
+		this.supposeButton.setAttribute("aria-expanded", String(supposeVisible));
 	}
 
 	this.updateActionControls = function() {

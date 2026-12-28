@@ -4583,7 +4583,14 @@ body.suppose-active #board .possibility { transition: opacity 180ms ease; }
 	outline-offset: 1px;
 }
 
-/* Retain the final deduction without the controls for an active branch. */
+/* Retain the final deduction and the panel's shape after rejection. */
 #suppose-controls.suppose-result :is(.suppose-watchers, .suppose-actions) {
 	display: none;
+}
+
+#suppose-controls.suppose-result :is(.proof-previous, .proof-next) {
+	opacity: 0.55;
+	filter: saturate(0.3);
+	box-shadow: inset 0 0.08rem 0.18rem rgb(63 38 18 / 30%);
+	cursor: var(--default-cursor);
 }

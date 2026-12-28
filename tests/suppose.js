@@ -162,8 +162,12 @@ Deno.test("rejecting a supposition commits only the opposite initial move", func
 		assert(puzzle.supposeResult.discard === !discard);
 		assert(puzzle.supposeControls.querySelector(".proof-previous").disabled);
 		assert(puzzle.supposeControls.querySelector(".proof-next").disabled);
-		assert(puzzle.supposeControls.querySelector(".proof-position").textContent === "· Rejected");
-		assert(!puzzle.supposeControls.querySelector(".proof-position").hidden);
+		assert(puzzle.supposeControls.querySelector(".suppose-label").textContent === "Rejected:");
+		assert(puzzle.supposeControls.querySelector(".proof-position").hidden);
+		assert(puzzle.supposeButton.attributes["aria-pressed"] === "false");
+		const message = puzzle.supposeControls.querySelector(".suppose-assumption").textContent;
+		assert(message.startsWith("Therefore "));
+		assert(message.endsWith(discard ? " must be in column 1." : " cannot be in column 1."));
 		const reminder = puzzle.supposeControls.querySelector(".suppose-reminder");
 		assert(!reminder.hidden);
 		assert(reminder.children[0].attributes["data-discard"] === String(discard));
@@ -181,6 +185,7 @@ Deno.test("the toolbar starts successive suppositions after rejection", function
 		for (let row = 0; row < 2; row++) {
 			puzzle.showSupposeView();
 			assert(puzzle.suppose && !puzzle.suppose.parent && !puzzle.supposeResult);
+			assert(puzzle.supposeControls.querySelector(".suppose-label").textContent === "Suppose");
 			const slot = puzzle.rows[row].slots[0];
 			const value = (slot.value + 1) % 6;
 			puzzle.requestTileAction(slot, value, "place");
