@@ -540,6 +540,40 @@ Deno.test("recap follows the recorded clock across pauses, Suppose and Zen", fun
 	}
 });
 
+Deno.test("unlocked analysis can open before a solo puzzle starts", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.clear();
+	const seed = puzzle.options.querySelector("#game-seed");
+	const display = puzzle.options.querySelector("#seed-difficulty");
+	seed.value = "";
+	puzzle.options.hidden = true;
+	puzzle.analysisUnlocked = false;
+	puzzle.toggleOptions();
+	assert(display.disabled && !display.textContent);
+	puzzle.openAnalysis();
+	assert(puzzle.analysis.hidden && !puzzle.analysisClicks);
+	puzzle.analysisUnlocked = true;
+	seed.value = "abc";
+	puzzle.updateSeedDifficulty();
+	assert(display.disabled && !display.textContent);
+	seed.value = "";
+	puzzle.actionController = {};
+	puzzle.updateSeedDifficulty();
+	assert(display.disabled && !display.textContent);
+	puzzle.actionController = null;
+	puzzle.updateSeedDifficulty();
+	assert(!display.disabled && display.textContent === "Puzzle analysis…");
+	puzzle.openAnalysis();
+	assert(puzzle.analysis.open && puzzle.options.hidden && puzzle.seed === undefined);
+	assert(!puzzle.analysis.querySelector(".analysis-load").hidden);
+	for (const name of ["summary", "copy", "copy-moves", "removed", "recap"])
+		assert(puzzle.analysis.querySelector(".analysis-" + name).hidden);
+	puzzle.analysis.listeners.cancel({ target: puzzle.analysis.querySelector("#analysis-history") });
+	assert(puzzle.analysis.open);
+	puzzle.analysis.listeners.cancel({ target: puzzle.analysis, preventDefault() {} });
+	assert(puzzle.analysis.hidden && puzzle.timerTimeout === null);
+});
+
 Deno.test("loading a completed history replaces the current solo puzzle in analysis", async function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

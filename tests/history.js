@@ -607,7 +607,7 @@ Deno.test("run history sorts and filters without hiding unknown dates", async fu
 		await puzzle.showRunHistory();
 		assert(puzzle.scores.querySelector(".modal-close").value == "Claude librum",
 		       "Chronicle did not retain its compact close label during play");
-		puzzle.scores.listeners.cancel({ preventDefault() {} });
+		puzzle.scores.listeners.cancel({ target: puzzle.scores, preventDefault() {} });
 		assert(puzzle.scores.hidden, "cancellation did not dismiss the Chronicle");
 	}, [
 		{ date: 1, elapsed: 300, seed: 1, outcome: "won" },

@@ -15,7 +15,9 @@ including Suppose branches. **Back to analysis** restores the solved board.
 
 In a solo game, **Load move history** in Puzzle analysis opens a completed
 JSON export in the current tab. It replaces the current puzzle without
-recording a result. Use it again to switch between saved games.
+recording a result. Use it again to switch between saved games. Once
+analysis is unlocked, you can also open **Puzzle analysis…** from Options
+before starting a puzzle. Leave the seed field empty to see the link.
 
 For a shortcut, the first discard in the run highlights the clues for
 up to two placements already available at that point. If one placement

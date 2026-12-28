@@ -597,6 +597,9 @@ function setDialogOpen(dialog, open) {
 
 function initializeDialog(dialog, close) {
 	dialog.addEventListener("cancel", function(event) {
+		/* Cancelling a file picker also bubbles up to its dialog. */
+		if (event.target !== dialog)
+			return;
 		/* Keep timer and navigation cleanup on the application's close path. */
 		event.preventDefault();
 		close();
@@ -1819,11 +1822,21 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		display.disabled = true;
 	}
 
+	this.canOpenEmptyAnalysis = function() {
+		return this.analysisUnlocked && this.seed === undefined && !this.actionController &&
+			!this.options.hidden && !this.options.querySelector("#game-seed").value.trim();
+	}
+
 	this.updateSeedDifficulty = function() {
 		var display = this.options.querySelector("#seed-difficulty");
 		display.textContent = "";
 		display.title = "";
 		display.disabled = true;
+		if (this.canOpenEmptyAnalysis()) {
+			display.textContent = "Puzzle analysis…";
+			display.disabled = false;
+			return;
+		}
 		var value = this.options.querySelector("#game-seed").value.trim();
 		var seed = parseSeed(value);
 		if (this.options.hidden || seed === null || seed !== this.seed ||
@@ -2171,6 +2184,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.openAnalysis = function() {
+		if (this.canOpenEmptyAnalysis()) {
+			this.showAnalysis();
+			return;
+		}
 		var input = this.options.querySelector("#game-seed");
 		if (this.options.hidden || this.seed === undefined ||
 		    parseSeed(input.value.trim()) !== this.seed || this.pendingSeed !== undefined)
@@ -2188,7 +2205,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.showAnalysis();
 	}
 
-	this.showAnalysis = function() {
+	this.renderPuzzleAnalysis = function() {
 		var snapshot = this.positionSnapshot();
 		var metrics = this.extreme ? null : measureDifficulty(this);
 		var rating = metrics ? difficultyRating(metrics) : null;
@@ -2229,6 +2246,19 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		this.analysis.querySelector(".analysis-copy").textContent = "Copy position";
 		this.analysis.querySelector(".analysis-copy-moves").textContent = "Copy move history";
+	}
+
+	this.showAnalysis = function() {
+		const empty = this.seed === undefined;
+		this.analysis.querySelector(".analysis-summary").hidden = empty;
+		this.analysis.querySelector(".analysis-copy").hidden = empty;
+		this.analysis.querySelector(".analysis-copy-moves").hidden = empty;
+		if (empty) {
+			this.analysisSnapshot = null;
+			this.analysis.querySelector(".analysis-removed").hidden = true;
+		} else {
+			this.renderPuzzleAnalysis();
+		}
 		setDialogOpen(this.options, false);
 		setDialogOpen(this.analysis, true);
 		this.analysis.querySelector(".modal-close").focus();
@@ -2265,7 +2295,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				return;
 		}
 		load.hidden = false;
-		this.renderAnalysisRecap();
+		if (this.seed !== undefined)
+			this.renderAnalysisRecap();
 	}
 
 	this.closeAnalysis = function() {

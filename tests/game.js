@@ -1451,14 +1451,14 @@ Deno.test("native dialog cancellation uses the application close path", function
 	const cancel = { preventDefault() { prevented++; } };
 	puzzle.openSlotTray(puzzle.rows[0].slots[0]);
 	assert(puzzle.slotTray.open);
-	puzzle.slotTray.listeners.cancel(cancel);
+	puzzle.slotTray.listeners.cancel({ ...cancel, target: puzzle.slotTray });
 	assert(puzzle.slotTray.hidden && !puzzle.slotTray.open && !puzzle.expandedSlot && prevented == 1,
 	       "cancellation did not close the expanded tile tray");
 
 	puzzle.options.hidden = true;
 	puzzle.toggleOptions();
 	assert(puzzle.options.open && puzzle.paused);
-	puzzle.options.listeners.cancel(cancel);
+	puzzle.options.listeners.cancel({ ...cancel, target: puzzle.options });
 	assert(puzzle.options.hidden && !puzzle.options.open && !puzzle.paused && prevented == 2,
 	       "cancellation did not close Options and resume play");
 	puzzle.stopTimer();
