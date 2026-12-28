@@ -90,9 +90,9 @@ Move numbers count real board moves from 1. Position #0 is the starting
 board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
 steps use the upcoming move number. For example, a supposition before
 move 1 starts at 1.1, and a branch from that step starts at 1.1.1.
-The tool ignores elapsed time and hints.
-Use successful moves and a fixed clue set throughout the run. A newly
-revealed Extreme clue or a failed board move isn't supported yet.
+The tool ignores elapsed time, hints and failed board moves. It requires
+a fixed clue set throughout the run. Revealing an Extreme clue during
+play isn't supported yet.
 
 * A direct move follows from one clue targeting one tile, including automatic
   row consequences. An indirect move may have a chain of such deductions.

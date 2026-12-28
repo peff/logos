@@ -216,6 +216,8 @@ Deno.test("an incorrect first discard leaves the board and move number unchanged
 			"Discarding " + Logos.defaultSymbols[4][slot.value] + " from column 1 was a mistake.");
 		assert(JSON.stringify(apply.domains) === JSON.stringify(history.initial.domains));
 		assert(next.heading === "Move 1");
+		const { states } = recap(history);
+		assert(states.length === 2 && states[1] === next.event);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");

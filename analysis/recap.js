@@ -23,7 +23,11 @@ export function recap(history) {
 		puzzle.clues = [...indices, ...initial.revealedClues]
 			.map(i => original[i]);
 	}
-	return engine.recap(history, puzzle,
+	// As in the game's replay, failed attempts don't advance the board
+	// or move number. Keep tentative moves, including wrong assumptions.
+	const events = history.events.filter(e => e.type !== "move" ||
+		(puzzle.rows[e.row].slots[e.column].value === e.symbol) === (e.action === "place"));
+	return engine.recap({ ...history, events }, puzzle,
 		e => validatePosition(game, puzzle, { ...e, generatorVersion: initial.generatorVersion }),
 		clue => clueText(game, puzzle, clue));
 }
