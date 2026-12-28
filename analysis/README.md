@@ -126,10 +126,16 @@ play isn't supported yet.
 * When an order clue fixes the direction of a triple, the recap can
   explain edge discards by showing the resulting sequence. For example,
   C left of A turns the reversible A–C–F into F–C–A, ruling out F in
-  the last two columns. If all three tiles share a row, the recap also
-  checks which columns they occupy in every possible arrangement. For
-  example, if F–C–A fits only in columns 1–3 or 2–4, no other letter
-  can occupy column 2 or 3.
+  the last two columns.
+* Two neighbors in one row can have two possible positions as a pair
+  that overlap in one column. Look for consecutive discards of other
+  tiles there. The neighbors can come from a pair clue or from a triple
+  whose third tile belongs to another row.
+* If all three tiles of a triple share a row, check both orientations
+  unless an order clue fixes the direction. Every possible span may
+  cover a particular column, ruling out other tiles there. Conversely,
+  placing the middle tile fixes the span. If that leaves no room for
+  another tile in the row, it explains discarding the middle tile.
 * A two-clue collision tests a discarded tile in its former slot. One clue
   fixes a second tile and another forces a different tile into the original
   slot. Prefer a direct explanation covering the same moves, even if

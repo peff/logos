@@ -441,22 +441,38 @@ globalThis.LogosRecap = function(game) {
 		return { outcome: "contradiction", count };
 	}
 
-	// A sliding triple can occupy a column even when we don't know
-	// which of its tiles goes there. Look for discards of other tiles
-	// in that row, using only the board before the first discard.
-	function tripleOverlap(states, start, sequence) {
+	// Enumerate the spans of consecutive tiles in one row. Without
+	// an order clue either end can be on the left.
+	function rowSpans(states, start, sequence, ordered) {
 		const move = states[start];
-		if (!sequence.every(t => t.row === move.row && t.symbol !== move.symbol))
-			return;
 		const row = states[start - 1].domains[move.row];
-		const starts = [];
-		for (let c = 0; c <= row.length - 3; c++)
-			if (sequence.every((t, j) => row[t.symbol] & (1 << (c + j))))
-				starts.push(c);
-		if (starts.length < 2)
+		const size = sequence.length;
+		const starts = [], allowed = sequence.map(() => 0);
+		for (let c = 0; c <= row.length - size; c++) {
+			const forward = sequence.map((_, i) => c + i);
+			const layouts = ordered ? [forward] : [forward, forward.slice().reverse()];
+			for (const cols of layouts) {
+				if (!sequence.every((t, j) => row[t.symbol] & (1 << cols[j])))
+					continue;
+				if (starts.at(-1) !== c)
+					starts.push(c);
+				cols.forEach((col, j) => allowed[j] |= 1 << col);
+			}
+		}
+
+		// Putting the middle tile here would consume all three columns,
+		// whichever way the ends face. Does some other tile need one?
+		if (size === 3 && move.symbol === sequence[1].symbol && starts.includes(move.column - 1)) {
+			const span = 7 << (move.column - 1);
+			const other = row.findIndex((bits, symbol) => bits && !(bits & ~span) &&
+				!sequence.some(t => t.symbol === symbol));
+			if (other >= 0)
+				return { blocked: { row: move.row, symbol: other }, end: start };
+		}
+		if (starts.length < 2 || sequence.some(t => t.symbol === move.symbol))
 			return;
 		// The latest start and earliest end bound the shared columns.
-		const first = starts.at(-1), last = starts[0] + 2;
+		const first = starts.at(-1), last = starts[0] + size - 1;
 		if (move.column < first || move.column > last)
 			return;
 
@@ -465,10 +481,8 @@ globalThis.LogosRecap = function(game) {
 			const next = states[end + 1];
 			if (!discard(next) || next.row !== move.row || next.column < first || next.column > last)
 				break;
-			// The same arrangements can also rule out a member of the
-			// triple, e.g. its left end in the rightmost shared column.
 			const index = sequence.findIndex(t => t.symbol === next.symbol);
-			if (index >= 0 && starts.some(c => c + index === next.column))
+			if (index >= 0 && (allowed[index] & (1 << next.column)))
 				break;
 			end++;
 		}
@@ -477,44 +491,62 @@ globalThis.LogosRecap = function(game) {
 
 	// An order clue on any two members fixes the direction of a triple.
 	// Its ends cannot occupy the last or first two columns respectively.
-	function orderedTriples(puzzle, states, indirect, add, evidence) {
+	function triples(puzzle, states, indirect, add, evidence) {
 		const orders = puzzle.clues.filter(c => c.constructor.name === "OrderClue");
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
-		for (const triple of puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue")) {
-			for (const order of orders) {
-				const slots = game.clueSlots(triple);
-				const [left, right] = game.clueSlots(order);
-				if (!slots.includes(left) || !slots.includes(right))
+		const adjacent = puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue");
+		const pairs = puzzle.clues.filter(c => c.constructor.name === "Adjacent2Clue");
+		for (const clue of [...adjacent, ...pairs]) {
+			const slots = game.clueSlots(clue);
+			const order = orders.find(c => game.clueSlots(c).every(slot => slots.includes(slot)));
+			const clues = order ? [clue, order] : [clue];
+			const [left, right] = order ? game.clueSlots(order) : [];
+			if (order && slots.indexOf(left) > slots.indexOf(right))
+				slots.reverse();
+			const sequence = slots.map(ref);
+			let run;
+			for (const i of indirect) {
+				const move = states[i];
+				if (!discard(move) || (run && i <= run.end))
 					continue;
-				if (slots.indexOf(left) > slots.indexOf(right))
-					slots.reverse();
-				const clues = [triple, order];
-				const sequence = slots.map(ref);
-				let run;
-				for (const i of indirect) {
-					const move = states[i];
-					if (!discard(move) || (run && i <= run.end))
-						continue;
-					const overlap = tripleOverlap(states, i, sequence);
-					if (overlap) {
-						run = { clues, sequence, overlap, end: overlap.end };
-						add(82, i, "combined clues", sequence.map(tile).join(" → ") +
-							" covers " + (overlap.first + 1) + "–" + (overlap.last + 1) +
-							" via " + evidence(clues), run);
-						continue;
-					}
-					const index = sequence.findIndex(t => t.row === move.row && t.symbol === move.symbol);
-					if (!(index === 0 && move.column >= puzzle.rows.length - 2 ||
-					      index === 2 && move.column < 2))
-						continue;
-					if (run && !run.overlap && run.end === i - 1) {
-						run.end = i;
+				// A mixed-row triple can still put two neighbors in
+				// this row. Its two ends alone are not neighbors.
+				const line = sequence.filter(t => t.row === move.row);
+				const consecutive = line.length >= 2 && line.includes(sequence[1]);
+				const spans = consecutive && rowSpans(states, i, line, order);
+				if (spans) {
+					if (line.length === 2) {
+						// A run is better evidence of spotting the overlap
+						// than a lone discard with other possible reasons.
+						if (spans.end === i)
+							continue;
+						run = { clues: [clue], sequence: line, ...spans };
+						add(82, i, "neighbor overlap", "covers " + (spans.first + 1) +
+							" via " + evidence(run.clues), run);
 						continue;
 					}
-					run = { clues, sequence, left: ref(left), right: ref(right), end: i };
-					add(78, i, "combined clues", sequence.map(tile).join(" → ") +
-						" via " + evidence(clues), run);
+					run = { clues, sequence, ...spans };
+					const { blocked, first, last } = spans;
+					if (blocked)
+						add(82, i, "blocked triple", "no room for " + tile(blocked) + " via " + evidence(clues), run);
+					else
+						add(82, i, "triple overlap", "covers " + (first + 1) +
+							(first === last ? "" : "–" + (last + 1)) + " via " + evidence(clues), run);
+					continue;
 				}
+				if (!order || sequence.length !== 3)
+					continue;
+				const index = sequence.findIndex(t => t.row === move.row && t.symbol === move.symbol);
+				if (!(index === 0 && move.column >= puzzle.rows.length - 2 ||
+				      index === 2 && move.column < 2))
+					continue;
+				if (run?.left && run.end === i - 1) {
+					run.end = i;
+					continue;
+				}
+				run = { clues, sequence, left: ref(left), right: ref(right), end: i };
+				add(78, i, "combined clues", sequence.map(tile).join(" → ") +
+					" via " + evidence(clues), run);
 			}
 		}
 	}
@@ -641,7 +673,7 @@ globalThis.LogosRecap = function(game) {
 				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
 					detail + " (" + options.length + " other deductions)", { fromRejection });
 			}
-			orderedTriples(puzzle, states, indirect, add, evidence);
+			triples(puzzle, states, indirect, add, evidence);
 			synthesized(puzzle, states, indirect, collisions, add, evidence);
 			for (const pair of collisions) {
 				const { start, end, other } = pair;
@@ -921,20 +953,36 @@ globalThis.LogosRecap = function(game) {
 		case "narrow opening":
 			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
 				" discards, only one clue could produce the first placement." };
+		case "blocked triple": {
+			const step = states[move];
+			const range = step.column + "–" + (step.column + 2);
+			const text = symbol(step) + " in column " + (step.column + 1) +
+				" would leave no room for " + symbol(facts.blocked) + ".";
+			return { category: "Clever move", start: move, end: move, explain: facts, text,
+				reasons: [symbol(step) + " in column " + (step.column + 1) + " would put " +
+					facts.sequence.map(symbol).join("–") + " in columns " + range +
+					", leaving no room for " + symbol(facts.blocked) + "."] };
+		}
+		case "neighbor overlap": {
+			const [a, b] = facts.sequence.map(symbol);
+			const text = a + " and " + b + " must be neighbors, so one of them must be in column " +
+				(facts.first + 1) + ".";
+			return { category: "Clever move", start: move, end: facts.end, explain: facts, text };
+		}
+		case "triple overlap": {
+			const { starts, first, last } = facts;
+			const name = facts.sequence.map(symbol).join("–");
+			const columns = first === last ? "column " + (first + 1) :
+				"columns " + (first + 1) + " and " + (last + 1);
+			const text = (starts.length === 2 ? "Both" : "All three") +
+				" positions of " + name + " cover " + columns + ".";
+			const ranges = starts.map(c => (c + 1) + "–" + (c + 3));
+			const reasons = states.slice(move, facts.end + 1).map(step =>
+				name + " fits in columns " + ranges.join(" or ") + ", so " + symbol(step) +
+				" cannot be in column " + (step.column + 1) + ".");
+			return { category: "Clever move", start: move, end: facts.end, combined: facts, text, reasons };
+		}
 		case "combined clues": {
-			if (facts.overlap) {
-				const { starts, first, last } = facts.overlap;
-				const name = facts.sequence.map(symbol).join("–");
-				const columns = first === last ? "column " + (first + 1) :
-					"columns " + (first + 1) + " and " + (last + 1);
-				const text = (starts.length === 2 ? "Both" : "All three") +
-					" positions of " + name + " cover " + columns + ".";
-				const ranges = starts.map(c => (c + 1) + "–" + (c + 3));
-				const reasons = states.slice(move, facts.end + 1).map(step =>
-					name + " fits in columns " + ranges.join(" or ") + ", so " + symbol(step) +
-					" cannot be in column " + (step.column + 1) + ".");
-				return { category: "Clever move", start: move, end: facts.end, combined: facts, text, reasons };
-			}
 			if (facts.sequence)
 				return { category: "Clever move", start: move, end: facts.end, combined: facts,
 					text: symbol(facts.left) + " is left of " + symbol(facts.right) +

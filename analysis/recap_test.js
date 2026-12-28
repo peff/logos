@@ -521,6 +521,63 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 	}
 });
 
+Deno.test("neighbors in a mixed triple cover the middle of three slots", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xd824ba62);
+	try {
+		play(puzzle, "−@2 F@3 D!2 E!2 A!5");
+		assert(!moments(recap(puzzle.moveHistorySnapshot())).length);
+		play(puzzle, `
+			B!5 B!6 D!6 ◇!6 ⚅!6 2!6 2!5 5@1 V@2 x!6 2!3 III!6
+			▽!1 ▽!2 ▽!5 △!3 ◇!3 ⬠!2 ○!2 □!2 ▽!4 ⬠!4 ○!4 □!4
+		`);
+		// The shapes on opposite sides of F are not neighbors.
+		const selected = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(selected.length === 1);
+		const [pair] = selected;
+		assert(pair.start === 5 && pair.end === 6 && pair.explain.clues.length === 1);
+		assert(pair.text === "D and E must be neighbors, so one of them must be in column 5.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("a reversible triple needs room for another tile and covers a shared column", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xf7c64a54);
+	try {
+		play(puzzle, `
+			2@4 1!5 1!3 1!1 IV!2 IV!4 IV!6 ÷!1 +!6 −!6 +!1 −!1 √!6 √!1 5!6 5!1 √!5 ⚁!5
+			√!2 A!3 A!2 A!1 F!5 F!6 C!6 D!6 F!1 ○!6 ○!5 ○!1 ○!2 B!3 C!3 B!4 C!4 D!1 D!2
+			D!5 E!3 4!5 +!2 B!1 ⚁!3 +!4 ○!3 B!5 B@6 C@2 F@3 +@5 −@3 4!2 4!6 1@6 IV@5 ÷@6
+			II!6 III!6 5!2 ⚃@3 ⚀!6 ⬠@5 ⚅!6 ◇!6 6!5 VI!4 ▽!6 V!3 V!1 III!2 II!1 6!1 ⚀!1
+			V!6 V!4 x@1 III!1 I!3 VI!3 □!3 □!2 ▽!1 ▽!3 II@3 6@3 ⚀@5 ⚁@6 ◇@3 ⚅@2 △@1 VI@6
+		`);
+		const [blocked, middle, overlap] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(blocked.start === 23 && blocked.text === "F in column 5 would leave no room for A.");
+		assert(middle.start === 28 && middle.end === 31);
+		// The third span is possible only with D on the left.
+		assert(overlap.start === 39 && overlap.text === "All three positions of C–F–D cover column 3.");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		const buttons = panel.querySelector(".recap-moments").children;
+		for (const [index, moment] of [[0, blocked], [2, overlap]]) {
+			buttons[index].onclick();
+			const step = puzzle.proof.steps[moment.start - 1];
+			assert(puzzle.proof.position === moment.start && step.clues.length === 1);
+			assert(step.clues[0].display.classList.contains("proof-current"));
+			assert(Logos.proofMessageText(puzzle, step.message) === moment.reasons[0]);
+			puzzle.closeProof();
+		}
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("an order clue resolves both edge discards without a hypothetical", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0x4b71b5ed);
