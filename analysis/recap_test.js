@@ -68,7 +68,7 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		puzzle.closeProof();
 		buttons[2].onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
-		assert(puzzle.analysis.hidden && heading.textContent === "Clever move · Move 81.1");
+		assert(puzzle.analysis.hidden && heading.textContent === "Clever move · Move 82.1");
 		for (let i = 0; i < 10; i++)
 			puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 82");
@@ -110,10 +110,10 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 		await puzzle.acceptSuppose();
 		puzzle.backOutSuppose();
 		const steps = puzzle.recapSteps(puzzle.moveHistorySnapshot());
-		assert(steps[0].heading === "Move 0.1");
-		assert(steps[1].heading === "Move 0.1.1");
-		assert(steps[2].heading === "Move 0.1.0");
-		assert(steps[3].heading === "Move 0.1.1");
+		assert(steps[0].heading === "Move 1.1");
+		assert(steps[1].heading === "Move 1.1.1");
+		assert(steps[2].heading === "Move 1.1.0");
+		assert(steps[3].heading === "Move 1.1.1");
 		const { candidates } = recap(puzzle.moveHistorySnapshot());
 		assert(candidates.some(c => c.detail.includes("depth 1, 2 steps, left")));
 		assert(candidates.some(c => c.detail.includes("depth 2, 1 step, applied")));
@@ -144,7 +144,7 @@ Deno.test("recap shows nested decisions once and commits their result at Apply",
 		assert(applied.length === 2);
 		const steps = puzzle.recapSteps(history);
 		assert(steps.map(s => s.heading).join(",") ===
-			"Move 0.1,Move 0.1.1,Apply moves,Apply moves,Move 3");
+			"Move 1.1,Move 1.1.1,Apply moves,Apply moves,Move 3");
 		assert(steps[2].message.includes("outer supposition") && !steps[2].failure);
 		assert(steps[3].message === "Applied moves 1–2.");
 		assert(steps[3].clock === applied[1] && steps[3].domains === applied[1].domains &&

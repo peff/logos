@@ -2046,9 +2046,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const steps = [], bases = [];
 		let number = 0;
 		// Each nested entry records its parent's position. Anchor the
-		// outermost supposition at the last main-board move.
+		// outermost supposition at the upcoming main-board move.
 		const trialHeading = position => "Move " +
-			[number, ...bases.slice(1).map(base => base.position), position].join(".");
+			[number + 1, ...bases.slice(1).map(base => base.position), position].join(".");
 		for (const [index, event] of history.events.entries()) {
 			if (event.type === "move") {
 				const success = this.recapMoveSucceeded(event);
