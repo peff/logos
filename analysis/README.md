@@ -22,6 +22,12 @@ up to two placements already available at that point. The arrows always
 follow the recorded moves. The detailed command-line report includes the
 shorter sequence used to verify the shortcut.
 
+The timer follows the recorded game clock at each step. New exports
+include `timerElapsed` in milliseconds on the initial position and each
+event, with `null` for the Zen infinity display. Older exports only have
+`elapsed`, the time since recording started including pauses. The replay
+uses that approximation for those files.
+
 The replay uses the current game's recorded positions. It skips failed
 clicks and hints. Clue highlights show possible deductions, and dimming
 reflects which clues are exhausted because manual dismissals aren't

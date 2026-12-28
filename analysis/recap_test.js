@@ -314,6 +314,53 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 	}
 });
 
+Deno.test("recap follows the recorded clock across pauses, Suppose and Zen", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	const now = Date.now;
+	let time = 100000;
+	Date.now = () => time;
+	try {
+		puzzle.newGame(0x4b71b5ed);
+		time += 2000;
+		play(puzzle, "II@1");
+		puzzle.togglePause();
+		time += 60000;
+		puzzle.togglePause();
+		puzzle.enterSuppose();
+		time += 3000;
+		play(puzzle, "2@1");
+		puzzle.backOutSuppose();
+		puzzle.applyPracticeMode(true);
+		time += 2000;
+		play(puzzle, "2@1");
+		const history = puzzle.moveHistorySnapshot();
+		const steps = puzzle.recapSteps(history);
+		assert(steps[1].event.elapsed === 65000 && steps[1].event.timerElapsed === 5000);
+		assert(steps.at(-1).event.timerElapsed === null);
+		puzzle.gameOver = true;
+		puzzle.showAnalysis();
+		const button = puzzle.analysis.querySelector(".analysis-recap").querySelector(".recap-all");
+		puzzle.openRecap(history.initial, steps, 0, button);
+		assert(puzzle.timerText.textContent === "0:00");
+		puzzle.moveProof(1);
+		assert(puzzle.timerText.textContent === "0:02");
+		puzzle.moveProof(1);
+		assert(puzzle.timerText.textContent === "0:05");
+		puzzle.moveProof(2);
+		assert(puzzle.timer.classList.contains("zen"));
+		puzzle.moveProof(-1);
+		assert(!puzzle.timer.classList.contains("zen") && puzzle.timerText.textContent === "0:05");
+		puzzle.closeProof();
+		assert(puzzle.timer.classList.contains("zen"));
+		assert(puzzle.timerTimeout === null && puzzle.timerElapsed === 5000);
+		puzzle.closeAnalysis();
+	} finally {
+		Date.now = now;
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("loading a completed history replaces the current solo puzzle in analysis", async function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
@@ -372,6 +419,21 @@ Deno.test("loading a completed history replaces the current solo puzzle in analy
 			viewer.moveProof(1);
 		}
 		viewer.closeProof();
+		assert(viewer.timerText.textContent === "—");
+
+		// Older exports only have wall-clock offsets.
+		delete history.initial.timerElapsed;
+		for (const [i, event] of history.events.entries()) {
+			delete event.timerElapsed;
+			event.elapsed = (i + 1) * 2000;
+		}
+		await load(history);
+		list.children[0].onclick();
+		assert(viewer.timerText.textContent === "1:20" && viewer.timer.title.includes("pauses"));
+		viewer.moveProof(-1);
+		assert(viewer.timerText.textContent === "1:18");
+		viewer.closeProof();
+		assert(viewer.timerText.textContent === "—" && viewer.timerTimeout === null);
 		viewer.closeAnalysis();
 	} finally {
 		for (const game of [puzzle, viewer]) {

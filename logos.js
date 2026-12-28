@@ -1862,8 +1862,19 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	/* A local diagnostic transcript, separate from scores and saved positions.
 	 * Keep snapshots so automatic consequences need not be reconstructed. */
 	this.startMoveRecording = function() {
-		this.moveRecording = { version: 1, initial: this.positionSnapshot(), events: [] };
+		const initial = this.positionSnapshot();
+		// A recording can start partway through a restored puzzle.
 		this.moveRecordingStarted = Date.now();
+		initial.timerElapsed = this.recordedTime(this.moveRecordingStarted);
+		this.moveRecording = { version: 1, initial, events: [] };
+	}
+
+	// Unlike elapsed wall time, the game clock skips pauses and may
+	// freeze at a loss. A null time denotes the Zen infinity display.
+	this.recordedTime = function(now) {
+		if (this.practiceMode && !this.timer.classList.contains("lost"))
+			return null;
+		return this.timerTimeout === null ? this.timerElapsed : now - this.timerStarted;
 	}
 
 	this.recordMoveEvent = function(type, details = {}) {
@@ -1872,8 +1883,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var depth = 0;
 		for (var state = this.suppose; state; state = state.parent)
 			depth++;
+		const now = Date.now();
 		this.moveRecording.events.push({ type, ...details,
-			elapsed: Date.now() - this.moveRecordingStarted, depth,
+			elapsed: now - this.moveRecordingStarted, timerElapsed: this.recordedTime(now), depth,
 			...(this.suppose ? { position: this.suppose.position,
 				domains: copyDomains(this.suppose.domains) } : {
 				domains: domainsFromSlots(this), placements: proofPlacementsFromSlots(this),
@@ -2010,7 +2022,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			applyMove(domains, this.rows[row].slots[column], symbol, false, this.rows);
 			selections.push({ row, symbol, column, explicit: !clue });
 			return { row, symbol, column, placement: true, message,
-				heading: step.heading, hypothetical: true, clues: clue ? [clue] : [],
+				heading: step.heading, hypothetical: true, clock: before, clues: clue ? [clue] : [],
 				chalkBase: before.domains, chalkBasePlacements: before.placements,
 				chalkSelections: selections.slice(), domains: copyDomains(domains) };
 		};
@@ -2084,9 +2096,23 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.openRecap = function(initial, steps, position, button) {
 		this.closeAnalysis();
 		this.proof = { recap: button, steps, position, base: initial.domains,
-			basePlacements: initial.placements };
+			basePlacements: initial.placements, initial,
+			savedTimer: { text: this.timerText.textContent, title: this.timer.title,
+				zen: this.timer.classList.contains("zen") } };
 		this.openProofDisplay();
 		this.proofControls.querySelector(".recap-return").focus();
+	}
+
+	// Only change the display. Stepping through a recap never runs the timer.
+	this.showRecapTime = function(record) {
+		const legacy = record.timerElapsed === undefined;
+		const time = legacy ? record.elapsed ?? 0 : record.timerElapsed;
+		this.timer.classList[time === null ? "add" : "remove"]("zen");
+		this.timerText.textContent = Number.isFinite(time) ? formatTime(time) : "—";
+		this.timer.title = legacy ? "Time since recording started, including pauses" :
+			time === null ? "Zen mode" : "Recorded game time";
+		this.timer.setAttribute("aria-label", this.timer.title +
+			(time === null ? "" : " " + this.timerText.textContent));
 	}
 
 	this.openAnalysis = function() {
@@ -2821,6 +2847,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.explainButton.classList.remove("active");
 		this.explainButton.setAttribute("aria-pressed", "false");
 		if (proof.recap) {
+			this.timerText.textContent = proof.savedTimer.text;
+			this.timer.classList[proof.savedTimer.zen ? "add" : "remove"]("zen");
+			this.timer.title = proof.savedTimer.title;
+			this.timer.setAttribute("aria-label", this.timer.title);
 			for (const clue of this.clues)
 				if (clue.display)
 					checkClueDisplay(clue);
@@ -2896,6 +2926,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				this.clues[i].display.classList.remove("proof-current");
 
 		var position = this.proof.position;
+		if (this.proof.recap) {
+			const current = this.proof.steps[position - 1];
+			this.showRecapTime(current ? current.clock || current.event : this.proof.initial);
+		}
 		var positionElem = this.proofControls.querySelector(
 			".proof-position");
 		var deductionElem = this.proofControls.querySelector(
