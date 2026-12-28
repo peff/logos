@@ -16,6 +16,7 @@ export async function loadGame() {
 	return new Function("document", source + `\nreturn {
 		puzzleGeneratorVersion, parseSeed, formatSeed, defaultSymbols,
 		puzzleFromSeed, measureDifficulty, difficultyRating,
+		positionContradiction, mapProofSymbols,
 		difficultyOpportunities, nextHintStep, buildHintSteps, clueSlots, proofMessageText,
 		drainForcedProofSteps, extremeClueIndices, measureExtremeDifficulty,
 		copyDomains, difficultyPlacements, applyMove, propagatePencilRow, cluePairTuples

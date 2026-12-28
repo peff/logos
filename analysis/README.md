@@ -66,9 +66,10 @@ Use `--moments` for a preview of the player-facing recap. Each game gets
 a seed and difficulty heading, followed by up to three short captions in
 move order. **Clever move** marks a deduction supported by the play,
 including a discovery carried back from Suppose. **Missed opportunity**
-marks an earlier placement or shorter route. **Puzzle highlight** describes
-the opening or a stretch of available placements. Multiple moments can
-share a label. Replay headings show the category at the start of a
+marks an earlier placement, a shorter route or a contradiction followed
+by further exploration. **Puzzle highlight** describes a feature of the
+puzzle, such as a narrow opening. Multiple moments
+can share a label. Replay headings show the category at the start of a
 highlight and on each move explained by combined clues, including when
 stepping through from an earlier move. The default report retains tile
 and column details.
@@ -83,10 +84,10 @@ the same kind can both appear.
 
 The analysis looks for clever moves within Suppose, including
 nested and abandoned branches, using the tentative board at each step.
-It skips the assumptions themselves and the automatic move after Reject.
-When the player applies moves, the recap links to the original deduction
-inside Suppose. Puzzle highlights and missed opportunities use the main
-board. A game with no qualifying moments gets just the heading.
+It skips the assumptions themselves and the automatic move after Reject
+when looking for deductions. When the player applies moves, the recap
+links to the original deduction inside Suppose. A game with no qualifying
+moments gets just the heading.
 
 Move numbers count real board moves from 1. Position #0 is the starting
 board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
@@ -153,6 +154,11 @@ play isn't supported yet.
   follows direct placements from the same starting board, expanding at
   most 128 positions per run. It may miss alternatives. A placement-only
   finish on its own gets a caption only at the first placement.
+* Check each uninterrupted stretch of Suppose for the first impossible
+  row or clue. Stop looking for clever deductions at that point. If at
+  least eight more moves follow in that stretch, link to the contradiction
+  and highlight the row or clue. Rewinds and changes of depth break the
+  count. The analysis makes no inference about when the player noticed.
 * For a top-level Suppose left without applying or rejecting, the tool checks
   whether a suffix was repeated immediately on the board. Each repeated move
   must be justified there independently. Immediate confirmation of the

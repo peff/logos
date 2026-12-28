@@ -103,16 +103,16 @@ globalThis.LogosRecap = function(game) {
 				break;
 			case "suppose-enter":
 				rejected = false;
-				stack.push({ start: states.length - 1, depth: stack.length + 1,
+				stack.push({ base: e, start: states.length - 1, depth: stack.length + 1,
 					steps: [], outcome: "left", position: 0 });
 				break;
 			case "suppose-move":
 				// Start a new stretch after nesting or rewinding. Neither the
 				// assumption nor the automatic result of Reject is a deduction.
-				if (e.position > 1 && !rejected && branch.steps[branch.position - 1]) {
+				if (!rejected && (e.position === 1 || branch.steps[branch.position - 1])) {
 					if (!trial) {
 						const prefix = [states.length, ...stack.slice(0, -1).map(b => b.position)].join(".");
-						trial = { prefix, states: [branch.steps[branch.position - 1]] };
+						trial = { prefix, states: [e.position === 1 ? branch.base : branch.steps[branch.position - 1]] };
 						trials.push(trial);
 					}
 					trial.states.push(e);
@@ -565,6 +565,8 @@ globalThis.LogosRecap = function(game) {
 			let reservedThrough = 0;
 			for (let i = 1; i < states.length; i++) {
 				const move = states[i], before = states[i - 1].domains;
+				if (trial && move.position === 1)
+					continue;
 				const { options } = positions[i - 1];
 				const reason = options.find(o => holds(o.after, move));
 				if (reason)
@@ -698,10 +700,31 @@ globalThis.LogosRecap = function(game) {
 
 		const indirect = deductions(states, positions, rejected, add);
 		for (const trial of trials) {
-			const options = trial.states.slice(0, -1).map(s => ({
+			// Once a clue or row is impossible we can point to the
+			// contradiction without knowing the answer. Don't attribute
+			// further deductions to an inconsistent board.
+			const steps = trial.states;
+			let end = steps.length;
+			for (const [i, step] of steps.entries()) {
+				const conflict = game.positionContradiction(puzzle, step.domains, clues, { replay: true });
+				if (!conflict)
+					continue;
+				end = i;
+				const extra = steps.length - i - 1;
+				if (i && extra >= 8) {
+					candidates.push({ score: 95, move: i, trial,
+						kind: "early contradiction", facts: { conflict, extra },
+						detail: game.mapProofSymbols(conflict.message, tile) +
+							" " + extra + " more moves in Suppose" });
+				}
+				break;
+			}
+			if (end < 2)
+				continue;
+			const options = steps.slice(0, end - 1).map(s => ({
 				options: [...observations(clues, s.domains, true)],
 			}));
-			deductions(trial.states, options, new Set(), (score, move, kind, detail, facts) =>
+			deductions(steps.slice(0, end), options, new Set(), (score, move, kind, detail, facts) =>
 				candidates.push({ score, move, kind, detail, facts, trial }), trial);
 		}
 
@@ -816,6 +839,13 @@ globalThis.LogosRecap = function(game) {
 
 	function caption({ move, kind, facts }, states, symbol) {
 		switch (kind) {
+		case "early contradiction": {
+			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
+			const what = facts.conflict.clue ? "A clue" : "A row";
+			return { category: "Missed opportunity", start: move, end: move,
+				explain: facts.conflict, text: what + " was already impossible here. " +
+					facts.extra + " more moves followed in Suppose.", reasons: [reason] };
+		}
 		case "reserved columns": {
 			const names = list(facts.tiles.map(symbol));
 			return { category: "Clever move", start: move, end: facts.end,

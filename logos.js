@@ -1959,6 +1959,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const history = this.moveHistorySnapshot();
 		const events = history.events.filter(e => e.type !== "move" || this.recapMoveSucceeded(e));
 		const engine = globalThis.LogosRecap({ defaultSymbols, difficultyOpportunities,
+			positionContradiction, mapProofSymbols,
 			copyDomains, propagatePencilRow, applyMove, difficultyPlacements, clueSlots, cluePairTuples });
 		let report, moments = [];
 		if (!history.events.some(e => e.type === "reveal-clue")) {
@@ -1993,6 +1994,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					const step = steps.find(s => s.event === move);
 					step.category = moment.category;
 					step.clues = explanation.clues;
+					if (explanation.conflictRow !== undefined)
+						step.conflictRow = explanation.conflictRow;
 					if (moment.reasons)
 						step.message = moment.reasons[i];
 					else
@@ -2941,11 +2944,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			for (const clue of this.clues)
 				if (clue.display)
 					checkClueDisplay(clue);
-			for (const row of this.rows)
+			for (const row of this.rows) {
+				row.elem.classList.remove("pencil-conflict");
 				for (const slot of row.slots) {
 					renderTileSymbol(slot.singleElem, slot.symbol());
 					slot.displaySingle();
 				}
+			}
 			this.explainButton.disabled = true;
 			this.toggleModal(this.analysis, this.optionsButton, "Close");
 			proof.recap.focus();
@@ -6837,11 +6842,13 @@ function proofSymbolReference(puzzle, row, symbol) {
 	return "\ue000" + row + ":" + symbol + "\ue001";
 }
 
+function mapProofSymbols(message, render) {
+	return message.replace(/\ue000(\d+):(\d+)\ue001/g, (match, row, symbol) =>
+		render({ row: Number(row), symbol: Number(symbol) }));
+}
+
 function proofMessageText(puzzle, message) {
-	return message.replace(/\ue000(\d+):(\d+)\ue001/g,
-		function(match, row, symbol) {
-			return tileSymbolLabel(puzzle.rows[row].slots[0].symbols[symbol]);
-		});
+	return mapProofSymbols(message, m => tileSymbolLabel(puzzle.rows[m.row].slots[0].symbols[m.symbol]));
 }
 
 function renderProofMessage(puzzle, elem, message, qed, contradicts) {
@@ -7627,7 +7634,7 @@ function buildHintSteps(puzzle, first, base, basePlacements, firstLemma) {
 /* Describe an inconsistent position without assigning blame to any one
  * assumption. Check rows before clues: a clue cannot explain a domain which
  * was already empty when it was given the position. */
-function positionContradiction(puzzle, domains, clues = puzzle.clues) {
+function positionContradiction(puzzle, domains, clues = puzzle.clues, { replay = false } = {}) {
 	for (var row = 0; row < domains.length; row++) {
 		var values = domains[row], size = values.length;
 		var conflict = message => ({ clues: [], conflictRow: row,
@@ -7647,7 +7654,8 @@ function positionContradiction(puzzle, domains, clues = puzzle.clues) {
 			var col = singleBitIndex(values[symbol]);
 			if (col === null) continue;
 			var slot = puzzle.rows[row].slots[col];
-			var displayed = slot.single ? slot.value : values.findIndex(bits => bits == (1 << col));
+			/* During a recap the slots hold the completed solution. */
+			var displayed = !replay && slot.single ? slot.value : values.findIndex(bits => bits == (1 << col));
 			if (displayed != symbol)
 				return missing(symbol);
 		}

@@ -281,6 +281,78 @@ Deno.test("a placement opens three distinct clues for three different tiles", fu
 	}
 });
 
+Deno.test("recap gives a contradiction room for follow-up moves and links to its first appearance", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xf7c64a54);
+	try {
+		puzzle.enterSuppose();
+		play(puzzle, "IV!6");
+		puzzle.enterSuppose();
+		// II must sit between two other tiles. Putting it at the edge
+		// contradicts that clue, independently of the subsequent moves.
+		play(puzzle, "II@1 ÷!1 +!2 +!6 √!1 √!6 ⬠!1 ⬠!6");
+		const find = () => moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "early contradiction");
+		assert(!find());
+		play(puzzle, "B!1");
+		const moment = find();
+		assert(moment.start === "1.1.1" && moment.text.includes("8 more moves"));
+		assert(moment.reasons[0].includes("II cannot fit between"));
+		puzzle.backOutSuppose();
+		puzzle.backOutSuppose();
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[0].onclick();
+		const step = puzzle.proof.steps[puzzle.proof.position - 1];
+		assert(step.category === "Missed opportunity" && step.heading === "Move 1.1.1");
+		assert(step.clues.length === 1 && step.clues[0].display.classList.contains("proof-current"));
+		assert(Logos.proofMessageText(puzzle, step.message) === moment.reasons[0]);
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("a row contradiction highlights the original position and clears on exit", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x4b71b5ed);
+	try {
+		puzzle.enterSuppose();
+		// B, D and E compete for just two columns. No tile has
+		// disappeared and every column still has candidates.
+		play(puzzle, "B!1 B!2 B!5 B!6 D!1 D!2 D!5 D!6 E!1 E!2 E!5 E!6");
+		play(puzzle, "□!2 □!6 ○!6 ○!2 −!6 ÷!1 x!1 x!2");
+		puzzle.backOutSuppose();
+		const moment = moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "early contradiction");
+		assert(moment.start === "1.12" && moment.explain.conflictRow === 1);
+		assert(moment.reasons[0].includes("B, D, and E"));
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		const button = panel.querySelector(".recap-moments").children.find(b =>
+			b.children[0].textContent === "Missed opportunity");
+		button.onclick();
+		assert(puzzle.proof.position === 12);
+		assert(puzzle.rows[1].elem.classList.contains("pencil-conflict"));
+		puzzle.closeProof();
+		assert(!puzzle.rows[1].elem.classList.contains("pencil-conflict"));
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
 	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
 	const states = [before, before, before, {
