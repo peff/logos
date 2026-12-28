@@ -106,6 +106,10 @@ play isn't supported yet.
   both clues. Describe the choice spatially when possible. For a triple,
   check that the distance from one tile explains the full restriction.
   Only list column numbers when there are two alternatives.
+* Two or three tiles in a row may have only that many columns between
+  them. Look for at least two consecutive discards of other tiles from
+  those columns. Keep ordinary pairs in the detailed report. Only show
+  a triple in the recap when the other side of the row is also a triple.
 * [Synthesized clues](#synthesized-clues) can explain a move that requires
   at least five parallel rounds of ordinary deductions, or remains out of
   reach when those deductions stop. Each round uses the board at its start

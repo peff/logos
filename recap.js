@@ -309,6 +309,7 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	const columns = mask => [1, 2, 3, 4, 5, 6].filter(n => mask & (1 << (n - 1)));
+	const list = items => items.slice(0, -1).join(", ") + " and " + items.at(-1);
 
 	// Describe a triple by just two of its tiles only if their distance
 	// accounts for the whole restriction without help from the third.
@@ -359,6 +360,39 @@ globalThis.LogosRecap = function(game) {
 				if ((a.mask & b.mask) === (1 << move.column))
 					return { clues: [a.clue, b.clue], masks: [a.mask, b.mask],
 						relations: [a.relation, b.relation] };
+	}
+
+	// Two or three tiles can reserve as many columns between them.
+	// Require a run of eliminations and keep the smallest explanation.
+	function reservedColumns(states, start) {
+		const move = states[start], row = states[start - 1].domains[move.row];
+		const free = row.flatMap((bits, symbol) =>
+			symbol !== move.symbol && (bits & (bits - 1)) ? [symbol] : []);
+		for (const size of [2, 3]) {
+			for (let set = 1; set < (1 << free.length); set++) {
+				const group = free.filter((_, i) => set & (1 << i));
+				if (group.length !== size)
+					continue;
+				const mask = group.reduce((bits, s) => bits | row[s], 0);
+				if (!(mask & (1 << move.column)) || columns(mask).length !== size)
+					continue;
+				// Don't pad a pair with a third symbol to explain a triple.
+				if (size === 3 && group.some((s, i) => group.slice(i + 1).some(t =>
+				    columns(row[s] | row[t]).length === 2)))
+					continue;
+				let end = start;
+				while (end + 1 < states.length) {
+					const next = states[end + 1];
+					if (next.row !== move.row || !discard(next) ||
+					    group.includes(next.symbol) || !(mask & (1 << next.column)))
+						break;
+					end++;
+				}
+				if (end > start)
+					return { end, mask, remaining: free.length + 1 - size,
+						tiles: group.map(symbol => ({ row: move.row, symbol })) };
+			}
+		}
 	}
 
 	// A sliding triple can occupy a column even when we don't know
@@ -508,6 +542,7 @@ globalThis.LogosRecap = function(game) {
 
 		function deductions(states, positions, rejected, add, trial) {
 			const indirect = [], collisions = [];
+			let reservedThrough = 0;
 			for (let i = 1; i < states.length; i++) {
 				const move = states[i], before = states[i - 1].domains;
 				const { options } = positions[i - 1];
@@ -517,6 +552,16 @@ globalThis.LogosRecap = function(game) {
 				if (reason || rejected.has(i) || move.replay)
 					continue;
 				indirect.push(i);
+				if (discard(move) && i > reservedThrough) {
+					const group = reservedColumns(states, i);
+					if (group) {
+						reservedThrough = group.end;
+						// Either side of the split can reveal an ordinary pair.
+						const pair = group.tiles.length === 2 || group.remaining <= 2;
+						add(pair ? 50 : 79, i, "reserved columns",
+							group.tiles.map(tile).join(", ") + " in " + columns(group.mask).join(", "), group);
+					}
+				}
 				if (!discard(move)) {
 					const match = intersection(puzzle, before, options, move);
 					if (match)
@@ -741,6 +786,12 @@ globalThis.LogosRecap = function(game) {
 
 	function caption({ move, kind, facts }, states, symbol) {
 		switch (kind) {
+		case "reserved columns": {
+			const names = list(facts.tiles.map(symbol));
+			return { category: "Clever move", start: move, end: facts.end,
+				explain: { clues: [] }, text: "Columns " + list(columns(facts.mask)) +
+					" are reserved for " + names + "." };
+		}
 		case "intersection": {
 			const step = states[move], name = symbol(step);
 			const choices = columns(facts.masks[0]);

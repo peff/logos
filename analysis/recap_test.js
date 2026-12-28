@@ -238,7 +238,7 @@ Deno.test("recap explains the smaller choice before applying the other clue", fu
 	}
 });
 
-Deno.test("recap explains a placement at the intersection of two clues", function() {
+Deno.test("recap finds intersecting clues but leaves a pair in the detailed report", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xf7c64a54);
 	try {
@@ -255,6 +255,9 @@ Deno.test("recap explains a placement at the intersection of two clues", functio
 			"Only one of those positions can be next to +.");
 		const [a, b] = cross.explain.masks;
 		assert(a !== 8 && b !== 8 && (a & b) === 8);
+		const pair = report.candidates.find(c => c.kind === "reserved columns");
+		assert(pair.move === 53 && pair.facts.end === 58);
+		assert(!moments(report).some(m => m.kind === "reserved columns"));
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
