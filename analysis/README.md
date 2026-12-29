@@ -161,7 +161,11 @@ play isn't supported yet.
   the player's reasoning. Ordinary moves leave the clues unhighlighted
   when the proof uses more than three clues.
 * For placements, check whether both candidates in a slot imply the
-  move using the same clue.
+  move using the same clue. For discards, look for a slot one or two
+  columns away with just two candidates, including the discarded tile.
+  If placing the other candidate forces a third tile into the disputed
+  slot, the discard follows either way. Check pairs and triples in both
+  directions, optionally followed by a same-column clue.
 * Two clues can narrow the same tile to different sets of columns. When
   the player places it in the only column common to both sets, highlight
   both clues. Describe the choice spatially when possible. For a triple,

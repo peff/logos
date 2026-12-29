@@ -81,7 +81,57 @@ globalThis.LogosRecap = function(game) {
 						.some(m => m.row === target.row && m.symbol === target.symbol &&
 							m.after === (1 << target.column))));
 				if (clue)
-					return { row, column, symbols, clue, placement: target };
+					return { row, column, symbols, clues: [clue], placement: target };
+			}
+		}
+	}
+
+	// A slot holds C or D. If putting C there forces F into the
+	// disputed slot, D can't go there either way. F may be part of
+	// the sequence itself or share a column with one of its tiles.
+	function eitherWayDiscard(puzzle, domains, move) {
+		const { row, column, symbol } = move;
+		const bit = 1 << column;
+		const replaces = slot => slot.row === puzzle.rows[row] && slot.value !== symbol &&
+			(domains[row][slot.value] & bit);
+		for (const source of domains[row].keys()) {
+			const sourceBit = 1 << source;
+			if (source === column || Math.abs(source - column) > 2 || !(domains[row][symbol] & sourceBit))
+				continue;
+			const alternatives = domains[row].flatMap((bits, i) =>
+				i !== symbol && (bits & sourceBit) ? [i] : []);
+			if (alternatives.length !== 1)
+				continue;
+			const other = alternatives[0];
+			const choice = { row, column: source, symbols: [symbol, other] };
+			for (const first of puzzle.clues) {
+				if (!["Adjacent2Clue", "Adjacent3Clue"].includes(first.constructor.name))
+					continue;
+				const slots = game.clueSlots(first);
+				if (!slots.some(s => s.row === puzzle.rows[row] && s.value === other))
+					continue;
+				// Let the clue test both orientations against all three
+				// tiles. Don't bring in unrelated row deductions.
+				const trial = game.copyDomains(domains);
+				trial[row][other] = sourceBit;
+				trial[row][symbol] &= ~sourceBit;
+				first.constrain(trial, (1 << domains.length) - 1);
+				for (const slot of slots) {
+					const pivot = { row: puzzle.rows.indexOf(slot.row), symbol: slot.value };
+					if (trial[pivot.row][pivot.symbol] !== bit || domains[pivot.row][pivot.symbol] === bit)
+						continue;
+					if (replaces(slot))
+						return { ...choice, forced: pivot, clues: [first] };
+					for (const second of puzzle.clues) {
+						if (second.constructor.name !== "ColumnClue")
+							continue;
+						const pair = game.clueSlots(second);
+						const match = pair.includes(slot) && pair.find(replaces);
+						if (match && match.value !== other)
+							return { ...choice, pivot, forced: { row, symbol: match.value },
+								clues: [first, second] };
+					}
+				}
 			}
 		}
 	}
@@ -1098,11 +1148,13 @@ globalThis.LogosRecap = function(game) {
 							break;
 					}
 				}
+				if (!cases && discard(move))
+					cases = eitherWayDiscard(puzzle, before, move);
 				const pair = discard(move) && collision(puzzle, before, move);
 				// A tentative board may be inconsistent. Use local explanations
 				// there, since following arbitrary clues can hit a contradiction.
 				const path = pair?.clues || (!cases && !trial && proof(clues, before, move));
-				const support = cases ? [cases.clue] : path;
+				const support = cases?.clues || path;
 				// A partial proof can be misleading. Keep long routes in
 				// the analysis report without lighting up the whole board.
 				highlights.set(move, support?.length <= 3 ? support : []);
@@ -1119,7 +1171,7 @@ globalThis.LogosRecap = function(game) {
 					continue;
 				const score = cases ? 75 : path ? 25 : 40;
 				const detail = cases ? cases.symbols.map(symbol => label({ ...cases, symbol })).join(" or ") +
-					" with " + evidence([cases.clue]) : path ? evidence(path) : "no single-clue chain found";
+					" with " + evidence(support) : path ? evidence(path) : "no single-clue chain found";
 				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
 					detail + " (" + options.length + " other deductions)", cases);
 			}
@@ -1544,11 +1596,19 @@ globalThis.LogosRecap = function(game) {
 		}
 		case "either way": {
 			const [a, b] = facts.symbols.map(s => symbol({ row: facts.row, symbol: s }));
+			if (facts.forced) {
+				const forced = (facts.pivot ? symbol(facts.pivot) + " and " : "") + symbol(facts.forced);
+				const text = "Column " + (facts.column + 1) + " holds " + a + " or " + b +
+					". If it's " + b + ", " + forced +
+					" must go in column " + (states[move].column + 1) + ", ruling out " + a + " either way.";
+				return { category: "Clever move", start: move, end: move, text,
+					explain: facts, reasons: [text] };
+			}
 			const { placement } = facts;
 			const text = "Whether " + a + " or " + b + " goes in column " + (facts.column + 1) +
 				", " + symbol(placement) + " must go in column " + (placement.column + 1) + ".";
 			return { category: "Clever move", start: move, end: move, text,
-				explain: { placement, clues: [facts.clue] },
+				explain: facts,
 				reasons: discard(states[move]) ? undefined : [text] };
 		}
 		case "available earlier": {
@@ -1704,7 +1764,8 @@ globalThis.LogosRecap = function(game) {
 			(facts.column % 2 ? " in an even column" : " in an odd column");
 		case "decisive assumption": return tile(first) + " as a supposition";
 		case "alternative": return tile(facts.placement) + " avoids Suppose";
-		case "either way": return tile(facts.placement) + " either way";
+		case "either way": return facts.forced ? "Rule out " + tile(first) + " either way" :
+			tile(facts.placement) + " either way";
 		}
 		return tile(first) + " in column " + (first.column + 1);
 	}

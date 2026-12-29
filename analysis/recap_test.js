@@ -47,15 +47,16 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 
 		// Repeating the last three tentative moves on the main board
 		// does not make the abandoned assumption a clever move.
-		const selected = moments(report);
-		assert(selected.length === 3);
+		const selected = moments(report, undefined, 6);
+		assert(selected.length === 4);
 		assert(selected[0].start === 13 && selected[0].end === 14);
 		assert(selected[0].combined.rounds === Infinity && selected[0].text.includes("between III and V"));
 		assert(selected[1].start === 24 && selected[1].end === 24);
 		assert(selected[1].text === "Whether + or = goes in column 6, V must go in column 5.");
-		assert(selected[2].start === 82 && selected[2].end === 82);
-		assert(selected[2].kind === "available earlier");
-		assert(selected[2].text === "Discarding = from column 4 was already possible after move 40.");
+		assert(selected[2].start === 62 && selected[2].text.includes("○ and x"));
+		assert(selected[3].start === 82 && selected[3].end === 82);
+		assert(selected[3].kind === "available earlier");
+		assert(selected[3].text === "Discarding = from column 4 was already possible after move 40.");
 
 		// The panel is experimental and only available once actually solved.
 		puzzle.postGameRecaps = true;
@@ -72,11 +73,11 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(panel.querySelector(".recap-details").innerHTML === "Extreme " + skulls + " · a54643f4");
 		const list = panel.querySelector(".recap-moments");
 		const buttons = list.querySelectorAll(".detail");
-		assert(!panel.hidden && buttons.length === 3);
+		assert(!panel.hidden && buttons.length === 4);
 		const headings = list.querySelectorAll(".kind");
 		assert(headings.length === 2 && headings[0].textContent === "Clever moves");
 		assert(headings[1].textContent === "Missed chance");
-		assert(list.children[0].querySelectorAll(".detail").length === 2);
+		assert(list.children[0].querySelectorAll(".detail").length === 3);
 		buttons[0].onclick();
 		assert(puzzle.proof.position === 13);
 		for (const step of puzzle.proof.steps.slice(12, 14)) {
@@ -92,7 +93,7 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		puzzle.moveProof(-1);
 		assert(currentStep(puzzle).category !== "Clever move");
 		puzzle.closeProof();
-		buttons[2].onclick();
+		buttons[3].onclick();
 		assert(puzzle.analysis.hidden && heading.textContent === "Missed chance · 82");
 		assert(puzzle.proof.steps.every(s => !s.heading.startsWith("Move 82.")));
 		assert(currentStep(puzzle).event.action === "remove");
@@ -629,6 +630,11 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 			▽!1 =!2 =!3 ⚂!2 ⚂!1 V!1 C!6 C!1 VI!1
 		`);
 		const selected = () => moments(recap(puzzle.moveHistorySnapshot()));
+		// The ends of 4–I–E are two apart. E shares a column with 3.
+		const report = recap(puzzle.moveHistorySnapshot());
+		const ends = report.candidates.find(c => c.kind === "either way" && c.move === 54);
+		assert(ends.facts.column === 2 && ends.facts.forced.symbol === 2);
+		assert(ends.facts.clues.length === 2);
 		assert(!selected().some(m => m.kind === "missed intersection"));
 		play(puzzle, `
 			VI!2 △!5 △!2 ⚄!1 ⬠!1 ⚄!6 ⬠!2 ⬠!3 ⚄!4 ⚄!5 ◇!4 ▽!4 ▽!2 ▽!3 III!6 III!4 III!3
@@ -772,7 +778,7 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 		assert(alternative.text === "Placing A would have avoided Suppose.");
 		assert(alternative.reasons[0] === "A is left of B. Since F is next to B, A must also be left of F.");
 		assert(alternative.explain.placement.column === 2);
-		const forks = moments(report).filter(m => m.kind === "decisive assumption");
+		const forks = moments(report, undefined, 6).filter(m => m.kind === "decisive assumption");
 		assert(forks.length === 1 && forks[0].start === "53.1");
 		assert(forks[0].category === "Clever move");
 		assert(forks[0].reasons[0] === "Suppose B goes here. " +
@@ -1017,7 +1023,10 @@ Deno.test("recap finds an essential clue even when other clues offer discards", 
 			1!4 1!6 1!2 E!1 +!6 +!5 E!6 D!5 =!5 2!6 6@6
 		`);
 		const report = recap(puzzle.moveHistorySnapshot());
-		const [moment] = moments(report);
+		const [either, moment] = moments(report);
+		assert(either.kind === "either way" && either.start === 54);
+		assert(either.text.includes("⚂ and F must go in column 5"));
+		assert(report.highlights.get(report.states[54]).length === 2);
 		// Don't light up a long proof, or just its first few clues.
 		assert(report.highlights.get(report.states[9]).length === 0);
 		assert(report.highlights.get(report.states[32]).length === 2);
@@ -1025,6 +1034,17 @@ Deno.test("recap finds an essential clue even when other clues offer discards", 
 		assert(moment.category === "Bottleneck" && moment.text.includes("Other clues"));
 		assert(moment.explain.clues.length === 1);
 		assert(report.candidates.find(c => c.kind === moment.kind).detail.startsWith("A — = — 2"));
+
+		play(puzzle, `
+			⚄!5 □!3 1@3 3!4 F!3 III!3 E!5 ⚂@5 C!3 C!2 C!1 III@5 A!1 B!2 2!2
+			□@5 IV@4 5@2 3!1 4!1 ○@6 I!3 =!4 ⚅!6 +@3 E@2 I@2 ▽@2
+		`);
+		const panel = openHighlights(puzzle);
+		panel.querySelector(".detail").onclick();
+		const step = currentStep(puzzle);
+		assert(step.category === "Clever move" && step.clues.length === 2);
+		assert(step.message.includes("either way") && step.event.symbol === 3);
+		puzzle.closeProof();
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -1158,6 +1178,9 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 			⚄!1 ⚄!6 6!6 6!1 II!6 II!1 2!6 2!1 ▽!2 ▽!5 III!4 II!5 A!6 ⚄!5 ⚅!6
 			5!6 ⬠!6 IV!1 ⚃!6 ÷!6 ⚀!6 ⚂@5 ⚃@4 ⚀!2 ÷!2 ÷!4 ÷!5 +!4 +!2 D!3
 		`);
+		const [either] = moments(recap(puzzle.moveHistorySnapshot())).filter(m => m.kind === "either way");
+		assert(either.start === 40 && either.explain.clues.length === 1);
+		assert(either.text.includes("If it's ⚅, ⚄ must go in column 2"));
 		const find = () => moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "missed center");
 		assert(!find());
 		play(puzzle, "D!5");
@@ -1384,7 +1407,7 @@ Deno.test("distinct clever moves of the same kind can share the recap", function
 	const states = [{}, {}, {}, {}, {}];
 	const candidates = [3, 2, 4, 1].map((move, i) =>
 		({ kind: "either way", score: 90 - i, move, facts: {
-			row: 0, symbols: [0, 1], column: 0, clue: {}, placement: { row: 1, symbol: i, column: 1 },
+			row: 0, symbols: [0, 1], column: 0, clues: [{}], placement: { row: 1, symbol: i, column: 1 },
 		} }));
 	const selected = moments({ states, candidates });
 	assert(selected.map(m => m.start).join() === "2,3,4");
@@ -1426,7 +1449,8 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 			⬠!3 ⬠!6 E@5 C@4 ⚁@6 x@6 ⚄@4 ○!4 2@3 ◇@3
 		`);
 		const before = puzzle.positionSnapshot();
-		play(puzzle, "5!5 III!6 III!5 III!2 ⚀!2 √!2 I!3 IV!4 V!4 VI!4 III!4 IV!2 6!4 +!2 +!4");
+		// Leave out the clever ⚀!2 discard, which would supersede the shortcut.
+		play(puzzle, "5!5 III!6 III!5 III!2 √!2 I!3 IV!4 V!4 VI!4 III!4 IV!2 6!4 +!2 +!4");
 		const report = recap(puzzle.moveHistorySnapshot());
 		const selected = moments(report);
 		const direct = selected.find(m => m.kind === "combined clues");
@@ -1438,7 +1462,7 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		const opening = selected.find(m => m.kind === "narrow opening");
 		assert(opening.start === 82 && opening.opening.wave.round === 8 && opening.opening.finish);
 		const moment = selected.find(m => m.kind === "shortcut");
-		assert(moment.start === 91 && moment.end === 105);
+		assert(moment.start === 91 && moment.end === 104);
 		assert(moment.available.length === 2 && moment.text.includes("V and 4"));
 		for (const { row, symbol, column, clue } of moment.available)
 			assert(Logos.difficultyOpportunities({ clues: [clue] }, before.domains).some(m =>
