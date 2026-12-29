@@ -47,6 +47,10 @@ This opens the same view as **Load move history**. The fragment contains
 the entire history, so reloading shows the same game even if the file
 changes. Only local file URLs accept this option.
 
+When a discard places a tile automatically, the move description
+mentions where the discarded tile went or, failing that, what filled
+its slot. Moves with their own explanations leave out this detail.
+
 Clever moves carry their explanations on the moves themselves, including
 each discard in a sequence. A move that was available much earlier also
 carries its own note. Follow the move number to see the earlier board

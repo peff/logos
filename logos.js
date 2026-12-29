@@ -2286,8 +2286,22 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			countBits(bits) === 1 ? mask | (1 << symbol) : mask, 0));
 	}
 
+	this.recapDiscardResult = function({ row, column, symbol, domains }) {
+		// Either the tile or the slot may have only one choice left.
+		// Prefer the tile, since its new position is farther from the
+		// highlighted discard. Leave any further placements to the board.
+		const placed = singleBitIndex(domains[row][symbol]);
+		if (placed !== null)
+			return "it in column " + (placed + 1);
+		const other = domains[row].indexOf(1 << column);
+		if (other >= 0)
+			return proofSymbolReference(this, row, other);
+	}
+
 	this.recapSteps = function(history, report, moments = []) {
 		const events = globalThis.LogosRecap.replayEvents(history.events, moments);
+		const explained = new Set(moments.filter(m => m.onMove || m.category === "Clever move")
+			.flatMap(m => m.moves));
 		const steps = [], bases = [];
 		let number = 0;
 		let rejection;
@@ -2332,7 +2346,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				const trial = event.type === "suppose-move";
 				const discard = trial ? event.discard : event.action === "remove";
 				step.heading = trial ? trialHeading(event.position) : "Move " + (++number);
-				step.message = this.supposeMoveMessage({ ...event, discard }, trial && event.position === 1);
+				const assumption = trial && event.position === 1;
+				step.message = this.supposeMoveMessage({ ...event, discard }, assumption);
+				if (discard && !assumption && !explained.has(event)) {
+					const result = this.recapDiscardResult(event);
+					if (result)
+						step.message = step.message.slice(0, -1) + ", placing " + result + ".";
+				}
 				if (event === rejection)
 					step.message = "Reject assumption. " + step.message;
 				step.row = event.row;

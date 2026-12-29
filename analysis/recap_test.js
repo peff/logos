@@ -222,6 +222,30 @@ Deno.test("recap trims rewound moves unless they explain a selected moment", asy
 	}
 });
 
+Deno.test("recap names one automatic placement after a discard", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		const last = () => Logos.proofMessageText(puzzle,
+			puzzle.recapSteps(puzzle.moveHistorySnapshot()).at(-1).message);
+		play(puzzle, "2!1 2!2 2!3 2!4");
+		assert(last() === "Discard 2 from column 4.");
+		play(puzzle, "2!5");
+		assert(last() === "Discard 2 from column 5, placing it in column 6.");
+
+		// Both C and D fall into place. Mention only C.
+		play(puzzle, "A@1 E@2 B@3 F@4 C!5");
+		assert(last() === "Discard C from column 5, placing it in column 6.");
+
+		puzzle.enterSuppose();
+		play(puzzle, "⚀!1 ⚁!1 ⚂!1 ⚃!1 ⚅!1");
+		assert(last() === "Discard ⚅ from column 1, placing ⚄.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap shows Reject on the resulting move in the parent board", function() {
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame(0);
