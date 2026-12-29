@@ -203,6 +203,10 @@ play isn't supported yet.
   check both sides of a top-level assumption. Highlight the assumption
   if placements and automatic row deductions alone solve one branch and
   expose a contradiction in the other.
+* Otherwise, for a top-level branch of at least five steps at such a
+  stall, try placing a tile forced by two or three combined clues. Report
+  an alternative at the first assumption if single-clue deductions can
+  finish the puzzle after that placement but can't do so beforehand.
 * For a top-level Suppose left without applying or rejecting, the tool checks
   whether a suffix was repeated immediately on the board. Each repeated move
   must be justified there independently. Immediate confirmation of the

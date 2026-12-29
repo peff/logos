@@ -219,18 +219,23 @@ globalThis.LogosSynthesis = function(game) {
 		return geometries.get(c.kind);
 	}
 
-	function supports(c, domains, move) {
-		if (!c.vars.some(v => row(v) === move.row))
-			return false;
+	function allowedColumns(c, domains) {
 		const masks = c.vars.map(v => domains[row(v)][v % 6]);
 		const allowed = masks.map(() => 0);
 		for (const tuple of geometry(c)) {
 			if (tuple.every((bit, i) => bit & masks[i]))
 				tuple.forEach((bit, i) => allowed[i] |= bit);
 		}
+		return allowed;
+	}
+
+	function supports(c, domains, move) {
+		if (!c.vars.some(v => row(v) === move.row))
+			return false;
+		const allowed = allowedColumns(c, domains);
 		return c.vars.some((v, i) => explains(domains, move, v, allowed[i]));
 	}
 
 
-	return { catalogue, supports, explains };
+	return { catalogue, supports, explains, allowedColumns };
 };

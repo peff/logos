@@ -559,6 +559,59 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// A is left of B and F is next to B. If A and F compete for
+	// the same row, A must also be left of F. The printed order
+	// may refer to a tile in the same column as A.
+	function orderBridge(result, sources) {
+		if (result.kind !== "left")
+			return;
+		const [a, f] = result.vars;
+		if (Math.floor(a / 6) !== Math.floor(f / 6))
+			return;
+		for (const { kind, vars: [left, b] } of sources) {
+			if (kind !== "left" || b === f)
+				continue;
+			if (left !== a && !sources.some(s => s.kind === "same" &&
+			    s.vars.includes(left) && s.vars.includes(a)))
+				continue;
+			if (sources.some(s => (s.kind === "beside" || s.kind === "triple") &&
+			    s.vars.includes(b) && s.vars.includes(f) &&
+			    Math.abs(s.vars.indexOf(b) - s.vars.indexOf(f)) === 1))
+				return { row: Math.floor(b / 6), symbol: b % 6 };
+		}
+	}
+
+	// A synthesized clue can settle a tile at a stall. Require that
+	// this one placement suffice to finish without another assumption.
+	function alternative(puzzle, base) {
+		function solved(domains) {
+			for (const next of waves(puzzle, domains))
+				domains = next;
+			return game.difficultyPlacements(domains) === domains.flat().length;
+		}
+		if (solved(base))
+			return;
+		const synthesis = globalThis.LogosSynthesis(game);
+		const entries = synthesis.catalogue(puzzle);
+		// Prefer fewer clues, then a relationship within a single row.
+		const cost = e => e.sources.length * 4 + new Set(e.result.vars.map(v => Math.floor(v / 6))).size;
+		entries.sort((a, b) => cost(a) - cost(b));
+		for (const { result, sources } of entries) {
+			const masks = synthesis.allowedColumns(result, base);
+			for (const [i, v] of result.vars.entries()) {
+				const row = Math.floor(v / 6), symbol = v % 6;
+				if (masks[i] === base[row][symbol] || !Number.isInteger(Math.log2(masks[i])))
+					continue;
+				const after = game.copyDomains(base);
+				after[row][symbol] = masks[i];
+				game.propagatePencilRow(after[row]);
+				if (solved(after))
+					return { result, clues: sources.map(s => s.clue), bridge: orderBridge(result, sources),
+						placement: { row, symbol, column: Math.log2(masks[i]) } };
+			}
+		}
+	}
+
 	// Two or three tiles can reserve as many columns between them.
 	// Require a run of eliminations and keep the smallest explanation.
 	function reservedColumns(states, start) {
@@ -1167,15 +1220,21 @@ globalThis.LogosRecap = function(game) {
 			// Test the actual board whenever placements have stalled.
 			const { placed, reach } = positions[start];
 			if (reach === placed && base.flat().length - placed >= 10) {
+				const trial = { prefix: String(start + 1), states: [b.base, assumption] };
 				const placing = placementOutcome(puzzle, base, assumption, false);
 				const removing = placementOutcome(puzzle, base, assumption, true);
 				if (placing.outcome !== removing.outcome &&
 				    placing.outcome !== "stalled" && removing.outcome !== "stalled") {
-					const trial = { prefix: String(start + 1), states: [b.base, assumption] };
 					candidates.push({ score: 84, move: 1, trial, kind: "decisive assumption",
 						detail: label(assumption) + ", placing: " + placing.outcome +
 							" (" + placing.count + "), discarding: " + removing.outcome +
 							" (" + removing.count + ")" });
+				} else if (steps.length >= 5) {
+					const facts = alternative(puzzle, base);
+					if (facts) {
+						candidates.push({ score: 83, move: 1, trial, kind: "alternative", facts,
+							detail: label(facts.placement) + " via " + evidence(facts.clues) });
+					}
 				}
 			}
 			const confirmedAt = states.findIndex((s, i) => i > start && holds(s.domains, assumption));
@@ -1252,6 +1311,19 @@ globalThis.LogosRecap = function(game) {
 		case "one-clue bottleneck":
 			return { category: "Puzzle highlight", start: move, end: move, explain: facts,
 				text: "Only one clue offered a move here." };
+		case "alternative": {
+			const name = symbol(facts.placement);
+			let reason = relationText(facts.result, symbol) + ". That puts " +
+				name + " in column " + (facts.placement.column + 1) + ".";
+			if (facts.bridge) {
+				const [a, f] = facts.result.vars.map(v => symbol({ row: Math.floor(v / 6), symbol: v % 6 }));
+				const b = symbol(facts.bridge);
+				reason = a + " is left of " + b + ". Since " + f + " is next to " + b +
+					", " + a + " must also be left of " + f + ".";
+			}
+			return { category: "Missed opportunity", start: move, end: move, explain: facts,
+				text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
+		}
 		case "early contradiction": {
 			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
 			const what = facts.conflict.clue ? "A clue" : "A row";

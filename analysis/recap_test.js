@@ -389,6 +389,11 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 		const report = recap(puzzle.moveHistorySnapshot());
 		const options = Logos.difficultyOpportunities(report.puzzle, report.states[52].domains);
 		assert(options.length && options.every(o => !o.placement));
+		const [alternative] = moments(report).filter(m => m.kind === "alternative");
+		assert(alternative.start === "48.1" && alternative.explain.clues.length === 3);
+		assert(alternative.text === "Placing A would have avoided Suppose.");
+		assert(alternative.reasons[0] === "A is left of B. Since F is next to B, A must also be left of F.");
+		assert(alternative.explain.placement.column === 2);
 		const forks = moments(report).filter(m => m.kind === "decisive assumption");
 		assert(forks.length === 1 && forks[0].start === "53.1");
 		assert(forks[0].category === "Clever move");
