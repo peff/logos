@@ -2097,8 +2097,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		for (const moment of moments) {
 			if (moment.category === "Missed opportunity")
 				moment.category = "Missed chance";
-			if (moment.category === "Puzzle highlight")
-				moment.category = "Turning point";
 			const target = this.addRecapMoment(history.initial, steps, moment);
 			const jump = () => {
 				const i = steps.indexOf(target);
@@ -2209,7 +2207,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const at = moment.beforeMove ? index : index + 1;
 		const board = steps[at - 1] || initial;
 		const note = {
-			category: moment.title || moment.category, heading: move.heading,
+			category: moment.category, heading: move.heading,
 			domains: board.domains, placements: board.placements,
 			clock: board.clock || board.event || initial,
 			clues: explanation?.clues || move.clues,

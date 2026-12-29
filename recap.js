@@ -1374,7 +1374,7 @@ globalThis.LogosRecap = function(game) {
 					target + " in the only remaining " + parity + " one."] };
 		}
 		case "one-clue bottleneck":
-			return { category: "Puzzle highlight", title: "Bottleneck", beforeMove: true,
+			return { category: "Bottleneck", beforeMove: true,
 				start: move, end: move,
 				explain: facts, text: "Only one clue offered a move here." };
 		case "alternative": {
@@ -1435,7 +1435,7 @@ globalThis.LogosRecap = function(game) {
 				text, reasons: [first ? first + " " + second : text] };
 		}
 		case "narrow opening":
-			return { category: "Puzzle highlight", title: "Bottleneck", beforeMove: true,
+			return { category: "Bottleneck", beforeMove: true,
 				start: move, end: move, opening: facts,
 				text: "After " + (move - 1) + " discards, only one clue could produce the first placement." };
 		case "missed center": {
@@ -1550,9 +1550,9 @@ globalThis.LogosRecap = function(game) {
 			if (run) {
 				const { count, discards, end } = run;
 				const how = discards === 0 ? "without a break" : discards === 1 ?
-					"with one intervening discard" : "with " + discards + " intervening discards";
-				return { category: "Puzzle highlight", title: "Placement cascade", start: move, end,
-					text: count + " tiles placed " + how + "." };
+					"with only one intervening discard" : "with only " + discards + " intervening discards";
+				return { category: "Cascade", start: move, end,
+					summary: count + " tiles placed", text: count + " tiles placed " + how + "." };
 			}
 			// A hypothetical cascade is worth showing only if the
 			// placement-only finish starts with the very first tile.
@@ -1564,7 +1564,7 @@ globalThis.LogosRecap = function(game) {
 			const text = game.difficultyPlacements(domains) === initial ?
 				"From here, placements alone could fill the entire board." :
 				"After the first placement, the rest of the board could be filled without another discard.";
-			return { category: "Puzzle highlight", title: "Placement cascade", start: move, end: move, text };
+			return { category: "Cascade", start: move, end: move, text };
 		}
 		}
 	}
@@ -1648,11 +1648,13 @@ globalThis.LogosRecap = function(game) {
 
 	function summaryLabel(m, tile) {
 		const sequence = items => items.map(tile).join("–");
-		if (m.title)
-			return m.title;
 		const facts = m.explain || m.combined;
 		const first = m.moves[0];
 		switch (m.kind) {
+		case "one-clue bottleneck": return "Only one usable clue";
+		case "narrow opening": return "First placement after " + (m.start - 1) + " discards";
+		case "cascade":
+		case "opening": return m.summary || "Placements alone suffice";
 		case "combined clues": {
 			if (facts.sequence) return sequence(facts.sequence) + " ordering";
 			const [a, b, c] = facts.result.vars.map(v => tile({ row: Math.floor(v / 6), symbol: v % 6 }));

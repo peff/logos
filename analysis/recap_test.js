@@ -614,17 +614,21 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 			"Only one of those positions can be two away from =.");
 		assert(cascade.start === 93 && cascade.text.includes("entire board"));
 		play(puzzle, "⬠@5 4@3 +@3 1@2 E@5 I@4 VI@6 C@4 F@6 ⚄@3 6@1 IV!5 III@2 x@1 ⚂@4 ⚀@2 ⚁@6 ÷@6 A@1 ⚅@1 B@2");
-		const [combined] = selected().filter(m => m.category === "Puzzle highlight");
+		const [combined] = selected().filter(m => m.category === "Cascade");
 		assert(combined.start === 93 && combined.end === 115);
-		assert(combined.text === "36 tiles placed with one intervening discard.");
+		assert(combined.text === "36 tiles placed with only one intervening discard.");
 		puzzle.postGameRecaps = true;
 		puzzle.prepareRecap();
 		const rows = puzzle.recapSummary.querySelector(".summary-rows").children;
-		assert(rows.length === 3 && rows[2].children[1].textContent === "Placement cascade");
+		assert(rows.length === 3 && rows[2].children[1].textContent === "36 tiles placed");
+		assert(rows[2].children[0].textContent === "Cascade");
+		const detail = puzzle.highlightsMenu.querySelector(".recap-moments").children.find(
+			button => button.children[1].textContent === combined.text);
+		assert(detail.children[0].textContent === "Cascade");
 		rows[2].onclick();
 		const note = currentStep(puzzle);
 		assert(note.heading === "Move 93" && !note.event);
-		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Placement cascade");
+		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Cascade");
 		assert(note.message === combined.text);
 		puzzle.moveProof(-1);
 		const move = currentStep(puzzle);
@@ -876,7 +880,7 @@ Deno.test("recap joins an indirect run to its opening and skips low scores", fun
 	const run = { score: 90, move: 1, kind: "indirect sequence", facts: { end: 3 } };
 	const selected = moments({ states, candidates: [run, opening] });
 	assert(selected.length === 1 && selected[0].start === 1 && selected[0].end === 3);
-	assert(selected[0].category === "Puzzle highlight");
+	assert(selected[0].category === "Cascade");
 	assert(selected[0].text.startsWith("After the first placement"));
 	assert(!moments({ states, candidates: [{ ...opening, score: 60 }] }).length);
 });
@@ -902,14 +906,14 @@ Deno.test("a cascade can start in a nested supposition and continue after Apply"
 
 		const history = puzzle.moveHistorySnapshot();
 		const report = recap(history);
-		const run = moments(report).find(m => m.title === "Placement cascade");
+		const run = moments(report).find(m => m.category === "Cascade");
 		assert(run.start === "1.1.1" && run.end === report.states.length - 1);
 		assert(run.moves[0] === history.events.find(e => e.type === "suppose-move" && e.depth === 2));
 		assert(run.moves.at(-1).type === "move" && !run.moves.some(e => e.replay));
 		const panel = openHighlights(puzzle);
 		panel.querySelector(".recap-moments").children.find(b => b.children[1].textContent === run.text).onclick();
 		const note = currentStep(puzzle);
-		assert(note.category === "Placement cascade" && note.heading === "Move 1.1.1");
+		assert(note.category === "Cascade" && note.heading === "Move 1.1.1");
 		puzzle.moveProof(1);
 		assert(currentStep(puzzle).heading === "Apply moves");
 		puzzle.closeProof();

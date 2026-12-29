@@ -112,9 +112,10 @@ a seed and difficulty heading, followed by up to three short captions in
 move order. **Clever move** marks a deduction supported by the play,
 including moves inside Suppose. **Missed opportunity**
 marks an earlier placement, a shorter route or a contradiction followed
-by further exploration. **Puzzle highlight** describes a feature of the
-puzzle, such as a narrow opening. Multiple moments
-can share a label. Replay headings show the category even when stepping
+by further exploration. **Bottleneck** marks a point where only one
+clue offers progress or the first placement. **Cascade** marks a long
+run of placements or a finish possible with placements alone.
+Multiple moments can share a label. Replay headings show the category even when stepping
 through from an earlier move. The default report retains tile
 and column details.
 
