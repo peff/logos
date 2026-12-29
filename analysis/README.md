@@ -212,7 +212,7 @@ play isn't supported yet.
   the most tiles, then the fewest discards. Stop at Suppose boundaries
   and skip Apply playback. If a placement-only finish opens on the first
   move of the run or the discard immediately before it, link to that
-  move and mention the finish in the replay. Show at most one cascade.
+  move and report only the recorded run. Show at most one cascade.
 * Once a placement-only finish is available, look for at least five
   consecutive discards without any placements. A shortcut must account
   for every one of those discards in at least two fewer moves. The search

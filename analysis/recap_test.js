@@ -493,7 +493,7 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		assert(cascade.start === 93 && cascade.text.includes("entire board"));
 		play(puzzle, "⬠@5 4@3 +@3 1@2 E@5 I@4 VI@6 C@4 F@6 ⚄@3 6@1 IV!5 III@2 x@1 ⚂@4 ⚀@2 ⚁@6 ÷@6 A@1 ⚅@1 B@2");
 		const [combined] = selected().filter(m => m.category === "Puzzle highlight");
-		assert(combined.start === 93 && combined.end === 115 && combined.opening.finish);
+		assert(combined.start === 93 && combined.end === 115);
 		assert(combined.text === "36 tiles placed with one intervening discard.");
 		puzzle.showAnalysis();
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
@@ -501,7 +501,7 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		const note = currentStep(puzzle);
 		assert(note.heading === "Move 93" && !note.event);
 		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Placement cascade");
-		assert(note.message.endsWith("No further discards were needed."));
+		assert(note.message === combined.text);
 		puzzle.moveProof(-1);
 		const move = currentStep(puzzle);
 		assert(Logos.proofMessageText(puzzle, move.message) === "Discard V from column 2.");

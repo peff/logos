@@ -1460,7 +1460,6 @@ globalThis.LogosRecap = function(game) {
 				const how = discards === 0 ? "without a break" : discards === 1 ?
 					"with one intervening discard" : "with " + discards + " intervening discards";
 				return { category: "Puzzle highlight", title: "Placement cascade", start: move, end,
-					opening: facts.cascade && { finish: true },
 					text: count + " tiles placed " + how + "." };
 			}
 			// A hypothetical cascade is worth showing only if the
