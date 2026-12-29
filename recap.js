@@ -787,11 +787,54 @@ globalThis.LogosRecap = function(game) {
 			return i;
 	}
 
+	// One relationship accounting for a whole run of discards is often
+	// more interesting than a later shortcut.
+	function combinedScore(rounds, extra) {
+		return Math.min(99, (rounds === Infinity ? 86 : 71) + Math.min(15, 5 * extra));
+	}
+
+	// A discard shows the direction of the chain only if that column
+	// fits the reverse order. Discards ruling out the center at either
+	// edge, for example, tell us nothing about the direction.
+	function orderedChain(puzzle, states, indirect, slots, clues, orders, add, evidence) {
+		const order = orders.find(c => game.clueSlots(c).every(s => slots.includes(s)));
+		if (!order)
+			return;
+		const [left, right] = game.clueSlots(order);
+		if (slots.indexOf(left) > slots.indexOf(right))
+			slots = slots.slice().reverse();
+		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
+		const sequence = slots.map(ref);
+		const slack = puzzle.rows.length - slots.length;
+		const matches = move => {
+			const k = sequence.findIndex(t => t.row === move.row && t.symbol === move.symbol);
+			if (k < 0 || !discard(move))
+				return false;
+			const reverse = slots.length - 1 - k;
+			return (move.column < k || move.column > k + slack) &&
+				move.column >= reverse && move.column <= reverse + slack;
+		};
+		for (let j = 0; j < indirect.length; j++) {
+			const start = indirect[j];
+			if (!matches(states[start]))
+				continue;
+			while (indirect[j + 1] === indirect[j] + 1 && matches(states[indirect[j + 1]]))
+				j++;
+			const end = indirect[j];
+			if (end === start)
+				continue;
+			const rounds = depth(puzzle, states[start - 1].domains, states[start]);
+			const facts = { sequence, clues: [...clues, order], left: ref(left), right: ref(right), end };
+			add(combinedScore(rounds, end - start), start, "combined clues",
+				sequence.map(tile).join(" → ") + " via " + evidence(facts.clues), facts);
+		}
+	}
+
 	// Two triples sharing an end must extend in opposite directions
 	// if the tiles one (or two) steps away compete for the same row.
 	// Keep the entire five-tile line: the middle three alone don't
 	// explain why the shared tile can't be in column 2 or 5.
-	function joinedTriples(puzzle, states, positions, indirect, triples, add, evidence) {
+	function joinedTriples(puzzle, states, positions, indirect, triples, orders, add, evidence) {
 		const size = puzzle.rows.length;
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
 		const arms = new Map();
@@ -812,8 +855,10 @@ globalThis.LogosRecap = function(game) {
 					pairs.push({ distance: 2, tiles: [ref(a.far), ref(b.far)] });
 				if (!pairs.length)
 					continue;
-				const sequence = [a.far, a.near, center, b.near, b.far].map(ref);
+				const slots = [a.far, a.near, center, b.near, b.far];
+				const sequence = slots.map(ref);
 				const middle = sequence[2], clues = [a.clue, b.clue];
+				orderedChain(puzzle, states, indirect, slots, clues, orders, add, evidence);
 				let through = 0;
 				for (const i of indirect) {
 					const move = states[i];
@@ -876,7 +921,7 @@ globalThis.LogosRecap = function(game) {
 		const orders = puzzle.clues.filter(c => c.constructor.name === "OrderClue");
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
 		const adjacent = puzzle.clues.filter(c => c.constructor.name === "Adjacent3Clue");
-		joinedTriples(puzzle, states, positions, indirect, adjacent, add, evidence);
+		joinedTriples(puzzle, states, positions, indirect, adjacent, orders, add, evidence);
 		const pairs = puzzle.clues.filter(c => c.constructor.name === "Adjacent2Clue");
 		for (const clue of [...adjacent, ...pairs]) {
 			const slots = game.clueSlots(clue);
@@ -980,10 +1025,7 @@ globalThis.LogosRecap = function(game) {
 				a.result.vars.length - b.result.vars.length);
 			const best = matches[0];
 			through = best.end;
-			// One relationship accounting for a whole run of discards
-			// is often more interesting than a later shortcut.
-			const bonus = Math.min(15, 5 * (best.end - i));
-			const score = Math.min(99, (rounds === Infinity ? 86 : 71) + bonus);
+			const score = combinedScore(rounds, best.end - i);
 			const cost = rounds === Infinity ? "no single-clue chain" : rounds + " rounds";
 			add(score, i, "combined clues", relationText(best.result, tile) + " via " +
 				evidence(best.clues) + " (" + cost + ")", best);
@@ -1449,10 +1491,14 @@ globalThis.LogosRecap = function(game) {
 			return { category: "Clever move", start: move, end: facts.end, combined: facts, text, reasons };
 		}
 		case "combined clues": {
-			if (facts.sequence)
+			if (facts.sequence) {
+				const order = symbol(facts.left) + " is left of " + symbol(facts.right);
+				const line = facts.sequence.map(symbol).join("–");
 				return { category: "Clever move", start: move, end: facts.end, combined: facts,
-					text: symbol(facts.left) + " is left of " + symbol(facts.right) +
-						", so the order must be " + facts.sequence.map(symbol).join("–") + "." };
+					text: facts.sequence.length === 5 ?
+						"Since " + order + ", " + line + " must run from left to right." :
+						order + ", so the order must be " + line + "." };
+			}
 			const reasons = states.slice(move, facts.end + 1).map((step, offset) =>
 				endpointReason(facts.result, states[move + offset - 1].domains, step, symbol));
 			if (reasons.every(Boolean)) {

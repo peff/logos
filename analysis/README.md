@@ -191,6 +191,10 @@ play isn't supported yet.
   consecutive edge discards in the explanation even when another clue
   accounts for those on its own. If a synthesized clue explains the
   same run, keep the higher ranking but show the whole five-tile chain.
+  If an order clue fixes the direction of the line, group consecutive
+  indirect discards of positions that fit only the reverse direction.
+  Discards that rule out a position in both directions still belong
+  to the deduction about the chain itself.
   Once the shared tile is placed, the same-row pair reserves two
   columns at a known distance from it.
   If the player hasn't used that relationship, look for the move that

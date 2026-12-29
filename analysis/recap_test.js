@@ -1025,7 +1025,12 @@ Deno.test("a five-tile chain takes precedence over a higher-scoring synthesized 
 			II!5 II!2 C!3 2!3 2!4 C!4 2!2 C!5 ○!4 ◇!3 4!5 F!4 ⚁!3 5!5 5!6 5!1 5!2
 		`);
 		const report = recap(puzzle.moveHistorySnapshot());
-		const selected = moments(report);
+		const selected = moments(report, undefined, 6);
+		const oriented = selected.filter(m => m.start === 41 || m.start === 42);
+		assert(oriented.length === 1);
+		const [direction] = oriented;
+		assert(direction.start === 41 && direction.end === 42 && direction.combined.clues.length === 3);
+		assert(direction.text === "Since ○ is left of ◇, C–○–II–◇–2 must run from left to right.");
 		for (const [start, end, chain] of [[35, 36, "C–○–II–◇–2"], [48, 51, "⚀–⚄–5–□–⚅"]]) {
 			const candidates = report.candidates.filter(c => c.move === start);
 			assert(candidates[0].kind === "combined clues");
