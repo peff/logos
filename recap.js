@@ -1126,7 +1126,7 @@ globalThis.LogosRecap = function(game) {
 					add(Math.min(40, wait) + (only ? 35 : 0), i, "available earlier",
 						gained.map(label).join(", ") + " after #" + start + " via " +
 						evidence([available(start).clue]) + ", " + wait + " intervening moves" +
-						(only ? ", last available clue" : ""), { start });
+						(only ? ", last available clue" : ""), { start, placement: gained[0] });
 				}
 			}
 		}
@@ -1309,8 +1309,8 @@ globalThis.LogosRecap = function(game) {
 					target + " in the only remaining " + parity + " one."] };
 		}
 		case "one-clue bottleneck":
-			return { category: "Puzzle highlight", start: move, end: move, explain: facts,
-				text: "Only one clue offered a move here." };
+			return { category: "Puzzle highlight", beforeMove: true, start: move, end: move,
+				explain: facts, text: "Only one clue offered a move here." };
 		case "alternative": {
 			const name = symbol(facts.placement);
 			let reason = relationText(facts.result, symbol) + ". That puts " +
@@ -1321,8 +1321,8 @@ globalThis.LogosRecap = function(game) {
 				reason = a + " is left of " + b + ". Since " + f + " is next to " + b +
 					", " + a + " must also be left of " + f + ".";
 			}
-			return { category: "Missed opportunity", start: move, end: move, explain: facts,
-				text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
+			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
+				explain: facts, text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
 		}
 		case "early contradiction": {
 			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
@@ -1369,8 +1369,8 @@ globalThis.LogosRecap = function(game) {
 				text, reasons: [first ? first + " " + second : text] };
 		}
 		case "narrow opening":
-			return { category: "Puzzle highlight", start: move, end: move, opening: facts, text: "After " + (move - 1) +
-				" discards, only one clue could produce the first placement." };
+			return { category: "Puzzle highlight", beforeMove: true, start: move, end: move, opening: facts,
+				text: "After " + (move - 1) + " discards, only one clue could produce the first placement." };
 		case "missed center": {
 			const name = facts.sequence.map(symbol).join("–");
 			const center = symbol(facts.sequence[2]);
@@ -1447,7 +1447,7 @@ globalThis.LogosRecap = function(game) {
 					"The same two clues ruled out " + (facts.end - move + 1) +
 						" columns for " + symbol(states[move]) + "." };
 		case "shortcut": {
-			return { category: "Missed opportunity", start: move, end: facts.end,
+			return { category: "Missed opportunity", beforeMove: true, start: move, end: facts.end,
 				available: facts.available, followup: facts.followup,
 				text: facts.available.map(symbol).join(" and ") + " could already be placed before these " +
 					(facts.end - move + 1) + " discards." };
@@ -1461,8 +1461,9 @@ globalThis.LogosRecap = function(game) {
 				text: "The proof of the assumption used " + steps + " that held either way." };
 		}
 		case "available earlier":
-			return { category: "Missed opportunity", start: move, end: move,
-				text: "This placement was already possible " +
+			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
+				text: "Placing " + symbol(facts.placement) + " in column " + (facts.placement.column + 1) +
+					" was already possible " +
 					(facts.start ? "after move " + facts.start : "at the start") + "." };
 		case "cascade":
 		case "opening": {
@@ -1528,6 +1529,10 @@ globalThis.LogosRecap = function(game) {
 				moment.start = trial.prefix + "." + moves[0].position;
 				moment.end = trial.prefix + "." + moves.at(-1).position;
 			}
+			// A run may begin several discards before the move that
+			// actually unlocks the cascade. Show the note at that move.
+			if (run)
+				moment.entry = states[event.move];
 			eligible.push({ ...moment, kind: event.kind, first, last });
 		}
 

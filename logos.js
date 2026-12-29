@@ -1982,52 +1982,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			caption.className = "recap-caption";
 			renderProofMessage(this, caption, moment.text);
 			button.append(category, document.createTextNode(" · " + range), caption);
-			const entry = moment.entry || moment.moves[0];
-			const position = steps.findIndex(step => step.event === entry) + 1;
-			// Mark the step itself so the heading also explains commentary
-			// encountered while stepping through a different highlight.
-			steps[position - 1].category = moment.category;
-			const explanation = moment.combined || moment.explain;
-			if (explanation) {
-				// Suppose steps may intervene between main-board moves.
-				for (const [i, move] of moment.moves.entries()) {
-					const step = steps.find(s => s.event === move);
-					step.category = moment.category;
-					step.clues = explanation.clues;
-					if (explanation.conflictRow !== undefined)
-						step.conflictRow = explanation.conflictRow;
-					if (moment.reasons)
-						step.message = moment.reasons[i];
-					else
-						step.message += " " + moment.text;
-				}
-			}
-			if (moment.opening?.finish)
-				steps[position - 1].message += " No further discards were needed.";
-			if (moment.available) {
-				const step = steps[position - 1];
-				const ref = m => proofSymbolReference(this, m.row, m.symbol);
-				const column = m => "column " + (m.column + 1);
-				const tile = ref(step.event);
-				step.message = "You discarded " + tile + " from " + column(step.event);
-				if (moment.followup) {
-					const [first] = moment.available;
-					const where = first.column === step.event.column ? " there" : " in " + column(first);
-					step.message += ", but placing " + ref(first) + where +
-						" would have forced " + tile + " into " + column(moment.followup) + ".";
-					step.clues = [first.clue, moment.followup.clue];
-				} else {
-					const placements = moment.available.map(m => ref(m) + " in " + column(m));
-					step.message += ". " + placements.join(" and ") +
-						(placements.length === 1 ? " was" : " were") + " already forced.";
-					step.clues = moment.available.map(m => m.clue);
-				}
-			}
+			const target = this.addRecapMoment(history.initial, steps, moment);
 			button.onclick = () => {
+				const position = steps.indexOf(target) + 1;
 				let replay = steps;
 				if (moment.collision) {
 					// Explain the first discard on a temporary copy of the
-					// replay. Other entry points keep just the recorded moves.
+					// replay. Other entry points skip the hypothetical steps.
 					const trial = this.recapCollision(moment.before,
 						steps[position - 1], moment.collision);
 					replay = [...steps.slice(0, position - 1), ...trial, ...steps.slice(position - 1)];
@@ -2036,6 +1997,63 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			};
 			list.appendChild(button);
 		}
+	}
+
+	// Insert notes only after folding Apply moves and numbering the
+	// recorded steps. A note shares the preceding board and clock, but
+	// has its own clue highlights and no move event.
+	this.addRecapMoment = function(initial, steps, moment) {
+		const entry = moment.entry || moment.moves[0];
+		const index = steps.findIndex(s => s.event === entry);
+		const move = steps[index];
+		const explanation = moment.combined || moment.explain;
+		if (moment.category === "Clever move") {
+			// Each discard in a run can have its own explanation.
+			move.category = moment.category;
+			if (explanation) {
+				for (const [i, event] of moment.moves.entries()) {
+					const step = steps.find(s => s.event === event);
+					step.category = moment.category;
+					step.clues = explanation.clues;
+					if (moment.reasons)
+						step.message = moment.reasons[i];
+					else
+						step.message += " " + moment.text;
+				}
+			}
+			return move;
+		}
+
+		const at = moment.beforeMove ? index : index + 1;
+		const board = steps[at - 1] || initial;
+		const note = {
+			category: moment.category, heading: move.heading,
+			domains: board.domains, placements: board.placements,
+			clock: board.clock || board.event || initial,
+			clues: explanation?.clues || move.clues,
+			conflictRow: explanation?.conflictRow,
+			message: moment.reasons?.[0] || moment.text,
+		};
+		if (moment.opening?.finish)
+			note.message += " No further discards were needed.";
+		if (moment.available) {
+			const ref = m => proofSymbolReference(this, m.row, m.symbol);
+			const column = m => "column " + (m.column + 1);
+			const location = m => ref(m) + " in " + column(m);
+			if (moment.followup) {
+				const [first] = moment.available;
+				note.message = "Placing " + location(first) + " would force " + ref(entry) +
+					" into " + column(moment.followup) + ".";
+				note.clues = [first.clue, moment.followup.clue];
+			} else {
+				const placements = moment.available.map(location);
+				note.message = placements.join(" and ") +
+					(placements.length === 1 ? " was" : " were") + " already forced.";
+				note.clues = moment.available.map(m => m.clue);
+			}
+		}
+		steps.splice(at, 0, note);
+		return note;
 	}
 
 	// Show a proof by contradiction in pencil, separate from the player's

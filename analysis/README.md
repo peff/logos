@@ -19,8 +19,15 @@ recording a result. Use it again to switch between saved games. Once
 analysis is unlocked, you can also open **Puzzle analysis…** from Options
 before starting a puzzle. Leave the seed field empty to see the link.
 
-For a shortcut, the first discard in the run highlights the clues for
-up to two placements already available at that point. If one placement
+Clever moves carry their explanations on the moves themselves, including
+each discard in a sequence. Other observations have their own replay steps.
+The board and clock stay still while the relevant clues light up. Bottlenecks
+appear before the move and cascades after the move that unlocked them.
+Missed opportunities appear when the alternative is available, before the
+next decision.
+
+For a shortcut, the note before the first discard highlights the clues
+for up to two placements already available at that point. If one placement
 would immediately force the discarded tile into another column, the
 replay explains that connection and highlights both clues. The arrows
 follow the recorded moves. The detailed command-line report includes the
@@ -69,9 +76,8 @@ including a discovery carried back from Suppose. **Missed opportunity**
 marks an earlier placement, a shorter route or a contradiction followed
 by further exploration. **Puzzle highlight** describes a feature of the
 puzzle, such as a narrow opening. Multiple moments
-can share a label. Replay headings show the category at the start of a
-highlight and on each move explained by combined clues, including when
-stepping through from an earlier move. The default report retains tile
+can share a label. Replay headings show the category even when stepping
+through from an earlier move. The default report retains tile
 and column details.
 
 Only observations scoring at least 70 qualify. An indirect

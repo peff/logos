@@ -1,6 +1,10 @@
 import { assert, Logos, makePuzzle } from "../tests/helpers.js";
 import { moments, recap } from "./recap.js";
 
+function currentStep(puzzle) {
+	return puzzle.proof.steps[puzzle.proof.position - 1];
+}
+
 function play(puzzle, moves) {
 	for (const move of moves.trim().split(/\s+/)) {
 		const [, tile, action, column] = move.match(/^(.+)([!@])([1-6])$/);
@@ -287,8 +291,13 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		puzzle.showAnalysis();
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
 		panel.querySelector(".recap-moments").children[2].onclick();
-		assert(puzzle.proof.position === 93);
-		assert(puzzle.proof.steps[92].message.endsWith("No further discards were needed."));
+		const note = currentStep(puzzle);
+		assert(note.heading === "Move 93" && !note.event);
+		assert(note.message.endsWith("No further discards were needed."));
+		puzzle.moveProof(-1);
+		const move = currentStep(puzzle);
+		assert(Logos.proofMessageText(puzzle, move.message) === "Discard V from column 2.");
+		assert(note.clock === move.event && note.domains === move.domains && note.placements === move.placements);
 		puzzle.closeProof();
 		puzzle.closeAnalysis();
 	} finally {
@@ -372,6 +381,7 @@ Deno.test("a two-way breakthrough is anchored at the original assumption", funct
 
 Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
 	puzzle.newGame(0x8394c44a, false, false, true);
 	try {
 		play(puzzle, `
@@ -399,6 +409,30 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 		assert(forks[0].category === "Clever move");
 		assert(forks[0].reasons[0] === "Suppose B goes here. " +
 			"Placements alone solve one branch and expose a contradiction in the other.");
+
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children.find(b =>
+			b.children[1].textContent.includes("48.1")).onclick();
+		const heading = puzzle.proofControls.querySelector(".proof-position");
+		assert(heading.textContent === "Missed opportunity · Move 48.1");
+		const note = currentStep(puzzle);
+		assert(!note.event && note.clues.length === 3);
+		assert(Logos.proofMessageText(puzzle, note.message) === alternative.reasons[0]);
+		puzzle.moveProof(-1);
+		const previous = currentStep(puzzle);
+		assert(previous.heading === "Move 47");
+		assert(note.domains === previous.domains && note.clock === previous.event);
+		puzzle.moveProof(1);
+		puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 48.1");
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === "Suppose D is in column 2.");
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -466,7 +500,7 @@ Deno.test("a row contradiction highlights the original position and clears on ex
 		const button = panel.querySelector(".recap-moments").children.find(b =>
 			b.children[0].textContent === "Missed opportunity");
 		button.onclick();
-		assert(puzzle.proof.position === 12);
+		assert(!currentStep(puzzle).event && puzzle.proof.position === 13);
 		assert(puzzle.rows[1].elem.classList.contains("pencil-conflict"));
 		puzzle.closeProof();
 		assert(!puzzle.rows[1].elem.classList.contains("pencil-conflict"));
@@ -550,9 +584,9 @@ Deno.test("recap connects an available placement to the tile discarded from that
 		puzzle.showAnalysis();
 		puzzle.analysis.querySelector(".analysis-recap").querySelector(".recap-moments").children[0].onclick();
 		const step = puzzle.proof.steps[5];
-		assert(puzzle.proof.position === 6 && step.event.action === "remove");
+		assert(puzzle.proof.position === 6 && !step.event && puzzle.proof.steps[6].event.action === "remove");
 		assert(Logos.proofMessageText(puzzle, step.message) ===
-			"You discarded ⚀ from column 1, but placing IV there would have forced ⚀ into column 2.");
+			"Placing IV in column 1 would force ⚀ into column 2.");
 		assert(step.clues.length === 2 && step.clues.every(c => c.display.classList.contains("proof-current")));
 		const [first, second] = step.clues;
 		const placesDie = m => m.row === 3 && m.symbol === 0 && m.after === 2;
@@ -602,19 +636,19 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 		assert(button.children[1].textContent.includes("Moves 57–67"));
 		button.onclick();
 		const original = puzzle.proof;
-		assert(original.position === 57 && original.steps[56].event.action === "remove");
-		const first = original.steps[56];
+		const first = currentStep(puzzle);
+		assert(first.heading === "Move 57" && !first.event);
 		assert(first.clues.length === 2 && first.clues.every(c => c.display.classList.contains("proof-current")));
 		assert(Logos.difficultyOpportunities({ clues: first.clues }, before.domains).some(m =>
 			m.row === 0 && m.symbol === 3 && m.after === 1 << 4));
 		assert(Logos.proofMessageText(puzzle, first.message) ===
-			"You discarded 6 from column 2, but placing 4 in column 5 would have forced 6 into column 4.");
+			"Placing 4 in column 5 would force 6 into column 4.");
 		puzzle.moveProof(-1);
-		assert(JSON.stringify(original.steps[55].domains) === JSON.stringify(before.domains));
+		assert(JSON.stringify(currentStep(puzzle).domains) === JSON.stringify(before.domains));
 		puzzle.moveProof(1);
 		puzzle.moveProof(1);
-		assert(puzzle.proof === original && original.position === 58);
-		assert(original.steps[57].event.action === "remove");
+		assert(puzzle.proof === original && currentStep(puzzle).heading === "Move 57");
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === "Discard 6 from column 2.");
 		puzzle.closeProof();
 		assert(!puzzle.analysis.hidden && JSON.stringify(puzzle.moveHistorySnapshot()) === solved);
 		puzzle.closeAnalysis();
@@ -688,10 +722,11 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
 		const buttons = panel.querySelector(".recap-moments").children;
 		Array.from(buttons).find(b => b.children[1].textContent.includes("Move 39")).onclick();
-		const step = puzzle.proof.steps[38];
-		assert(puzzle.proof.position === 39 && step.clues.length === 2);
+		const step = currentStep(puzzle);
+		const move = puzzle.proof.steps[puzzle.proof.position - 2];
+		assert(!step.event && step.domains === move.domains && step.clues.length === 2);
 		assert(step.clues.every(c => c.display.classList.contains("proof-current")));
-		assert(step.event.symbol === 3 && step.domains[3][5] === 7);
+		assert(move.event.symbol === 3 && step.domains[3][5] === 7);
 		assert(Logos.proofMessageText(puzzle, step.message) === missed.reasons[0]);
 		puzzle.closeProof();
 		puzzle.closeAnalysis();
@@ -942,10 +977,14 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 
 		panel.querySelector(".recap-moments").children[1].onclick();
 		assert(heading.textContent === "Puzzle highlight · Move 82");
+		puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 82");
 		for (let i = 82; i < 91; i++)
 			puzzle.moveProof(1);
 		assert(heading.textContent === "Missed opportunity · Move 91");
-		assert(puzzle.proof.steps[90].message.includes("already forced"));
+		assert(currentStep(puzzle).message.includes("already forced"));
+		puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 91");
 		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 92");
 		puzzle.closeProof();
