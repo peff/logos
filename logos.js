@@ -2024,6 +2024,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const index = steps.findIndex(s => s.event === entry);
 		const move = steps[index];
 		const explanation = moment.combined || moment.explain;
+		if (moment.onMove) {
+			move.category = moment.category;
+			move.message += " " + moment.onMove;
+			return move;
+		}
 		if (moment.category === "Clever move") {
 			// Each discard in a run can have its own explanation.
 			move.category = moment.category;

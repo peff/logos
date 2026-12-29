@@ -48,6 +48,7 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(selected[1].text === "Whether + or = goes in column 6, V must go in column 5.");
 		assert(selected[2].start === 82 && selected[2].end === 82);
 		assert(selected[2].kind === "available earlier");
+		assert(selected[2].text === "Discarding = from column 4 was already possible after move 40.");
 
 		// The panel is experimental and only available once actually solved.
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
@@ -81,8 +82,11 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		buttons[2].onclick();
 		assert(puzzle.analysis.hidden && heading.textContent === "Missed opportunity · Move 82");
 		assert(puzzle.proof.steps.every(s => !s.heading.startsWith("Move 82.")));
+		assert(currentStep(puzzle).event.action === "remove");
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) ===
+			"Discard = from column 4. This was already possible after move 40.");
 		puzzle.moveProof(1);
-		assert(heading.textContent === "Recap · Move 82");
+		assert(heading.textContent === "Recap · Move 83");
 		puzzle.closeProof();
 		assert(!puzzle.analysis.hidden && buttons[2].focused && !puzzle.pendingProof);
 		panel.querySelector(".recap-all").onclick();

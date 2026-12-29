@@ -1119,11 +1119,13 @@ globalThis.LogosRecap = function(game) {
 					start--;
 				const wait = i - 1 - start;
 				if (wait >= 5) {
+					const earlier = available(start);
 					const only = options.every(o => o.clue === reason.clue);
 					add(Math.min(40, wait) + (only ? 35 : 0), i, "available earlier",
 						gained.map(label).join(", ") + " after #" + start + " via " +
-						evidence([available(start).clue]) + ", " + wait + " intervening moves" +
-						(only ? ", last available clue" : ""), { start, placement: gained[0] });
+						evidence([earlier.clue]) + ", " + wait + " intervening moves" +
+						(only ? ", last available clue" : ""),
+						{ start, earlierMove: holds(earlier.after, move) ? move : gained[0] });
 				}
 			}
 		}
@@ -1436,11 +1438,16 @@ globalThis.LogosRecap = function(game) {
 				explain: { placement, clues: [facts.clue] },
 				reasons: discard(states[move]) ? undefined : [text] };
 		}
-		case "available earlier":
-			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
-				text: "Placing " + symbol(facts.placement) + " in column " + (facts.placement.column + 1) +
-					" was already possible " +
-					(facts.start ? "after move " + facts.start : "at the start") + "." };
+		case "available earlier": {
+			const { earlierMove, start } = facts;
+			const name = symbol(earlierMove);
+			const what = discard(earlierMove) ? "Discarding " + name + " from" : "Placing " + name + " in";
+			const action = what + " column " + (earlierMove.column + 1);
+			const label = start ? "move " + start : "the start";
+			const when = " was already possible " + (start ? "after " : "at ") + label + ".";
+			return { category: "Missed opportunity", start: move, end: move, text: action + when, earlierMove,
+				onMove: (earlierMove === states[move] ? "This" : action) + when };
+		}
 		case "cascade":
 		case "opening": {
 			const run = kind === "cascade" ? facts : facts.cascade;

@@ -26,11 +26,14 @@ analysis is unlocked, you can also open **Puzzle analysis…** from Options
 before starting a puzzle. Leave the seed field empty to see the link.
 
 Clever moves carry their explanations on the moves themselves, including
-each discard in a sequence. Other observations have their own replay steps.
+each discard in a sequence. A move that was available much earlier also
+carries its own note.
+
+Other observations have their own replay steps.
 The board and clock stay still while the relevant clues light up. Bottlenecks
 appear before the move and cascades after the move that unlocked them.
-Missed opportunities appear when the alternative is available, before the
-next decision.
+Other missed opportunities appear when the alternative is available,
+before the next decision.
 
 For a shortcut, the note before the first discard highlights the clues
 for up to two placements already available at that point. If one placement
