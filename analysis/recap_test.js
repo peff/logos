@@ -128,6 +128,58 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 	}
 });
 
+Deno.test("recap shows Reject on the resulting move in the parent board", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		const first = puzzle.rows[0].slots[0], second = puzzle.rows[1].slots[0];
+		const wrong = (first.value + 1) % 6;
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(first, wrong, "place");
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(second, second.value, "remove");
+		puzzle.rejectSuppose();
+		puzzle.rejectSuppose();
+
+		const history = puzzle.moveHistorySnapshot();
+		const steps = puzzle.recapSteps(history);
+		assert(steps.map(s => s.heading).join(",") === "Move 1.1,Move 1.1.1,Move 1.2,Move 1");
+		const [, , place, discard] = steps;
+		assert(place.event.type === "suppose-move" && place.message.startsWith("Reject assumption. Place "));
+		assert(discard.event === history.events.at(-1) && discard.message.startsWith("Reject assumption. Discard "));
+		assert(discard.domains === discard.event.domains && discard.placements === discard.event.placements);
+		puzzle.renderProofDomains(place.domains, place.placements, place);
+		assert(second.singleElem.classList.contains("proof-change"));
+		puzzle.renderProofDomains(discard.domains, discard.placements, discard);
+		assert(second.singleElem.hidden);
+		assert(first.possibilityElems[wrong].className.includes("proof-change"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap shows a mistaken rejection without advancing the move number", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	puzzle.applyPracticeMode(true);
+	try {
+		const slot = puzzle.rows[0].slots[0];
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(slot, slot.value, "place");
+		puzzle.rejectSuppose();
+		puzzle.requestTileAction(slot, slot.value, "place");
+		const history = puzzle.moveHistorySnapshot();
+		const [, reject, next] = puzzle.recapSteps(history);
+		assert(reject.failure.action === "remove" && reject.clock === reject.failure);
+		assert(JSON.stringify(reject.domains) === JSON.stringify(history.initial.domains));
+		assert(next.heading === "Move 1");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap shows nested decisions once and commits their result at Apply", async function() {
 	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
 	puzzle.newGame(0);

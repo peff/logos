@@ -2091,6 +2091,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.recapSteps = function(history, report) {
 		const steps = [], bases = [];
 		let number = 0;
+		let rejection;
 		// Each nested entry records its parent's position. Anchor the
 		// outermost supposition at the upcoming main-board move.
 		const trialHeading = position => "Move " +
@@ -2132,6 +2133,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				const discard = trial ? event.discard : event.action === "remove";
 				step.heading = trial ? trialHeading(event.position) : "Move " + (++number);
 				step.message = this.supposeMoveMessage({ ...event, discard }, trial && event.position === 1);
+				if (event === rejection)
+					step.message = "Reject assumption. " + step.message;
 				step.row = event.row;
 				step.symbol = event.symbol;
 				step.placement = !discard;
@@ -2143,7 +2146,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			} else if (event.type === "suppose-leave") {
 				const base = event.all ? bases[0] : bases.at(-1);
 				bases.length = event.all ? 0 : bases.length - 1;
-				if (history.events[index - 1].type === "suppose-keep") {
+				const previous = history.events[index - 1].type;
+				if (previous === "suppose-keep") {
 					// A nested Apply folds into the parent without testing
 					// any moves. Only the outermost Apply returns to the board.
 					if (!bases.length) {
@@ -2159,12 +2163,21 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				step.placements = base.placements;
 				step.heading = bases.length ? "Suppose" : "Main board";
 				step.message = bases.length ? "Return to the outer supposition." : "Return to the main board.";
+				if (previous === "suppose-reject") {
+					// Reject records the opposite move in the parent. Let
+					// that move show the return and highlight the result.
+					rejection = history.events[index + 1];
+					if (rejection?.type === "suppose-move" ||
+					    rejection?.type === "move" && this.recapMoveSucceeded(rejection))
+						continue;
+					if (rejection?.type === "move") {
+						step.failure = step.clock = rejection;
+						step.message = "Rejecting the assumption was a mistake.";
+					}
+				}
 			} else if (event.type === "suppose-keep") {
 				step.heading = "Apply moves";
 				step.message = "Apply moves to the outer supposition.";
-			} else if (event.type === "suppose-reject") {
-				step.heading = "Suppose";
-				step.message = "Reject assumption.";
 			} else if (event.type === "suppose-rewind") {
 				step.heading = trialHeading(event.position);
 				step.message = "Return to this position.";

@@ -40,6 +40,8 @@ event, with `null` for the Zen infinity display. Older exports only have
 uses that approximation for those files.
 
 The replay shows each supposition as played, including nested branches.
+**Reject assumption** returns to the main board or outer supposition in
+one step, highlighting the resulting placement or discard.
 **Apply moves** jumps to the resulting board and clock without repeating
 the tentative moves. If the application stopped at a mistake, the step
 marks the failed tile and shows which moves took effect. The next move
