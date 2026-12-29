@@ -572,28 +572,41 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	// Look for a short stretch with few productive clues and no
-	// placements, narrowing to just one clue before a breakthrough.
-	function bottlenecks(states, positions, boundaries, add, evidence, number) {
+	// placements. A clue can be essential even if others offer discards.
+	function bottlenecks(clues, states, positions, boundaries, add, evidence, number) {
 		const counts = positions.map(p => new Set(p.options.map(o => o.clue)).size);
 		for (let i = 3; i < states.length; i++) {
 			const before = positions[i - 1];
-			if (!before.placed || counts[i - 1] !== 1)
+			if (!before.placed || counts[i - 1] > 3)
 				continue;
-			const sparse = k => counts[k] > 0 && counts[k] <= 3 &&
+			const multiple = counts[i - 1] > 1;
+			const sparse = k => counts[k] > 0 && counts[k] <= (multiple ? 5 : 3) &&
 				positions[k].placed === before.placed && positions[k].reach === before.placed;
 			if (!sparse(i - 3) || !sparse(i - 2) || !sparse(i - 1))
 				continue;
 			const reason = before.options.find(o => holds(o.after, states[i]));
 			if (!reason)
 				continue;
-			const end = positions[i].reach > before.placed ? i : i + 1;
-			if (end >= states.length || positions[end].reach - before.placed < 10 ||
+			const end = multiple || positions[i].reach > before.placed ? i : i + 1;
+			if (end >= states.length || positions[end].reach - before.placed < (multiple ? 3 : 10) ||
 			    states.slice(i - 2, end + 1).some((m, j) => m.replay || boundaries.has(i - 3 + j)))
 				continue;
+
+			if (multiple) {
+				// Withhold the clue and exhaust all others, including
+				// clues that only become useful after more discards.
+				const rest = { clues: clues.filter(c => c !== reason.clue) };
+				const rounds = waves(rest, states[i - 1].domains);
+				if (!rounds.some(d => game.difficultyPlacements(d) > before.placed))
+					add(74, i, "essential clue", evidence([reason.clue]), { clues: [reason.clue] });
+				continue;
+			}
 			if (end !== i && !positions[i].options.some(o => holds(o.after, states[end])))
 				continue;
 			add(74, i, "one-clue bottleneck", evidence([reason.clue]) + " through #" + number(end),
 				{ clues: [reason.clue] });
+			// Don't describe the second move of the same breakthrough again.
+			i = end;
 		}
 	}
 
@@ -1210,7 +1223,7 @@ globalThis.LogosRecap = function(game) {
 		const indirect = deductions(states, positions, add);
 		missedIntersections(puzzle, states, positions, add, evidence);
 		parity(puzzle, states, positions, add, evidence);
-		bottlenecks(states, positions, boundaries, add, evidence, number);
+		bottlenecks(clues, states, positions, boundaries, add, evidence, number);
 		const committed = new Set(states);
 		for (const trial of trials) {
 			// Successful steps were already analyzed on the main path.
@@ -1373,10 +1386,13 @@ globalThis.LogosRecap = function(game) {
 					" column. That puts " + b + " in an " + other + " column and " +
 					target + " in the only remaining " + parity + " one."] };
 		}
+		case "essential clue":
 		case "one-clue bottleneck":
 			return { category: "Bottleneck", beforeMove: true,
-				start: move, end: move,
-				explain: facts, text: "Only one clue offered a move here." };
+				start: move, end: move, explain: facts,
+				text: kind === "essential clue" ?
+					"Other clues still allowed discards, but only this clue could lead to another placement." :
+					"Only one clue offered a move here." };
 		case "alternative": {
 			const name = symbol(facts.placement);
 			let reason = relationText(facts.result, symbol) + ". That puts " +
@@ -1653,6 +1669,7 @@ globalThis.LogosRecap = function(game) {
 		const facts = m.explain || m.combined;
 		const first = m.moves[0];
 		switch (m.kind) {
+		case "essential clue": return "One essential clue";
 		case "one-clue bottleneck": return "Only one usable clue";
 		case "narrow opening": return "First placement after " + (m.start - 1) + " discards";
 		case "cascade":

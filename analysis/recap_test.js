@@ -1005,6 +1005,29 @@ Deno.test("recap connects an available placement to the tile discarded from that
 	}
 });
 
+Deno.test("recap finds an essential clue even when other clues offer discards", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x865169df);
+	try {
+		play(puzzle, `
+			◇@4 IV!5 □!6 ⬠!6 IV!3 IV!1 ⬠!2 □!2 △!3 ▽!3 ○!3 B!6 B!5 B!3 B!1
+			⚅!2 ⚄!2 ⚄!6 ⚄!1 5!1 5!3 5!5 A!6 A!5 A!4 =!6 √!6 √!5 √!3 III!4
+			F!4 F!6 ⚂!6 4!6 4!5 ○!1 3!6 ÷!6 6!1 6!2 C!5 I!5 II!1 I!4 ⚀!5 ⚀!6
+			1!4 1!6 1!2 E!1 +!6 +!5 E!6 D!5 =!5 2!6 6@6
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const [moment] = moments(report);
+		assert(moment.kind === "essential clue" && moment.beforeMove && moment.start === 55);
+		assert(moment.category === "Bottleneck" && moment.text.includes("Other clues"));
+		assert(moment.explain.clues.length === 1);
+		assert(report.candidates.find(c => c.kind === moment.kind).detail.startsWith("A — = — 2"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap marks direct placements at the first discard and stays on the recorded path", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
@@ -1017,7 +1040,8 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 			I!5 +@2 ⚁@3 1@1 ⬠@3 5@3 △@5 B@4 ÷@3 ◇@2
 		`);
 		const before = puzzle.positionSnapshot();
-		const [bottleneck] = moments(recap(puzzle.moveHistorySnapshot()));
+		const [bottleneck, next] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(next?.kind !== "essential clue");
 		assert(bottleneck.kind === "one-clue bottleneck" && bottleneck.start === 42);
 		assert(bottleneck.explain.clues.length === 1);
 		play(puzzle, "6!2 F!2 F!1 4!6 2!4 3!4 2!5 3!5 F!5 A!1 A!5");

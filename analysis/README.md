@@ -239,6 +239,12 @@ play isn't supported yet.
   position if just one clue offers a move and the next one or two moves
   unlock at least ten placements. A new supposition or a failed Apply
   breaks the sequence.
+* If two or three clues still offer discards, allow up to five productive
+  clues in each of the preceding two positions. After three positions
+  without a placement available, look for a move that immediately unlocks
+  at least three placements. Withhold its clue and follow all remaining
+  clues, including further discards. Highlight the clue only if that
+  process stalls without placing a single tile.
 * An opening increases the number of tiles reachable by following only
   direct placements and automatic consequences, including tiles already
   placed. The report flags gains of at least two, or a newly available
