@@ -167,15 +167,24 @@ play isn't supported yet.
   board immediately before that move.
 * An opening increases the number of tiles reachable by following only
   direct placements and automatic consequences, including tiles already
-  placed. The report flags gains of at least two. An earlier opportunity
+  placed. The report flags gains of at least two, or a newly available
+  finish at or before the first placement. An earlier opportunity
   requires the resulting placements to have been directly available for
   at least five intervening moves.
+* For an actual cascade, count tiles placed on the main board, including
+  automatic placements and those made by discarding. Look for at least
+  24 tiles with at most one non-placing discard per eight tiles. Prefer
+  the most tiles, then the fewest discards. Stop at Suppose boundaries
+  and skip Apply playback. If a placement-only finish opens on the first
+  move of the run or the discard immediately before it, link to that
+  move and mention the finish in the replay. Show at most one cascade.
 * Once a placement-only finish is available, look for at least five
   consecutive discards without any placements. A shortcut must account
   for every one of those discards in at least two fewer moves. The search
   follows direct placements from the same starting board, expanding at
   most 128 positions per run. It may miss alternatives. A placement-only
-  finish on its own gets a caption only at the first placement.
+  finish on its own earns a cascade highlight only when it becomes
+  possible at or before the first placement.
 * Check each uninterrupted stretch of Suppose for the first impossible
   row or clue. Stop looking for clever deductions at that point. If at
   least eight more moves follow in that stretch, link to the contradiction

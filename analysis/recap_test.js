@@ -256,6 +256,47 @@ Deno.test("discarding the other candidate counts as placing the intersection", f
 	}
 });
 
+Deno.test("a missed intersection can unlock a cascade before the first placement", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xdf47c2ac);
+	try {
+		play(puzzle, `
+			○!6 △!6 ○!1 △!1 √!1 √!6 1!6 1!1 +!2 +!1 +!5 +!6 E!3 E!4 E!6 E!1 C!2 F!2 C!5
+			F!5 I!5 I!6 I!2 I!1 4!1 4!2 4!5 4!6 □!3 □!4 3!6 3!4 3!3 3!1 5!6 =!1 6!3 6!4
+			5!1 2!2 6!2 2!3 2!4 2!5 6!5 □!5 □!2 ○!3 ○!4 √!3 √!4 1!3 1!4 5!5 5!2 ⬠!6 =!6
+			▽!1 =!2 =!3 ⚂!2 ⚂!1 V!1 C!6 C!1 VI!1
+		`);
+		const selected = () => moments(recap(puzzle.moveHistorySnapshot()));
+		assert(!selected().some(m => m.kind === "missed intersection"));
+		play(puzzle, `
+			VI!2 △!5 △!2 ⚄!1 ⬠!1 ⚄!6 ⬠!2 ⬠!3 ⚄!4 ⚄!5 ◇!4 ▽!4 ▽!2 ▽!3 III!6 III!4 III!3
+			III!1 x!2 x!5 ⚀!6 ⚀!1 ⚀!3 ⚀!4 V!5 V!6 V!2 =!4
+		`);
+		const [clever, missed, cascade] = selected();
+		assert(clever.start === 54 && clever.category === "Clever move");
+		assert(missed.start === 59 && missed.category === "Missed opportunity");
+		assert(missed.explain.finish && missed.explain.clues.length === 2);
+		assert(missed.reasons[0] === "V must be in one of the two middle columns. " +
+			"Only one of those positions can be two away from =.");
+		assert(cascade.start === 93 && cascade.text.includes("entire board"));
+		play(puzzle, "⬠@5 4@3 +@3 1@2 E@5 I@4 VI@6 C@4 F@6 ⚄@3 6@1 IV!5 III@2 x@1 ⚂@4 ⚀@2 ⚁@6 ÷@6 A@1 ⚅@1 B@2");
+		const [combined] = selected().filter(m => m.category === "Puzzle highlight");
+		assert(combined.start === 93 && combined.end === 115 && combined.opening.finish);
+		assert(combined.text === "Placement cascade · 36 tiles placed with one intervening discard.");
+		puzzle.showAnalysis();
+		const panel = puzzle.analysis.querySelector(".analysis-recap");
+		panel.querySelector(".recap-moments").children[2].onclick();
+		assert(puzzle.proof.position === 93);
+		assert(puzzle.proof.steps[92].message.endsWith("No further discards were needed."));
+		puzzle.closeProof();
+		puzzle.closeAnalysis();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap finds intersecting clues but leaves a pair in the detailed report", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xf7c64a54);
@@ -431,6 +472,36 @@ Deno.test("a row contradiction highlights the original position and clears on ex
 	}
 });
 
+Deno.test("a cascade counts automatic placements and allows one discard per eight tiles", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	try {
+		for (const discards of [3, 4]) {
+			puzzle.newGame(0);
+			const place = slot => puzzle.requestTileAction(slot, slot.value, "place");
+			const run = () => recap(puzzle.moveHistorySnapshot()).candidates.find(c => c.kind === "cascade");
+			// Five clicks fill a row. Skip the row with a given tile.
+			puzzle.rows[0].slots.slice(0, 5).forEach(place);
+			const slot = puzzle.rows[5].slots[0];
+			for (let i = 1; i <= discards; i++)
+				puzzle.requestTileAction(slot, (slot.value + i) % 6, "remove");
+			puzzle.rows[1].slots.slice(0, 5).forEach(place);
+			puzzle.rows[3].slots.slice(0, 5).forEach(place);
+			puzzle.rows[4].slots.slice(0, 4).forEach(place);
+			assert(!run());
+			place(puzzle.rows[4].slots[4]);
+			if (discards === 3) {
+				const { start, end, count } = run().facts;
+				assert(start === 1 && end === 23 && count === 24);
+			} else {
+				assert(!run());
+			}
+		}
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap joins an indirect run to its opening and skips low scores", function() {
 	const before = { domains: [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]] };
 	const states = [before, before, before, {
@@ -449,12 +520,14 @@ Deno.test("recap joins an indirect run to its opening and skips low scores", fun
 Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening", function() {
 	const domains = [[1, 2, 4, 8, 16, 32], [63, 63, 63, 63, 63, 63]];
 	const states = [{ domains }, { domains, replay: true }, { domains, replay: true }, { domains }];
-	const opening = { score: 80, move: 1, kind: "opening", facts: { reach: 11 } };
+	const opening = { score: 80, move: 1, kind: "opening", facts: { reach: 12 } };
 	assert(!moments({ states, candidates: [opening] }).length);
+	const partial = { ...opening, move: 3, facts: { reach: 11 } };
+	assert(!moments({ states, candidates: [partial] }).length);
 	const later = { ...opening, move: 3, score: 75 };
 	const selected = moments({ states, candidates: [opening, later] });
 	assert(selected.length === 1 && selected[0].start === 3);
-	assert(selected[0].text === "Placement cascade · 5 more tiles could be placed without another discard.");
+	assert(selected[0].text === "Placement cascade · From here, placements alone could fill the entire board.");
 });
 
 Deno.test("recap connects an available placement to the tile discarded from that column", function() {
@@ -601,7 +674,8 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 					puzzle.requestTileAction(slot, slot.value, "place");
 		puzzle.showAnalysis();
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
-		panel.querySelector(".recap-moments").children[1].onclick();
+		const buttons = panel.querySelector(".recap-moments").children;
+		Array.from(buttons).find(b => b.children[1].textContent.includes("Move 39")).onclick();
 		const step = puzzle.proof.steps[38];
 		assert(puzzle.proof.position === 39 && step.clues.length === 2);
 		assert(step.clues.every(c => c.display.classList.contains("proof-current")));

@@ -386,6 +386,35 @@ globalThis.LogosRecap = function(game) {
 				[{ row, symbol, column: Math.log2(bits) }] : []);
 	}
 
+	const cascadeMinimum = 24;
+
+	// Count tiles, not clicks. Start and end on a placement, but allow
+	// one intervening discard per eight tiles. A later burst can make up
+	// for a slow start, so try every pair of endpoints (at most 36 tiles).
+	function placementCascade(states, positions, boundaries) {
+		let best;
+		for (let start = 1; start < states.length; start++) {
+			const before = positions[start - 1].placed;
+			if (positions[start].placed === before)
+				continue;
+			let discards = 0;
+			for (let end = start; end < states.length; end++) {
+				if (states[end].replay || (end > start && boundaries.has(end - 1)))
+					break;
+				if (positions[end].placed === positions[end - 1].placed) {
+					discards++;
+					continue;
+				}
+				const count = positions[end].placed - before;
+				if (count < cascadeMinimum || 8 * discards > count)
+					continue;
+				if (!best || count > best.count || (count === best.count && discards < best.discards))
+					best = { start, end, count, discards };
+			}
+		}
+		return best;
+	}
+
 	// Allow eight follow-up moves before pointing out an unused insight.
 	// Stop if a single clue settles the tile or the board rules it out.
 	function overlooked(states, positions, i, placement) {
@@ -872,6 +901,13 @@ globalThis.LogosRecap = function(game) {
 		const direct = (i, m) => positions[i].options.find(o => holds(o.after, m));
 		const rejected = new Set(branches.filter(b => b.depth === 1 && b.outcome === "rejected")
 			.map(b => b.start + 1));
+		const boundaries = new Set(branches.map(b => b.start));
+		const cascade = placementCascade(states, positions, boundaries);
+		if (cascade) {
+			const { start, end, count, discards } = cascade;
+			add(70 + Math.floor((count - cascadeMinimum) / 5), start, "cascade",
+				count + " tiles, " + discards + " intervening discards through #" + end, cascade);
+		}
 		let first = true;
 		for (let i = 1; i < states.length; i++) {
 			const move = states[i], before = states[i - 1].domains;
@@ -892,13 +928,26 @@ globalThis.LogosRecap = function(game) {
 				}
 				first = false;
 			}
-			if (gain >= 2) {
+			const finish = gain > 0 && positions[i].reach === before.flat().length &&
+				placed === positions[0].placed;
+			if (gain >= 2 || finish) {
 				// A fresh start is more interesting than an extension of a
 				// sequence of placements that was already available.
 				const fresh = placed === reach;
-				const score = Math.min(60, 10 + 4 * gain) + (fresh ? 20 : 0);
+				let score = Math.min(60, 10 + 4 * gain) + (fresh ? 20 : 0);
+				const facts = { reach: positions[i].reach };
+				if (finish) {
+					score = Math.max(score, 71);
+					// The last discard can unlock the run without placing
+					// anything itself. Keep that move as the replay anchor.
+					const start = placed === positions[i].placed ? i + 1 : i;
+					if (cascade?.start === start && (start === i || !boundaries.has(i))) {
+						facts.cascade = cascade;
+						score = Math.max(score, 75);
+					}
+				}
 				add(score, i, "opening", "placement-only reach " + reach + " → " +
-					positions[i].reach + " (" + placed + " already placed)", { reach: positions[i].reach });
+					positions[i].reach + " (" + placed + " already placed)", facts);
 			}
 			if (!options.length)
 				add(65, i, "bottleneck", "no single-clue deductions before this move");
@@ -964,7 +1013,6 @@ globalThis.LogosRecap = function(game) {
 
 		// Anchor the comparison where play diverged, not where a
 		// placement-only finish first became possible.
-		const boundaries = new Set(branches.map(b => b.start));
 		const standalone = i => discard(states[i]) && !states[i].replay && !rejected.has(i) &&
 			positions[i].placed === positions[i - 1].placed;
 		for (let start = 1; start < states.length; start++) {
@@ -1229,24 +1277,27 @@ globalThis.LogosRecap = function(game) {
 			return { category: "Missed opportunity", start: move, end: move,
 				text: "This placement was already possible " +
 					(facts.start ? "after move " + facts.start : "at the start") + "." };
+		case "cascade":
 		case "opening": {
-			const { domains } = states[move];
-			const placed = game.difficultyPlacements(domains);
-			const count = facts.reach - placed;
-			if (count < 2)
-				return;
-			let text;
-			if (facts.reach === domains.flat().length) {
-				const initial = game.difficultyPlacements(states[0].domains);
-				const first = placed > initial && game.difficultyPlacements(states[move - 1].domains) === initial;
-				if (!first)
-					return;
-				text = "After the first placement, the rest of the board could be filled without another discard.";
-			} else if (!placed) {
-				text = "Starting from an empty board, " + count + " tiles could be placed without another discard.";
-			} else {
-				text = count + " more tiles could be placed without another discard.";
+			const run = kind === "cascade" ? facts : facts.cascade;
+			if (run) {
+				const { count, discards, end } = run;
+				const how = discards === 0 ? "without a break" : discards === 1 ?
+					"with one intervening discard" : "with " + discards + " intervening discards";
+				return { category: "Puzzle highlight", start: move, end,
+					opening: facts.cascade && { finish: true },
+					text: "Placement cascade · " + count + " tiles placed " + how + "." };
 			}
+			// A hypothetical cascade is worth showing only if the
+			// placement-only finish starts with the very first tile.
+			const { domains } = states[move];
+			const initial = game.difficultyPlacements(states[0].domains);
+			if (facts.reach !== domains.flat().length ||
+			    game.difficultyPlacements(states[move - 1].domains) !== initial)
+				return;
+			const text = game.difficultyPlacements(domains) === initial ?
+				"From here, placements alone could fill the entire board." :
+				"After the first placement, the rest of the board could be filled without another discard.";
 			return { category: "Puzzle highlight", start: move, end: move, text: "Placement cascade · " + text };
 		}
 		}
@@ -1294,7 +1345,12 @@ globalThis.LogosRecap = function(game) {
 		}
 
 		const choices = [];
+		const isCascade = m => m.kind === "cascade" || m.kind === "opening" || m.opening?.finish;
 		for (const moment of eligible) {
+			// An available finish and an actual run can describe the
+			// same stretch even when their starting moves differ.
+			if (isCascade(moment) && choices.some(isCascade))
+				continue;
 			// A shorter route can subsume an interesting deduction.
 			// Prefer explaining the deduction even if the shortcut scored higher.
 			if (moment.kind === "shortcut" && moment.moves.some(step => clever.has(step)))
