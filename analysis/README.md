@@ -106,7 +106,13 @@ play isn't supported yet.
   the player places it in the only column common to both sets, highlight
   both clues. Describe the choice spatially when possible. For a triple,
   check that the distance from one tile explains the full restriction.
-  Only list column numbers when there are two alternatives.
+  Only list column numbers when there are two alternatives. A discard
+  can make the same placement by leaving one tile in a slot or one
+  column for a tile.
+* Look for the first time two clues together would place a tile on the
+  main board. If it stays unresolved for eight more moves, check how far
+  placements alone would go with that tile in place. Report a missed
+  opportunity if this adds at least two placements to the original reach.
 * Two or three tiles in a row may have only that many columns between
   them. Look for at least two consecutive discards of other tiles from
   those columns. Keep ordinary pairs in the detailed report. Only show

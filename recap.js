@@ -345,21 +345,91 @@ globalThis.LogosRecap = function(game) {
 
 	// Each clue leaves a choice. Together they fix the tile. Use the
 	// masks from the clues themselves, before automatic row deductions.
-	function intersection(puzzle, before, options, move) {
-		const cuts = options.filter(o => o.row === move.row && o.symbol === move.symbol);
-		// Start with the shortest list of alternatives, then explain
-		// how the second clue settles the choice.
-		// For equal choices, start from a known tile. Otherwise save
-		// the spatial explanation for the deciding clue if possible.
-		const ranked = cuts.map(cut => ({ ...cut, relation: spatialRelation(puzzle, before, cut) }));
-		const priority = cut => cut.relation?.fixed ? 0 : cut.relation ? 2 : 1;
-		ranked.sort((a, b) => columns(a.mask).length - columns(b.mask).length ||
-			priority(a) - priority(b));
-		for (const [i, a] of ranked.entries())
-			for (const b of ranked.slice(i + 1))
-				if ((a.mask & b.mask) === (1 << move.column))
-					return { clues: [a.clue, b.clue], masks: [a.mask, b.mask],
+	function* intersections(puzzle, before, options) {
+		const groups = new Map();
+		for (const o of options) {
+			if (o.placement)
+				continue;
+			const key = o.row * 6 + o.symbol;
+			if (!groups.has(key))
+				groups.set(key, []);
+			groups.get(key).push(o);
+		}
+		for (const cuts of groups.values()) {
+			if (cuts.length < 2)
+				continue;
+			// Prefer the shortest choice, starting from a known tile.
+			// Otherwise save the spatial explanation for the deciding clue.
+			const ranked = cuts.map(cut => ({ ...cut, relation: spatialRelation(puzzle, before, cut) }));
+			const priority = cut => cut.relation?.fixed ? 0 : cut.relation ? 2 : 1;
+			ranked.sort((a, b) => columns(a.mask).length - columns(b.mask).length ||
+				priority(a) - priority(b));
+			for (const [i, a] of ranked.entries()) {
+				const b = ranked.slice(i + 1).find(o => Number.isInteger(Math.log2(a.mask & o.mask)));
+				if (!b)
+					continue;
+				const placement = { row: a.row, symbol: a.symbol, column: Math.log2(a.mask & b.mask) };
+				if (!options.some(o => holds(o.after, placement)))
+					yield { placement, clues: [a.clue, b.clue], masks: [a.mask, b.mask],
 						relations: [a.relation, b.relation] };
+				break;
+			}
+		}
+	}
+
+	// A discard and a placement may have exactly the same effect. Look
+	// at the resulting row, including any automatic placements.
+	function placementsAfter(before, move) {
+		const row = move.row;
+		return move.domains[row].flatMap((bits, symbol) =>
+			bits && bits !== before[row][symbol] && !(bits & (bits - 1)) ?
+				[{ row, symbol, column: Math.log2(bits) }] : []);
+	}
+
+	// Allow eight follow-up moves before pointing out an unused insight.
+	// Stop if a single clue settles the tile or the board rules it out.
+	function overlooked(states, positions, i, placement) {
+		const { row, symbol, column } = placement;
+		const target = 1 << column, delay = 8;
+		if (i <= 0 || i + delay >= states.length || states[i].position === 1)
+			return false;
+		for (let k = i; k <= i + delay; k++) {
+			const step = states[k], bits = step.domains[row][symbol];
+			if (step.replay || !(bits & target) || bits === target ||
+			    positions[k]?.options.some(o => holds(o.after, placement)))
+				return false;
+		}
+		return true;
+	}
+
+	// Only report the first opportunity, and only if it would have
+	// unlocked further placements beyond those already available.
+	function missedIntersections(puzzle, states, positions, add, evidence) {
+		const seen = new Set();
+		for (const [i, { options, reach }] of positions.entries()) {
+			const before = states[i].domains;
+			for (const match of intersections(puzzle, before, options)) {
+				const { placement } = match;
+				const { row, symbol } = placement;
+				const key = row * 6 + symbol;
+				if (seen.has(key))
+					continue;
+				seen.add(key);
+				if (!overlooked(states, positions, i, placement))
+					continue;
+				const after = game.copyDomains(before);
+				after[row][symbol] = 1 << placement.column;
+				game.propagatePencilRow(after[row]);
+				const total = game.difficultyPlacements(follow(puzzle.clues, after).domains);
+				const gain = total - reach;
+				if (gain < 2)
+					continue;
+				const finish = total === before.flat().length;
+				add(finish ? 81 : 74, i, "missed intersection", label(placement) + " via " +
+					evidence(match.clues) + ", placement-only reach " + reach + " → " + total,
+					{ ...match, finish });
+			}
+		}
 	}
 
 	// Two or three tiles can reserve as many columns between them.
@@ -490,24 +560,13 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	// A five-tile line needs two columns on each side of its center.
-	// Anchor the observation when just one central slot remains. Allow
-	// eight more moves to use it before calling it a missed opportunity.
+	// Anchor the observation when just one central slot remains.
 	function missedCenter(states, positions, middle, size) {
-		const delay = 8;
 		const mask = ((1 << (size - 4)) - 1) << 2;
-		const bits = step => step.domains[middle.row][middle.symbol];
-		const i = states.findIndex(step => columns(bits(step) & mask).length === 1);
-		if (i <= 0 || i + delay >= states.length || states[i].position === 1)
-			return;
-		const target = bits(states[i]) & mask;
-		const placement = { ...middle, column: Math.log2(target) };
-		for (let k = i; k <= i + delay; k++) {
-			const step = states[k];
-			if (step.replay || !(bits(step) & target) || bits(step) === target ||
-			    positions[k]?.options.some(o => holds(o.after, placement)))
-				return;
-		}
-		return i;
+		const bits = step => step.domains[middle.row][middle.symbol] & mask;
+		const i = states.findIndex(step => Number.isInteger(Math.log2(bits(step))));
+		if (i > 0 && overlooked(states, positions, i, { ...middle, column: Math.log2(bits(states[i])) }))
+			return i;
 	}
 
 	// Two triples sharing an end must extend in opposite directions
@@ -626,7 +685,7 @@ globalThis.LogosRecap = function(game) {
 						if (spans.end === i)
 							continue;
 						run = { clues: [clue], sequence: line, ...spans };
-						add(82, i, "neighbor overlap", "covers " + (spans.first + 1) +
+						add(75, i, "neighbor overlap", "covers " + (spans.first + 1) +
 							" via " + evidence(run.clues), run);
 						continue;
 					}
@@ -747,12 +806,25 @@ globalThis.LogosRecap = function(game) {
 							group.tiles.map(tile).join(", ") + " in " + columns(group.mask).join(", "), group);
 					}
 				}
-				if (!discard(move)) {
-					const match = intersection(puzzle, before, options, move);
-					if (match)
+				// A discard can place the remaining tile in its slot, or
+				// place the discarded tile in its only remaining column.
+				const placements = discard(move) ? placementsAfter(before, move).filter(p =>
+					p.column === move.column || p.symbol === move.symbol) : [move];
+				let cases;
+				if (placements.length) {
+					for (const match of intersections(puzzle, before, options)) {
+						if (!placements.some(p => p.symbol === match.placement.symbol &&
+						    p.row === match.placement.row && p.column === match.placement.column))
+							continue;
 						add(84, i, "intersection", evidence(match.clues), match);
+						break;
+					}
+					for (const placement of placements) {
+						cases = eitherWay(puzzle, before, placement);
+						if (cases)
+							break;
+					}
 				}
-				const cases = !discard(move) && eitherWay(puzzle, before, move);
 				const pair = discard(move) && collision(puzzle, before, move);
 				// A tentative board may be inconsistent. Use local explanations
 				// there, since following arbitrary clues can hit a contradiction.
@@ -832,9 +904,7 @@ globalThis.LogosRecap = function(game) {
 				add(65, i, "bottleneck", "no single-clue deductions before this move");
 			if (positions[i].placed > placed) {
 				// A discard can itself cause several placements.
-				const gained = move.domains.flatMap((row, r) => row.flatMap((bits, symbol) =>
-					bits !== before[r][symbol] && !(bits & (bits - 1)) ?
-						[{ row: r, symbol, column: Math.log2(bits) }] : []));
+				const gained = placementsAfter(before, move);
 				for (const source of gained) {
 					const slot = puzzle.rows[source.row].slots[source.column];
 					const leads = newLeads(options, positions[i].options, slot);
@@ -862,6 +932,7 @@ globalThis.LogosRecap = function(game) {
 		}
 
 		const indirect = deductions(states, positions, rejected, add);
+		missedIntersections(puzzle, states, positions, add, evidence);
 		for (const trial of trials) {
 			// Once a clue or row is impossible we can point to the
 			// contradiction without knowing the answer. Don't attribute
@@ -1039,20 +1110,27 @@ globalThis.LogosRecap = function(game) {
 				explain: { clues: [] }, text: "Columns " + list(columns(facts.mask)) +
 					" are reserved for " + names + "." };
 		}
+		case "missed intersection":
 		case "intersection": {
-			const step = states[move], name = symbol(step);
+			const name = symbol(facts.placement);
 			const choices = columns(facts.masks[0]);
 			const [a, b] = facts.relations;
 			const describe = r => r.phrase + " " + symbol(r.tile);
-			const text = "Only one position for " + name + " fits both clues.";
+			const missed = kind === "missed intersection";
+			const text = missed && facts.finish ?
+				name + " was already forced. Placements alone could finish the puzzle." :
+				"Only one position for " + name + " fits both clues.";
 			let first;
 			if (a?.fixed || (a && choices.length > 2))
 				first = name + " must be " + describe(a) + ".";
+			else if (choices.length === 2 && choices[0] === 3 && choices[1] === 4)
+				first = name + " must be in one of the two middle columns.";
 			else if (choices.length === 2)
 				first = "One clue puts " + name + " in column " + choices.join(" or ") + ".";
 			const second = b ? "Only one of those positions can be " + describe(b) + "." :
 				"Only one of those positions fits the other clue.";
-			return { category: "Clever move", start: move, end: move, explain: facts,
+			return { category: missed ? "Missed opportunity" : "Clever move",
+				start: move, end: move, explain: facts,
 				text, reasons: [first ? first + " " + second : text] };
 		}
 		case "narrow opening":

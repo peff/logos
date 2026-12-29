@@ -238,6 +238,24 @@ Deno.test("recap explains the smaller choice before applying the other clue", fu
 	}
 });
 
+Deno.test("discarding the other candidate counts as placing the intersection", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	try {
+		for (const action of ["5@5", "1!5"]) {
+			puzzle.newGame(0xc82bd9c9);
+			play(puzzle, "+@2 2@3 III@1 3!5 4!5 6!5 " + action);
+			const report = recap(puzzle.moveHistorySnapshot());
+			const cross = moments(report).find(m => m.kind === "intersection");
+			assert(cross.start === 7 && cross.text === "Only one position for 5 fits both clues.");
+			assert(cross.reasons[0].startsWith("5 must be two away from 2."));
+			assert(!report.candidates.some(c => c.kind === "missed intersection"));
+		}
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap finds intersecting clues but leaves a pair in the detailed report", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xf7c64a54);
@@ -251,7 +269,7 @@ Deno.test("recap finds intersecting clues but leaves a pair in the detailed repo
 		const report = recap(puzzle.moveHistorySnapshot());
 		const [cross] = moments(report);
 		assert(cross.start === 34 && cross.text === "Only one position for √ fits both clues.");
-		assert(cross.reasons[0] === "One clue puts √ in column 3 or 4. " +
+		assert(cross.reasons[0] === "√ must be in one of the two middle columns. " +
 			"Only one of those positions can be next to +.");
 		const [a, b] = cross.explain.masks;
 		assert(a !== 8 && b !== 8 && (a & b) === 8);
