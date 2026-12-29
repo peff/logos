@@ -2027,6 +2027,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (moment.onMove) {
 			move.category = moment.category;
 			move.message += " " + moment.onMove;
+			move.earlier = moment.earlier;
 			return move;
 		}
 		if (moment.category === "Clever move") {
@@ -3083,6 +3084,48 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.say("");
 	}
 
+	// Link the two recorded boards in both directions. Resolve positions
+	// in the current path, which may include extra notes or trial steps.
+	this.renderRecapMessage = function(elem, step) {
+		const proof = this.proof;
+		const event = s => s.event?.type === "suppose-keep" ? s.clock : s.event;
+		const current = step ? event(step) : proof.initial;
+		const earlier = step?.earlier;
+		const message = step ? step.message : "Starting position.";
+		const wrapper = renderProofMessage(this, elem, earlier ?
+			message.slice(0, message.lastIndexOf(earlier.label)) : message);
+		const link = (label, to) => {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "recap-jump";
+			button.textContent = label;
+			button.onclick = () => {
+				proof.position = to;
+				this.showProofPosition();
+				elem.querySelector(".recap-jump").focus();
+			};
+			wrapper.append(button, document.createTextNode("."));
+		};
+		if (earlier) {
+			const to = earlier.event === proof.initial ? 0 :
+				proof.steps.findIndex(s => event(s) === earlier.event) + 1;
+			// An intermediate move inside a folded Apply has no step.
+			if (to || earlier.event === proof.initial)
+				link(earlier.label, to);
+			else
+				wrapper.appendChild(document.createTextNode(earlier.label + "."));
+		}
+		if (!current)
+			return;
+		for (const [i, later] of proof.steps.entries()) {
+			if (later.earlier?.event !== current)
+				continue;
+			later.earlier.clue.display?.classList.add("proof-current");
+			appendProofSymbols(this, wrapper, " " + later.earlier.message);
+			link(later.heading.toLowerCase(), i + 1);
+		}
+	}
+
 	this.showProofPosition = function() {
 		if (!this.proof)
 			return;
@@ -3103,9 +3146,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.renderProofDomains(this.proof.base,
 				this.proof.basePlacements);
 			positionElem.textContent = this.proof.recap ? "Recap · Start" : "Before the proof";
-			deductionElem.textContent = this.proof.recap ? "Starting position." : this.proof.hint ?
-				(this.proof.supposeSnapshot ? "The Suppose board as it stood." : "The board as it stood.") :
-				"The board as it stood before the mistake.";
+			if (this.proof.recap)
+				this.renderRecapMessage(deductionElem);
+			else
+				deductionElem.textContent = this.proof.hint ?
+					(this.proof.supposeSnapshot ? "The Suppose board as it stood." : "The board as it stood.") :
+					"The board as it stood before the mistake.";
 		} else {
 			var step = this.proof.steps[position - 1];
 			if (step.chalkBase)
@@ -3131,8 +3177,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				positionElem.textContent = "Step " + position + " of " +
 					this.proof.steps.length;
 			}
-			renderProofMessage(this, deductionElem, step.message,
-				step.conclusion && !step.stalled, step.contradicts);
+			if (this.proof.recap)
+				this.renderRecapMessage(deductionElem, step);
+			else
+				renderProofMessage(this, deductionElem, step.message,
+					step.conclusion && !step.stalled, step.contradicts);
 			for (var i = 0; i < step.clues.length; i++)
 				step.clues[i].display?.classList.add("proof-current");
 		}
@@ -6936,6 +6985,12 @@ function renderProofMessage(puzzle, elem, message, qed, contradicts) {
 	elem.textContent = proofMessageText(puzzle, message) + suffix;
 	var wrapper = document.createElement("span");
 	wrapper.className = "proof-message";
+	appendProofSymbols(puzzle, wrapper, message + suffix);
+	elem.replaceChildren(wrapper);
+	return wrapper;
+}
+
+function appendProofSymbols(puzzle, wrapper, message) {
 	var pattern = /\ue000(\d+):(\d+)\ue001/g;
 	var offset = 0;
 	var match;
@@ -6950,8 +7005,7 @@ function renderProofMessage(puzzle, elem, message, qed, contradicts) {
 		wrapper.appendChild(tile);
 		offset = pattern.lastIndex;
 	}
-	wrapper.appendChild(document.createTextNode(message.slice(offset) + suffix));
-	elem.replaceChildren(wrapper);
+	wrapper.appendChild(document.createTextNode(message.slice(offset)));
 }
 
 /*

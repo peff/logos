@@ -27,7 +27,9 @@ before starting a puzzle. Leave the seed field empty to see the link.
 
 Clever moves carry their explanations on the moves themselves, including
 each discard in a sequence. A move that was available much earlier also
-carries its own note.
+carries its own note. Follow the move number to see the earlier board
+with the relevant clue highlighted. The earlier move always includes
+a link forward to the eventual move.
 
 Other observations have their own replay steps.
 The board and clock stay still while the relevant clues light up. Bottlenecks

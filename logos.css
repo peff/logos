@@ -965,6 +965,7 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	display: none;
 }
 
+#proof-controls .recap-jump,
 #proof-controls .recap-return,
 #proof-controls .proof-reveal {
 	padding: 0;
@@ -976,6 +977,11 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	text-shadow: none;
 	text-decoration: underline;
 	text-underline-offset: 0.1em;
+}
+
+#proof-controls .recap-jump {
+	font: inherit;
+	white-space: nowrap;
 }
 
 .proof-position, .suppose-label {

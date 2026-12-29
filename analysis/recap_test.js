@@ -85,8 +85,28 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(currentStep(puzzle).event.action === "remove");
 		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) ===
 			"Discard = from column 4. This was already possible after move 40.");
+		const jump = () => puzzle.proofControls.querySelector(".proof-deduction").querySelector(".recap-jump");
+		assert(jump().textContent === "move 40");
+		const delayed = currentStep(puzzle);
+		jump().onclick();
+		assert(currentStep(puzzle).heading === "Move 40");
+		assert(currentStep(puzzle).event === delayed.earlier.event);
+		assert(delayed.earlier.clue.display.classList.contains("proof-current"));
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === "Place F in column 4.");
+		assert(jump().textContent === "move 82");
+		// The note belongs to move 40 even when arriving via the arrows.
+		puzzle.moveProof(-1);
+		puzzle.moveProof(1);
+		assert(jump().textContent === "move 82");
+		assert(delayed.earlier.clue.display.classList.contains("proof-current"));
+		jump().onclick();
+		assert(currentStep(puzzle) === delayed);
 		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 83");
+		puzzle.moveProof(-1);
+		jump().onclick();
+		puzzle.moveProof(1);
+		assert(heading.textContent === "Recap · Move 41");
 		puzzle.closeProof();
 		assert(!puzzle.analysis.hidden && buttons[2].focused && !puzzle.pendingProof);
 		panel.querySelector(".recap-all").onclick();

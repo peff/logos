@@ -1125,7 +1125,7 @@ globalThis.LogosRecap = function(game) {
 						gained.map(label).join(", ") + " after #" + start + " via " +
 						evidence([earlier.clue]) + ", " + wait + " intervening moves" +
 						(only ? ", last available clue" : ""),
-						{ start, earlierMove: holds(earlier.after, move) ? move : gained[0] });
+						{ start, clue: earlier.clue, earlierMove: holds(earlier.after, move) ? move : gained[0] });
 				}
 			}
 		}
@@ -1446,7 +1446,9 @@ globalThis.LogosRecap = function(game) {
 			const label = start ? "move " + start : "the start";
 			const when = " was already possible " + (start ? "after " : "at ") + label + ".";
 			return { category: "Missed opportunity", start: move, end: move, text: action + when, earlierMove,
-				onMove: (earlierMove === states[move] ? "This" : action) + when };
+				onMove: (earlierMove === states[move] ? "This" : action) + when,
+				earlier: { event: states[start], label, clue: facts.clue,
+					message: action + " was possible here, but you didn’t do it until " } };
 		}
 		case "cascade":
 		case "opening": {
