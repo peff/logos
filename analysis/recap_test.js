@@ -267,6 +267,80 @@ Deno.test("an intervening move separates consecutive groups of Applies", async f
 	}
 });
 
+Deno.test("a first-click loss ends the replay and leaves Explain mistake available", function() {
+	for (const action of ["place", "remove"]) {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		puzzle.finishRun = () => {};
+		puzzle.newGame(0);
+		puzzle.continueAfterLoss = false;
+		try {
+			const slot = puzzle.rows[0].slots[0];
+			const symbol = action === "place" ? (slot.value + 1) % 6 : slot.value;
+			const tile = slot.possibilityElems[symbol];
+			puzzle.requestTileAction(slot, symbol, action);
+			const history = JSON.stringify(puzzle.moveHistorySnapshot());
+			assert(puzzle.gameOver && !slot.single);
+			puzzle.showAnalysis();
+			const panel = puzzle.analysis.querySelector(".analysis-recap");
+			assert(!panel.hidden && !panel.querySelector(".recap-moments").children.length);
+			panel.querySelector(".recap-all").onclick();
+			puzzle.moveProof(1);
+			const heading = puzzle.proofControls.querySelector(".proof-position");
+			assert(heading.textContent === "Mistake · Move 1");
+			assert(currentStep(puzzle).message.startsWith(action === "place" ? "Placed" : "Discarded"));
+			assert(tile.classList.contains("failed-action"));
+			assert(puzzle.proof.steps.length === 1);
+			assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+			puzzle.moveProof(-1);
+			assert(!tile.className.includes("failed-action"));
+			puzzle.moveProof(1);
+			assert(currentStep(puzzle).category === "Mistake");
+			puzzle.closeProof();
+			assert(!slot.single && slot.possibleElem.className === "solution");
+			assert(tile.classList.contains("failed-action") && !puzzle.explainButton.disabled);
+			assert(JSON.stringify(puzzle.moveHistorySnapshot()) === history);
+			puzzle.closeAnalysis();
+			puzzle.explainLoss();
+			assert(puzzle.proof.failedSlot === slot && puzzle.proof.failedValue === symbol);
+			assert(puzzle.proof.steps.length && !puzzle.proof.recap);
+			puzzle.closeProof();
+		} finally {
+			puzzle.stopTimer();
+			puzzle.say("");
+		}
+	}
+});
+
+Deno.test("a loss during Apply or Reject uses the existing failure step", async function() {
+	for (const apply of [true, false]) {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		puzzle.finishRun = () => {};
+		puzzle.newGame(0);
+		puzzle.continueAfterLoss = false;
+		try {
+			const slot = puzzle.rows[0].slots[0];
+			puzzle.enterSuppose();
+			puzzle.requestTileAction(slot, (slot.value + 1) % 6, apply ? "place" : "remove");
+			if (apply)
+				await puzzle.acceptSuppose();
+			else
+				puzzle.rejectSuppose();
+			puzzle.showAnalysis();
+			const panel = puzzle.analysis.querySelector(".analysis-recap");
+			panel.querySelector(".recap-all").onclick();
+			assert(puzzle.proof.steps.length === 2);
+			puzzle.moveProof(2);
+			assert(currentStep(puzzle).category === "Mistake" && currentStep(puzzle).failure);
+			assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+			puzzle.closeProof();
+			puzzle.closeAnalysis();
+		} finally {
+			puzzle.stopTimer();
+			puzzle.say("");
+		}
+	}
+});
+
 Deno.test("a failed Apply reports the mistake after the entire tentative branch", async function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

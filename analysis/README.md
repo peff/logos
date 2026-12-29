@@ -6,12 +6,18 @@ scorer, and deduction functions from the game's `logos.js`.
 
 ## Move recaps
 
-After solving a solo game, open Options and click the current seed's
+After a solo game ends, open Options and click the current seed's
 difficulty to open Puzzle analysis. Click three times on the first visit
 to unlock it. The experimental Recap section uses the same selection
 rules as `--moments`. Select a caption to jump to that part of the game,
 or choose **Replay from start**. Use the arrows to step through the moves,
-including Suppose branches. **Back to analysis** restores the solved board.
+including Suppose branches. **Back to analysis** restores the end screen.
+
+If a mistake ended the game, the last replay step highlights the
+failed placement or discard. For the proof, close
+the replay and analysis, then select **Explain mistake** on the loss
+screen. With **Continue after loss** enabled, the recap waits until you
+finish the puzzle in Zen mode.
 
 In a solo game, **Load move history** in Puzzle analysis opens a completed
 JSON export in the current tab. It replaces the current puzzle without

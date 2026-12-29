@@ -1950,13 +1950,16 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		list.replaceChildren();
 		const all = panel.querySelector(".recap-all");
 		all.onclick = null;
-		if (!this.gameOver || this.actionController || !this.moveRecording ||
-		    !this.rows.every(row => row.isComplete()) || !globalThis.LogosRecap)
+		if (!this.gameOver || this.actionController || !this.moveRecording || !globalThis.LogosRecap)
 			return;
 
-		/* Mistakes in Zen mode leave the board unchanged. Number only
-		 * successful moves, as in the exported recap. */
+		// A loss reveals the solution without changing the recorded
+		// board. Keep the failed move out of the deduction analysis.
 		const history = this.moveHistorySnapshot();
+		const last = history.events.at(-1);
+		const loss = last?.type === "move" && !this.recapMoveSucceeded(last) ? last : null;
+		if (!loss && !this.rows.every(row => row.isComplete()))
+			return;
 		const events = history.events.filter(e => e.type !== "move" || this.recapMoveSucceeded(e));
 		const engine = globalThis.LogosRecap({ defaultSymbols, difficultyOpportunities,
 			positionContradiction, mapProofSymbols,
@@ -1967,10 +1970,24 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			moments = engine.moments(report, m => proofSymbolReference(this, m.row, m.symbol));
 		}
 		const steps = this.recapSteps(history, report, moments);
+		if (loss) {
+			// Apply and Reject already show the failed action.
+			let step = steps.at(-1);
+			if (step?.failure !== loss) {
+				const tile = proofSymbolReference(this, loss.row, loss.symbol);
+				const action = loss.action === "place" ? "Placed " + tile + " in" : "Discarded " + tile + " from";
+				const number = events.filter(e => e.type === "move").length + 1;
+				step = { event: loss, failure: loss, heading: "Move " + number,
+					domains: loss.domains, placements: loss.placements, clues: [],
+					message: action + " column " + (loss.column + 1) + "." };
+				steps.push(step);
+			}
+			step.category = "Mistake";
+		}
 		if (!steps.length)
 			return;
 		panel.hidden = false;
-		all.onclick = () => this.openRecap(history.initial, steps, 0, all);
+		all.onclick = () => this.openRecap(history.initial, steps, 0, all, loss);
 		for (const moment of moments) {
 			const button = document.createElement("button");
 			button.type = "button";
@@ -1993,7 +2010,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 						steps[position - 1], moment.collision);
 					replay = [...steps.slice(0, position - 1), ...trial, ...steps.slice(position - 1)];
 				}
-				this.openRecap(history.initial, replay, position, button);
+				this.openRecap(history.initial, replay, position, button, loss);
 			};
 			list.appendChild(button);
 		}
@@ -2202,9 +2219,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return steps;
 	}
 
-	this.openRecap = function(initial, steps, position, button) {
+	this.openRecap = function(initial, steps, position, button, loss) {
 		this.closeAnalysis();
-		this.proof = { recap: button, steps, position, base: initial.domains,
+		this.proof = { recap: button, steps, position, loss, base: initial.domains,
 			basePlacements: initial.placements, initial,
 			savedTimer: { text: this.timerText.textContent, title: this.timer.title,
 				zen: this.timer.classList.contains("zen") } };
@@ -2963,6 +2980,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			failedSlot: proof.failedSlot,
 			failedValue: proof.failedValue,
 		};
+		if (proof.loss) {
+			const { row, column, symbol } = proof.loss;
+			this.pendingProof = { failedSlot: this.rows[row].slots[column],
+				failedValue: symbol, continueGame: false };
+		}
 		this.proof = null;
 		if (proof.supposeSnapshot && this.suppose) {
 			this.suppose.displayed = null;
@@ -2985,10 +3007,19 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				row.elem.classList.remove("pencil-conflict");
 				for (const slot of row.slots) {
 					renderTileSymbol(slot.singleElem, slot.symbol());
-					slot.displaySingle();
+					if (slot.single)
+						slot.displaySingle();
+					else {
+						slot.displayPossible();
+						slot.reveal();
+					}
 				}
 			}
-			this.explainButton.disabled = true;
+			if (this.pendingProof) {
+				const { failedSlot, failedValue } = this.pendingProof;
+				failedSlot.possibilityElems[failedValue].classList.add("failed-action");
+			}
+			this.explainButton.disabled = !proof.loss;
 			this.toggleModal(this.analysis, this.optionsButton, "Close");
 			proof.recap.focus();
 			return;
