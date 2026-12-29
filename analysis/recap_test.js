@@ -44,7 +44,8 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(selected.length === 3);
 		assert(selected[0].start === 13 && selected[0].end === 14);
 		assert(selected[0].combined.rounds === Infinity && selected[0].text.includes("between III and V"));
-		assert(selected[1].start === 24 && selected[1].text.includes("same placement"));
+		assert(selected[1].start === 24 && selected[1].end === 24);
+		assert(selected[1].text === "Whether + or = goes in column 6, V must go in column 5.");
 		assert(selected[2].start === 82 && selected[2].end === 82);
 		assert(selected[2].kind === "available earlier");
 
@@ -69,7 +70,14 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 			assert(Logos.proofMessageText(puzzle, step.message).includes("between III and V"));
 		}
 		puzzle.closeProof();
+		buttons[1].onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
+		assert(heading.textContent === "Clever move · Move 24");
+		assert(currentStep(puzzle).clues.length === 1);
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === selected[1].text);
+		puzzle.moveProof(-1);
+		assert(currentStep(puzzle).category !== "Clever move");
+		puzzle.closeProof();
 		buttons[2].onclick();
 		assert(puzzle.analysis.hidden && heading.textContent === "Missed opportunity · Move 82");
 		assert(puzzle.proof.steps.every(s => !s.heading.startsWith("Move 82.")));
@@ -1114,7 +1122,9 @@ Deno.test("a repeated relationship does not bring back an abandoned supposition"
 Deno.test("distinct clever moves of the same kind can share the recap", function() {
 	const states = [{}, {}, {}, {}, {}];
 	const candidates = [3, 2, 4, 1].map((move, i) =>
-		({ kind: "either way", score: 90 - i, move, facts: { fromRejection: false } }));
+		({ kind: "either way", score: 90 - i, move, facts: {
+			row: 0, symbols: [0, 1], column: 0, clue: {}, placement: { row: 1, symbol: i, column: 1 },
+		} }));
 	const selected = moments({ states, candidates });
 	assert(selected.map(m => m.start).join() === "2,3,4");
 });

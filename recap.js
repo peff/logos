@@ -81,7 +81,7 @@ globalThis.LogosRecap = function(game) {
 						.some(m => m.row === target.row && m.symbol === target.symbol &&
 							m.after === (1 << target.column))));
 				if (clue)
-					return { row, column, symbols, clue };
+					return { row, column, symbols, clue, placement: target };
 			}
 		}
 	}
@@ -1024,11 +1024,8 @@ globalThis.LogosRecap = function(game) {
 				const score = cases ? 75 : path ? 25 : 40;
 				const detail = cases ? cases.symbols.map(symbol => label({ ...cases, symbol })).join(" or ") +
 					" with " + evidence([cases.clue]) : path ? evidence(path) : "no single-clue chain found";
-				const previous = states[i - 1];
-				const fromRejection = cases && rejected.has(i - 1) &&
-					previous.row === cases.row && previous.column === cases.column;
 				add(score + (!options.length ? 20 : 0), i, cases ? "either way" : "indirect",
-					detail + " (" + options.length + " other deductions)", { fromRejection });
+					detail + " (" + options.length + " other deductions)", cases);
 			}
 			triples(puzzle, states, positions, indirect, add, evidence);
 			synthesized(puzzle, states, indirect, collisions, add, evidence);
@@ -1430,9 +1427,15 @@ globalThis.LogosRecap = function(game) {
 				text: facts.available.map(symbol).join(" and ") + " could already be placed before these " +
 					(facts.end - move + 1) + " discards." };
 		}
-		case "either way":
-			return { category: "Clever move", start: facts.fromRejection ? move - 1 : move, end: move,
-				text: "Both remaining possibilities forced the same placement." };
+		case "either way": {
+			const [a, b] = facts.symbols.map(s => symbol({ row: facts.row, symbol: s }));
+			const { placement } = facts;
+			const text = "Whether " + a + " or " + b + " goes in column " + (facts.column + 1) +
+				", " + symbol(placement) + " must go in column " + (placement.column + 1) + ".";
+			return { category: "Clever move", start: move, end: move, text,
+				explain: { placement, clues: [facts.clue] },
+				reasons: discard(states[move]) ? undefined : [text] };
+		}
 		case "available earlier":
 			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
 				text: "Placing " + symbol(facts.placement) + " in column " + (facts.placement.column + 1) +
