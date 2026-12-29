@@ -2110,8 +2110,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.showHighlights = function() {
 		if (!this.recap)
 			return;
-		if (this.proof) {
-			this.closeProof();
+		if (this.proof && !this.proofControls.hidden) {
+			if (this.proof.recap) {
+				// Keep the current move on the board behind the overview.
+				this.proofControls.hidden = true;
+				this.updateGameTools();
+			} else
+				this.closeProof();
 			(this.highlightsButton.disabled ? this.movesButton : this.highlightsButton).focus();
 		} else if (this.recap.hasHighlights) {
 			this.toggleModal(this.highlightsMenu, this.highlightsButton, "Close");
@@ -2128,6 +2133,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.showMoves = function() {
 		if (!this.recap)
 			return;
+		if (this.proof?.recap && this.proofControls.hidden) {
+			this.proofControls.hidden = false;
+			this.updateGameTools();
+			this.movesButton.focus();
+			return;
+		}
 		const { initial, steps, first, bookmark, loss } = this.recap;
 		const resume = !this.proof?.recap && bookmark;
 		this.openRecap(initial, resume ? bookmark.steps : steps, resume ? bookmark.position : first, loss);
@@ -3066,9 +3077,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				for (var slot of row.slots)
 					slot.elem.classList.remove("suppose-placed");
 		}
+		this.proofControls.hidden = false;
 		this.updateSupposeControls();
 		this.updateRevealClueControl(false);
-		this.proofControls.hidden = false;
 		document.body.classList.add("proof-active");
 		if (!this.proof.recap)
 			this.explainButton.disabled = false;
@@ -3316,7 +3327,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.moveProof = function(direction) {
-		if (!this.proof)
+		if (!this.proof || this.proofControls.hidden)
 			return;
 		var position = this.proof.position + direction;
 		if (position < 0 || position > this.proof.steps.length)
@@ -5684,20 +5695,21 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.proofControls.classList[viewing ? "add" : "remove"]("recap-active");
 		const enabled = !!this.recap && !this.actionController;
 		this.highlightsButton.hidden = this.movesButton.hidden = !enabled;
-		this.recapSummary.hidden = !enabled || !!this.proof;
+		const overview = !this.proof || (viewing && this.proofControls.hidden);
+		this.recapSummary.hidden = !enabled || !overview;
 		if (enabled) {
 			const has = this.recap.hasHighlights;
 			const highlights = this.highlightsButton, moves = this.movesButton;
-			highlights.disabled = !has && !this.proof;
-			highlights.title = this.proof ? (has ? "Show highlights" : "Return to overview") :
+			highlights.disabled = !has && overview;
+			highlights.title = !overview ? (has ? "Show highlights" : "Return to overview") :
 				(has ? "Expand highlights" : "No highlights");
 			highlights.setAttribute("aria-label", highlights.title);
-			highlights.setAttribute("aria-haspopup", !this.proof && has ? "dialog" : "false");
-			highlights.setAttribute("aria-pressed", String(!this.proof && has));
-			moves.title = viewing ? "Go to first move" :
-				this.recap.bookmark ? "Resume viewing moves" : "View moves from start";
+			highlights.setAttribute("aria-haspopup", overview && has ? "dialog" : "false");
+			highlights.setAttribute("aria-pressed", String(overview && has));
+			moves.title = viewing && !overview ? "Go to first move" :
+				viewing || this.recap.bookmark ? "Resume viewing moves" : "View moves from start";
 			moves.setAttribute("aria-label", moves.title);
-			moves.setAttribute("aria-pressed", String(viewing));
+			moves.setAttribute("aria-pressed", String(viewing && !overview));
 			this.explainButton.disabled = !this.recap.loss;
 		}
 		var hintLabel = viewing ? (this.proof.loss ? "Explain mistake" : "Hint") :

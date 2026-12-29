@@ -105,6 +105,18 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		puzzle.moveProof(1);
 		assert(jump().textContent === "move 82");
 		assert(delayed.earlier.clue.display.classList.contains("proof-current"));
+		const time = puzzle.timerText.textContent;
+		puzzle.showHighlights();
+		assert(!puzzle.recapSummary.hidden && puzzle.proofControls.hidden);
+		assert(puzzle.movesButton.title === "Resume viewing moves");
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).heading === "Move 40");
+		assert(delayed.earlier.clue.display.classList.contains("proof-current"));
+		assert(puzzle.timerText.textContent === time);
+		assert(puzzle.rows.some(row => row.slots.some(slot => !slot.possibleElem.hidden)));
+		puzzle.showMoves();
+		assert(puzzle.recapSummary.hidden && !puzzle.proofControls.hidden);
+		assert(currentStep(puzzle).heading === "Move 40");
 		jump().onclick();
 		assert(currentStep(puzzle) === delayed);
 		puzzle.moveProof(1);
@@ -124,6 +136,7 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(panel.open);
 		puzzle.closeHighlights();
 		assert(!panel.open);
+		assert(puzzle.proof.position === 1 && !puzzle.recapSummary.hidden);
 		puzzle.showMoves();
 		assert(heading.textContent === "Recap · Move 1");
 		puzzle.moveProof(-1);
@@ -412,6 +425,8 @@ Deno.test("a first-click loss ends the replay and leaves Explain mistake availab
 			assert(puzzle.proof.steps.length && !puzzle.proof.recap);
 			puzzle.showMoves();
 			assert(puzzle.proof.recap && !puzzle.explainButton.disabled);
+			puzzle.showHighlights();
+			assert(puzzle.highlightsButton.disabled && !puzzle.recapSummary.hidden);
 			puzzle.showHintView();
 			assert(puzzle.proof.failedSlot === slot && !puzzle.proof.recap);
 			puzzle.showHighlights();
