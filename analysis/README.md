@@ -55,7 +55,8 @@ a link forward to the eventual move.
 
 Other observations have their own replay steps.
 The board and clock stay still while the relevant clues light up. Bottlenecks
-appear before the move and cascades after the move that unlocked them.
+appear before the move. A recorded cascade appears just before its
+first placement, including when a discard triggers that placement.
 Other missed opportunities appear when the alternative is available,
 before the next decision.
 

@@ -1551,7 +1551,9 @@ globalThis.LogosRecap = function(game) {
 				const { count, discards, end } = run;
 				const how = discards === 0 ? "without a break" : discards === 1 ?
 					"with only one intervening discard" : "with only " + discards + " intervening discards";
-				return { category: "Cascade", start: move, end,
+				// Show the whole run going forward. If the opening was a
+				// separate discard, show the note just after that discard.
+				return { category: "Cascade", start: move, end, beforeMove: move === run.start,
 					summary: count + " tiles placed", text: count + " tiles placed " + how + "." };
 			}
 			// A hypothetical cascade is worth showing only if the

@@ -923,6 +923,10 @@ Deno.test("a cascade can start in a nested supposition and continue after Apply"
 		panel.querySelectorAll(".detail").find(b => b.textContent === run.text).onclick();
 		const note = currentStep(puzzle);
 		assert(note.category === "Cascade" && note.heading === "Move 1.1.1");
+		assert(note.clock.position === 1 && note.clock.depth === 1);
+		assert(note.domains === note.clock.domains);
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).heading === "Move 1.1.1");
 		puzzle.moveProof(1);
 		assert(currentStep(puzzle).heading === "Apply moves");
 		puzzle.closeProof();
