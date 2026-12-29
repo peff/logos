@@ -132,9 +132,13 @@ spots after the surviving moves have been considered.
 The analysis looks for clever moves within Suppose, including
 nested and abandoned branches, using the tentative board at each step.
 It skips the assumptions themselves and the automatic move after Reject
-when looking for deductions. When the player applies moves, the recap
-links to the original deduction inside Suppose. A game with no qualifying
-moments gets just the heading.
+when looking for deductions.
+
+Once moves have been successfully applied to the main board, they get
+the full analysis, including cascades, bottlenecks and missed chances.
+The recap points to the original Suppose steps, even for nested moves.
+Applying to an outer supposition alone doesn't confirm a move. If Apply
+stops at a mistake, only the moves before it get the full analysis.
 
 Move numbers count real board moves from 1. Position #0 is the starting
 board. `F@4` places F in column 4 and `F!4` rules it out there. Suppose
@@ -222,7 +226,8 @@ play isn't supported yet.
 * For a mid-game bottleneck, look for three positions with no available
   placements and at most three productive clues each. Highlight the last
   position if just one clue offers a move and the next one or two moves
-  unlock at least ten placements. Skip interruptions by Suppose or Apply.
+  unlock at least ten placements. A new supposition or a failed Apply
+  breaks the sequence.
 * An opening increases the number of tiles reachable by following only
   direct placements and automatic consequences, including tiles already
   placed. The report flags gains of at least two, or a newly available
@@ -232,8 +237,9 @@ play isn't supported yet.
 * For an actual cascade, count tiles placed on the main board, including
   automatic placements and those made by discarding. Look for at least
   24 tiles with at most one non-placing discard per eight tiles. Prefer
-  the most tiles, then the fewest discards. Stop at Suppose boundaries
-  and skip Apply playback. If a placement-only finish opens on the first
+  the most tiles, then the fewest discards. A run can start inside
+  Suppose and continue on the main board after a successful Apply.
+  If a placement-only finish opens on the first
   move of the run or the discard immediately before it, link to that
   move and report only the recorded run. Show at most one cascade.
 * Once a placement-only finish is available, look for at least five

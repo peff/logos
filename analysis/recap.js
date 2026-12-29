@@ -43,13 +43,12 @@ function printMoments(history, report) {
 	}
 }
 
-function printReport(history, { states, candidates }, elapsed) {
+function printReport(history, { states, candidates, number }, elapsed) {
 	console.log(history.initial.seed + (history.initial.extreme ? " Extreme" : "") +
 		" — " + (states.length - 1) + " moves, " + elapsed.toFixed(1) + " ms");
 	for (const { score, move, kind, detail, trial } of candidates) {
 		const event = (trial?.states || states)[move];
-		const number = trial ? trial.prefix + "." + event.position : move;
-		console.log(String(score).padStart(3), "#" + number, move ? engine.label(event) : "initial",
+		console.log(String(score).padStart(3), "#" + number(move, trial), move ? engine.label(event) : "initial",
 			kind, "—", detail);
 	}
 }

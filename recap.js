@@ -89,30 +89,61 @@ globalThis.LogosRecap = function(game) {
 	function readHistory(history, validate) {
 		const { initial, events } = history;
 		const states = [initial], branches = [], stack = [], trials = [];
-		let trial, rejected = false;
+		const numbers = new Map(), automatic = new Set(), boundaries = new Set();
+		let trial, rejected = false, applying = [];
 		for (const e of events) {
 			const branch = stack.at(-1);
 			if (e.type !== "suppose-move")
 				trial = null;
 			switch (e.type) {
-			case "move":
+			case "move": {
 				validate(e);
 				if (!holds(e.domains, e) || holds(states.at(-1).domains, e))
 					throw new Error("expected a successful board move at #" + states.length);
-				states.push(e);
+				// Only the outer Apply tests moves against the solution.
+				// Follow its successful prefix, skipping steps already
+				// settled by the board. Keep the original event so notes
+				// land on the decision, not the folded Apply step.
+				let move = e;
+				if (e.replay) {
+					while (applying.length && holds(states.at(-1).domains, applying[0]))
+						applying.shift();
+					const step = applying.shift();
+					if (step && step.row === e.row && step.column === e.column &&
+					    step.symbol === e.symbol && discard(step) === discard(e) &&
+					    step.domains.every((row, r) => row.every((bits, c) => bits === e.domains[r][c])))
+						move = step;
+					else
+						applying = [];
+				} else if (applying.length) {
+					// Apply stopped short. Don't count a run across the
+					// mistake and the player's return to the main board.
+					boundaries.add(states.length - 1);
+					applying = [];
+				}
+				if (rejected)
+					automatic.add(move);
+				rejected = false;
+				states.push(move);
 				break;
+			}
 			case "suppose-enter":
+				boundaries.add(states.length - 1);
 				rejected = false;
 				stack.push({ base: e, start: states.length - 1, depth: stack.length + 1,
+					prefix: [states.length, ...stack.map(b => b.position)].join("."),
 					steps: [], outcome: "left", position: 0 });
 				break;
 			case "suppose-move":
+				numbers.set(e, branch.prefix + "." + e.position);
+				if (rejected)
+					automatic.add(e);
 				// Start a new stretch after nesting or rewinding. Neither the
 				// assumption nor the automatic result of Reject is a deduction.
 				if (!rejected && (e.position === 1 || branch.steps[branch.position - 1])) {
 					if (!trial) {
-						const prefix = [states.length, ...stack.slice(0, -1).map(b => b.position)].join(".");
-						trial = { prefix, states: [e.position === 1 ? branch.base : branch.steps[branch.position - 1]] };
+						const base = e.position === 1 ? branch.base : branch.steps[branch.position - 1];
+						trial = { states: [base] };
 						trials.push(trial);
 					}
 					trial.states.push(e);
@@ -125,17 +156,23 @@ globalThis.LogosRecap = function(game) {
 				branch.position = e.position;
 				break;
 			case "suppose-keep":
-			case "suppose-reject":
+			case "suppose-reject": {
 				rejected = e.type === "suppose-reject";
-				branch.outcome = e.type === "suppose-keep" ? "applied" : "rejected";
-				if (branch.outcome === "applied" && stack.length > 1) {
+				branch.outcome = rejected ? "rejected" : "applied";
+				if (rejected)
+					break;
+				const kept = branch.steps.slice(0, branch.position);
+				if (stack.length === 1)
+					applying = kept;
+				else {
 					// The game folds these steps into the parent's history
 					// without recording a second set of move events.
 					const parent = stack.at(-2);
-					parent.steps.splice(parent.position, Infinity, ...branch.steps.slice(0, branch.position));
+					parent.steps.splice(parent.position, Infinity, ...kept);
 					parent.position = parent.steps.length;
 				}
 				break;
+			}
 			case "suppose-leave":
 				do {
 					branches.push(stack.pop());
@@ -147,7 +184,8 @@ globalThis.LogosRecap = function(game) {
 				throw new Error("unsupported event: " + e.type);
 			}
 		}
-		return { states, branches, trials };
+		const number = (i, trial) => numbers.get((trial?.states || states)[i]) ?? i;
+		return { states, branches, trials, number, automatic, boundaries };
 	}
 
 	// Search a few placements ahead. A step that eliminates none of the
@@ -535,7 +573,7 @@ globalThis.LogosRecap = function(game) {
 
 	// Look for a short stretch with few productive clues and no
 	// placements, narrowing to just one clue before a breakthrough.
-	function bottlenecks(states, positions, boundaries, add, evidence) {
+	function bottlenecks(states, positions, boundaries, add, evidence, number) {
 		const counts = positions.map(p => new Set(p.options.map(o => o.clue)).size);
 		for (let i = 3; i < states.length; i++) {
 			const before = positions[i - 1];
@@ -554,7 +592,7 @@ globalThis.LogosRecap = function(game) {
 				continue;
 			if (end !== i && !positions[i].options.some(o => holds(o.after, states[end])))
 				continue;
-			add(74, i, "one-clue bottleneck", evidence([reason.clue]) + " through #" + end,
+			add(74, i, "one-clue bottleneck", evidence([reason.clue]) + " through #" + number(end),
 				{ clues: [reason.clue] });
 		}
 	}
@@ -953,7 +991,7 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	function recap(history, puzzle, validate = () => {}, describe = () => "") {
-		const { states, branches, trials } = readHistory(history, validate);
+		const { states, branches, trials, number, automatic, boundaries } = readHistory(history, validate);
 		const { clues } = puzzle;
 		const evidence = list => list.map(c => describe(c)).join(" + ");
 		const candidates = [];
@@ -962,18 +1000,18 @@ globalThis.LogosRecap = function(game) {
 			candidates.push({ score, move, kind, detail, facts });
 		}
 
-		function deductions(states, positions, rejected, add, trial) {
+		function deductions(states, positions, add, trial) {
 			const indirect = [], collisions = [];
 			let reservedThrough = 0;
 			for (let i = 1; i < states.length; i++) {
 				const move = states[i], before = states[i - 1].domains;
-				if (trial && move.position === 1)
+				if (move.position === 1)
 					continue;
 				const { options } = positions[i - 1];
 				const reason = options.find(o => holds(o.after, move));
 				if (reason)
 					highlights.set(move, [reason.clue]);
-				if (reason || rejected.has(i) || move.replay)
+				if (reason || automatic.has(move) || move.replay)
 					continue;
 				indirect.push(i);
 				if (discard(move) && i > reservedThrough) {
@@ -1033,7 +1071,7 @@ globalThis.LogosRecap = function(game) {
 				const { start, end, other } = pair;
 				const score = 70 + Math.min(5, end - start) +
 					pair.clues.filter(c => game.clueSlots(c).length === 3).length;
-				const through = trial ? trial.prefix + "." + states[end].position : end;
+				const through = number(end, trial);
 				add(score, start, "two-clue collision", "through #" + through + ", " +
 					tile(states[start]) + " and " + tile(other) + " via " + evidence(pair.clues), pair);
 			}
@@ -1047,14 +1085,11 @@ globalThis.LogosRecap = function(game) {
 			placed: game.difficultyPlacements(domains),
 		}));
 		const direct = (i, m) => positions[i].options.find(o => holds(o.after, m));
-		const rejected = new Set(branches.filter(b => b.depth === 1 && b.outcome === "rejected")
-			.map(b => b.start + 1));
-		const boundaries = new Set(branches.map(b => b.start));
 		const cascade = placementCascade(states, positions, boundaries);
 		if (cascade) {
 			const { start, end, count, discards } = cascade;
 			add(70 + Math.floor((count - cascadeMinimum) / 5), start, "cascade",
-				count + " tiles, " + discards + " intervening discards through #" + end, cascade);
+				count + " tiles, " + discards + " intervening discards through #" + number(end), cascade);
 		}
 		let first = true;
 		for (let i = 1; i < states.length; i++) {
@@ -1122,7 +1157,7 @@ globalThis.LogosRecap = function(game) {
 					const earlier = available(start);
 					const only = options.every(o => o.clue === reason.clue);
 					add(Math.min(40, wait) + (only ? 35 : 0), i, "available earlier",
-						gained.map(label).join(", ") + " after #" + start + " via " +
+						gained.map(label).join(", ") + " after #" + number(start) + " via " +
 						evidence([earlier.clue]) + ", " + wait + " intervening moves" +
 						(only ? ", last available clue" : ""),
 						{ start, clue: earlier.clue, earlierMove: holds(earlier.after, move) ? move : gained[0] });
@@ -1130,11 +1165,21 @@ globalThis.LogosRecap = function(game) {
 			}
 		}
 
-		const indirect = deductions(states, positions, rejected, add);
+		const indirect = deductions(states, positions, add);
 		missedIntersections(puzzle, states, positions, add, evidence);
 		parity(puzzle, states, positions, add, evidence);
-		bottlenecks(states, positions, boundaries, add, evidence);
+		bottlenecks(states, positions, boundaries, add, evidence, number);
+		const committed = new Set(states);
 		for (const trial of trials) {
+			// Successful steps were already analyzed on the main path.
+			// Keep their last board as the base for the untested suffix.
+			let start = 0;
+			while (committed.has(trial.states[start + 1]))
+				start++;
+			if (start === trial.states.length - 1)
+				continue;
+			if (start)
+				trial.states = trial.states.slice(start);
 			// Once a clue or row is impossible we can point to the
 			// contradiction without knowing the answer. Don't attribute
 			// further deductions to an inconsistent board.
@@ -1159,13 +1204,14 @@ globalThis.LogosRecap = function(game) {
 			const options = steps.slice(0, end - 1).map(s => ({
 				options: [...observations(clues, s.domains, true)],
 			}));
-			deductions(steps.slice(0, end), options, new Set(), (score, move, kind, detail, facts) =>
+			deductions(steps.slice(0, end), options, (score, move, kind, detail, facts) =>
 				candidates.push({ score, move, kind, detail, facts, trial }), trial);
 		}
 
 		// Anchor the comparison where play diverged, not where a
 		// placement-only finish first became possible.
-		const standalone = i => discard(states[i]) && !states[i].replay && !rejected.has(i) &&
+		const standalone = i => discard(states[i]) && !states[i].replay &&
+			states[i].position !== 1 && !automatic.has(states[i]) &&
 			positions[i].placed === positions[i - 1].placed;
 		for (let start = 1; start < states.length; start++) {
 			const before = states[start - 1].domains;
@@ -1180,7 +1226,7 @@ globalThis.LogosRecap = function(game) {
 					const placements = shortcutPlacements(clues, positions[start - 1].options,
 						route, states[start]);
 					const score = Math.min(99, 75 + 2 * (end - start + 1 - route.length));
-					add(score, start, "shortcut", "through #" + end + " via " +
+					add(score, start, "shortcut", "through #" + number(end) + " via " +
 						route.map(m => label(m) + " (" + describe(m.clue) + ")").join(", "),
 						{ end, ...placements });
 				}
@@ -1200,7 +1246,7 @@ globalThis.LogosRecap = function(game) {
 				run.unshift(i);
 			}
 			if (run.length >= 3)
-				add(90, run[0], "indirect sequence", run.map(i => "#" + i + " " +
+				add(90, run[0], "indirect sequence", run.map(i => "#" + number(i) + " " +
 					label(states[i])).join(", ") + " ending with an opening", { end });
 		}
 
@@ -1219,7 +1265,7 @@ globalThis.LogosRecap = function(game) {
 			// Test the actual board whenever placements have stalled.
 			const { placed, reach } = positions[start];
 			if (reach === placed && base.flat().length - placed >= 10) {
-				const trial = { prefix: String(start + 1), states: [b.base, assumption] };
+				const trial = { states: [b.base, assumption] };
 				const placing = placementOutcome(puzzle, base, assumption, false);
 				const removing = placementOutcome(puzzle, base, assumption, true);
 				if (placing.outcome !== removing.outcome &&
@@ -1249,7 +1295,7 @@ globalThis.LogosRecap = function(game) {
 		// Rank against the replay before selected moments bring back
 		// any abandoned branches or rewound moves.
 		const retained = trials.length ? new Set(globalThis.LogosRecap.replayEvents(history.events)) : null;
-		return { states, candidates, puzzle, highlights, order, retained };
+		return { states, candidates, puzzle, highlights, order, retained, number };
 	}
 
 	// The opposite end of a triple must be exactly two columns away.
@@ -1271,7 +1317,7 @@ globalThis.LogosRecap = function(game) {
 			symbol(move) + " cannot be in column " + (move.column + 1) + ".";
 	}
 
-	function caption({ move, kind, facts }, states, symbol) {
+	function caption({ move, kind, facts }, states, symbol, number) {
 		switch (kind) {
 		case "parity":
 		case "missed parity": {
@@ -1445,7 +1491,7 @@ globalThis.LogosRecap = function(game) {
 			const name = symbol(earlierMove);
 			const what = discard(earlierMove) ? "Discarding " + name + " from" : "Placing " + name + " in";
 			const action = what + " column " + (earlierMove.column + 1);
-			const label = start ? "move " + start : "the start";
+			const label = start ? "move " + number(start) : "the start";
 			const when = " was already possible " + (start ? "after " : "at ") + label + ".";
 			return { category: "Missed opportunity", start: move, end: move, text: action + when, earlierMove,
 				onMove: (earlierMove === states[move] ? "This" : action) + when,
@@ -1479,7 +1525,7 @@ globalThis.LogosRecap = function(game) {
 
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play.
-	function moments({ states: main, candidates, order, retained }, symbol = tile, limit = 3) {
+	function moments({ states: main, candidates, order, retained, number = i => i }, symbol = tile, limit = 3) {
 		const eligible = [], detours = [], clever = new Set();
 		for (const candidate of candidates) {
 			if (candidate.score < 70)
@@ -1498,14 +1544,12 @@ globalThis.LogosRecap = function(game) {
 			if (event.kind === "combined clues" && event.facts.result)
 				event = candidates.find(c => c.kind === "joined triples" && !c.facts.pair &&
 					c.trial === trial && c.move === event.move && c.facts.end === event.facts.end) || event;
-			const moment = caption(event, states, symbol);
+			const moment = caption(event, states, symbol, number);
 			if (!moment)
 				continue;
 			if (run)
 				moment.start = candidate.move;
-			// Apply Moves copies decisions already made inside Suppose.
-			// Keep their effects in the analysis, but don't present the
-			// playback itself as a discovery on the main board.
+			// An unmatched Apply copy has no step in the viewer.
 			const moves = states.slice(moment.start, moment.end + 1);
 			if (moves.some(step => step.replay))
 				continue;
@@ -1516,10 +1560,8 @@ globalThis.LogosRecap = function(game) {
 			const last = order?.get(moves.at(-1)) ?? moment.end;
 			moment.before = states[moment.start - 1];
 			moment.moves = moves;
-			if (trial) {
-				moment.start = trial.prefix + "." + moves[0].position;
-				moment.end = trial.prefix + "." + moves.at(-1).position;
-			}
+			moment.start = number(moment.start, trial);
+			moment.end = number(moment.end, trial);
 			// A run may begin several discards before the move that
 			// actually unlocks the cascade. Show the note at that move.
 			if (run)
@@ -1585,7 +1627,7 @@ globalThis.LogosRecap = function(game) {
 		case "missed center": return tile(facts.sequence[2]) + " in the middle";
 		case "intersection": return tile(facts.placement) + " fixed by two clues";
 		case "available earlier":
-			return (m.earlierMove.action === "remove" ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
+			return (discard(m.earlierMove) ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
 		case "missed intersection": return "Place " + tile(facts.placement) + " earlier";
 		case "parity":
 		case "missed parity": return tile(facts.sequence.at(-1)) +

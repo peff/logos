@@ -207,6 +207,8 @@ Deno.test("recap trims rewound moves unless they explain a selected moment", asy
 		assert(steps.map(s => s.heading).join(",") === "Move 1.1,Move 1.2,Apply moves");
 		assert(steps[1].row === 4 && steps[2].message === "Applied 2 moves to the main board.");
 		const undone = history.events.find(e => e.type === "suppose-move" && e.row === 1);
+		const { states } = recap(history);
+		assert(states[2] === steps[1].event && !states.includes(undone));
 		const full = puzzle.recapSteps(history, null, [{ moves: [undone] }]);
 		assert(full[1].event === undone && full[2].event.type === "suppose-rewind");
 		assert(full[3].event === steps[1].event);
@@ -498,6 +500,9 @@ Deno.test("a failed Apply reports the mistake after the entire tentative branch"
 		puzzle.requestTileAction(last, last.value, "place");
 		await puzzle.acceptSuppose();
 		assert(puzzle.losses === 1 && first.single && !last.single);
+		const partial = puzzle.moveHistorySnapshot();
+		const { states } = recap(partial);
+		assert(states.length === 2 && states[1] === partial.events.find(e => e.type === "suppose-move"));
 		// Finish on the main board to exercise the filtering of failed moves.
 		for (const row of puzzle.rows)
 			for (const slot of row.slots)
@@ -874,6 +879,44 @@ Deno.test("recap joins an indirect run to its opening and skips low scores", fun
 	assert(selected[0].category === "Puzzle highlight");
 	assert(selected[0].text.startsWith("After the first placement"));
 	assert(!moments({ states, candidates: [{ ...opening, score: 60 }] }).length);
+});
+
+Deno.test("a cascade can start in a nested supposition and continue after Apply", async function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0);
+	try {
+		const first = puzzle.rows[0].slots[0], second = puzzle.rows[1].slots[0];
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(first, (first.value + 1) % 6, "remove");
+		puzzle.enterSuppose();
+		puzzle.requestTileAction(second, second.value, "place");
+		await puzzle.acceptSuppose();
+		// The inner Apply alone hasn't tested either move.
+		assert(recap(puzzle.moveHistorySnapshot()).states.length === 1);
+		await puzzle.acceptSuppose();
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+
+		const history = puzzle.moveHistorySnapshot();
+		const report = recap(history);
+		const run = moments(report).find(m => m.title === "Placement cascade");
+		assert(run.start === "1.1.1" && run.end === report.states.length - 1);
+		assert(run.moves[0] === history.events.find(e => e.type === "suppose-move" && e.depth === 2));
+		assert(run.moves.at(-1).type === "move" && !run.moves.some(e => e.replay));
+		const panel = openHighlights(puzzle);
+		panel.querySelector(".recap-moments").children.find(b => b.children[1].textContent === run.text).onclick();
+		const note = currentStep(puzzle);
+		assert(note.category === "Placement cascade" && note.heading === "Move 1.1.1");
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).heading === "Apply moves");
+		puzzle.closeProof();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
 });
 
 Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening", function() {
