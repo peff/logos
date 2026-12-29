@@ -867,6 +867,30 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 	}
 });
 
+Deno.test("a five-tile chain takes precedence over a higher-scoring synthesized clue", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xe2c7dbb7, false, false, true);
+	try {
+		play(puzzle, `
+			□!6 ○!6 □!1 ○!1 ◇!1 ◇!2 III!6 ⚃!1 II!6 ⚁!1 F!1 F!6 E!6 √!1 1!6 1!1 ⚄!6
+			⚄!1 VI!6 D!1 ◇!6 ○!5 ⬠!6 4!6 C!6 ⬠!5 F!5 D!6 VI!5 V!6 V!1 2!1 II!1 ⚁!2
+			II!5 II!2 C!3 2!3 2!4 C!4 2!2 C!5 ○!4 ◇!3 4!5 F!4 ⚁!3 5!5 5!6 5!1 5!2
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const selected = moments(report);
+		for (const [start, end, chain] of [[35, 36, "C–○–II–◇–2"], [48, 51, "⚀–⚄–5–□–⚅"]]) {
+			const candidates = report.candidates.filter(c => c.move === start);
+			assert(candidates[0].kind === "combined clues");
+			const moment = selected.find(m => m.start === start);
+			assert(moment.kind === "joined triples" && moment.end === end);
+			assert(moment.reasons.every(reason => reason.includes(chain)));
+		}
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("joined triples explain a run even when a third clue covers the edges", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

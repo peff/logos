@@ -164,8 +164,10 @@ play isn't supported yet.
   their middle tiles are distinct and in the same row, or if their far
   ends are. The shared tile needs two columns on each side. Include
   consecutive edge discards in the explanation even when another clue
-  accounts for those on its own. Once the shared tile is placed, the
-  same-row pair reserves two columns at a known distance from it.
+  accounts for those on its own. If a synthesized clue explains the
+  same run, keep the higher ranking but show the whole five-tile chain.
+  Once the shared tile is placed, the same-row pair reserves two
+  columns at a known distance from it.
   If the player hasn't used that relationship, look for the move that
   leaves only one possible center for the five tiles. Report a missed
   opportunity if the center stays unresolved for eight more moves

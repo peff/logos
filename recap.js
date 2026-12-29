@@ -1493,6 +1493,11 @@ globalThis.LogosRecap = function(game) {
 			if (event.kind === "two-clue collision")
 				event = candidates.find(c => c.kind === "combined clues" && c.trial === trial &&
 					c.move === event.move && c.facts.end >= event.facts.end) || event;
+			// The five-tile chain explains why the center needs room
+			// on both sides without relying on earlier edge discards.
+			if (event.kind === "combined clues" && event.facts.result)
+				event = candidates.find(c => c.kind === "joined triples" && !c.facts.pair &&
+					c.trial === trial && c.move === event.move && c.facts.end === event.facts.end) || event;
 			const moment = caption(event, states, symbol);
 			if (!moment)
 				continue;
