@@ -67,6 +67,9 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(!puzzle.recapSummary.hidden && !puzzle.movesButton.hidden);
 		puzzle.showHighlights();
 		const panel = puzzle.highlightsMenu;
+		const skulls = Logos.extremeSkulls(puzzle.extremeDifficulty());
+		assert(puzzle.recapSummary.querySelector(".summary-title").innerHTML === "<span>Extreme</span> " + skulls);
+		assert(panel.querySelector(".recap-details").innerHTML === "Extreme " + skulls + " · a54643f4");
 		const buttons = panel.querySelector(".recap-moments").children;
 		assert(!panel.hidden && buttons.length === 3);
 		assert(buttons[2].children[0].textContent === "Missed chance");
@@ -342,6 +345,7 @@ Deno.test("post-game recaps are opt-in and wait for the true end of a solo game"
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		assert(puzzle.gameOver && !puzzle.recapSummary.hidden && !puzzle.recap.loss);
+		assert(puzzle.recapSummary.querySelector(".summary-title").innerHTML === "<span>" + puzzle.difficultyLabel() + "</span>");
 		assert(puzzle.recap.steps.at(-1).event.type === "move");
 		puzzle.showMoves();
 		puzzle.toggleOptions();

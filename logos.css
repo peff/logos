@@ -3941,6 +3941,12 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	min-width: 0;
 }
 
+#recap-summary .summary-title { container-type: inline-size; gap: 0.3em; }
+/* On narrow boards let the skulls stand for Extreme. */
+@container (width < 9.4em) {
+	.summary-title > span:has(+ .extreme-skulls) { display: none; }
+	.summary-title .extreme-skulls { font-size: min(1em, 19cqi); }
+}
 #recap-summary .proof-step { padding-bottom: 0.08rem; }
 #recap-summary .summary-rows button {
 	background: none;

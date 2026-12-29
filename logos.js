@@ -2052,8 +2052,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const rows = this.recapSummary.querySelector(".summary-rows");
 		const list = this.highlightsMenu.querySelector(".recap-moments");
 		const level = this.difficultyLabel();
-		this.recapSummary.querySelector(".summary-title").textContent = level;
-		this.highlightsMenu.querySelector(".recap-details").textContent = level + " · " + formatSeed(this.seed);
+		const skulls = this.extreme ? " " + extremeSkulls(this.extremeDifficulty()) : "";
+		this.recapSummary.querySelector(".summary-title").innerHTML = "<span>" + level + "</span>" + skulls;
+		this.highlightsMenu.querySelector(".recap-details").innerHTML = level + skulls + " · " + formatSeed(this.seed);
 		this.clearSupposeResult();
 		this.recap = { initial: history.initial, steps, loss, hasHighlights: !!moments.length };
 		rows.replaceChildren();
