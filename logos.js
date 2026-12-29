@@ -1138,6 +1138,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.highlightsMenu = document.querySelector("#highlights-menu");
 	setDialogOpen(this.highlightsMenu, false);
 	this.recapSummary = document.querySelector("#recap-summary");
+	this.recapDifficulty = this.recapSummary.querySelector(".summary-title");
 	this.highlightsButton = document.querySelector("#highlights-button");
 	this.movesButton = document.querySelector("#moves-button");
 	this.postGameRecaps = false;
@@ -2082,7 +2083,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const list = this.highlightsMenu.querySelector(".recap-moments");
 		const level = this.difficultyLabel();
 		const skulls = this.extreme ? " " + extremeSkulls(this.extremeDifficulty()) : "";
-		this.recapSummary.querySelector(".summary-title").innerHTML = "<span>" + level + "</span>" + skulls;
+		this.recapDifficulty.innerHTML = "<span>" + level + "</span>" + skulls;
 		this.highlightsMenu.querySelector(".recap-details").innerHTML = level + skulls + " · " + formatSeed(this.seed);
 		this.clearSupposeResult();
 		this.recap = { initial: history.initial, steps, loss, hasHighlights: !!moments.length };
@@ -2472,7 +2473,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.analysis.querySelector(".analysis-copy-moves").textContent = "Copy move history";
 	}
 
-	this.showAnalysis = function() {
+	this.showAnalysis = function(opener) {
 		const empty = this.seed === undefined;
 		this.analysis.querySelector(".analysis-summary").hidden = empty;
 		this.analysis.querySelector(".analysis-copy").hidden = empty;
@@ -2483,8 +2484,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		} else {
 			this.renderPuzzleAnalysis();
 		}
-		setDialogOpen(this.options, false);
-		setDialogOpen(this.analysis, true);
+		this.analysisOpener = opener || this.optionsButton;
+		if (opener)
+			this.toggleModal(this.analysis, opener, "Close");
+		else {
+			setDialogOpen(this.options, false);
+			setDialogOpen(this.analysis, true);
+		}
 		this.analysis.querySelector(".modal-close").focus();
 		this.analysis.querySelector("#post-game-recaps").checked = this.postGameRecaps;
 		this.prepareHistoryLoad();
@@ -2526,8 +2532,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.closeAnalysis = function() {
 		if (this.analysis.hidden)
 			return;
-		this.toggleModal(this.analysis, this.optionsButton, "Close");
-		this.optionsButton.focus();
+		this.toggleModal(this.analysis, this.analysisOpener, "Close");
+		(this.recapSummary.hidden ? this.optionsButton : this.analysisOpener).focus();
 	}
 
 	this.copyAnalysisPosition = async function() {
@@ -5728,6 +5734,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const overview = !this.proof || (viewing && this.proofControls.hidden);
 		this.recapSummary.hidden = !enabled || !overview;
 		if (enabled) {
+			this.recapDifficulty.disabled = !this.analysisUnlocked;
 			const has = this.recap.hasHighlights;
 			const highlights = this.highlightsButton, moves = this.movesButton;
 			highlights.disabled = !has && overview;

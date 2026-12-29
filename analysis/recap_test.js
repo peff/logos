@@ -326,6 +326,7 @@ Deno.test("an intervening move separates consecutive groups of Applies", async f
 
 Deno.test("post-game recaps are opt-in and wait for the true end of a solo game", async function() {
 	localStorage.removeItem("postGameRecaps");
+	localStorage.removeItem("analysisUnlocked");
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
 	puzzle.newGame(0);
@@ -347,6 +348,17 @@ Deno.test("post-game recaps are opt-in and wait for the true end of a solo game"
 		assert(puzzle.gameOver && !puzzle.recapSummary.hidden && !puzzle.recap.loss);
 		assert(puzzle.recapSummary.querySelector(".summary-title").innerHTML === "<span>" + puzzle.difficultyLabel() + "</span>");
 		assert(puzzle.recap.steps.at(-1).event.type === "move");
+		assert(puzzle.recapDifficulty.disabled);
+		puzzle.toggleOptions();
+		for (let i = 0; i < 3; i++)
+			puzzle.openAnalysis();
+		assert(puzzle.analysis.open);
+		puzzle.closeAnalysis();
+		assert(!puzzle.recapDifficulty.disabled);
+		puzzle.showAnalysis(puzzle.recapDifficulty);
+		assert(puzzle.analysis.open && puzzle.options.hidden);
+		puzzle.closeAnalysis();
+		assert(puzzle.recapDifficulty.focused && !puzzle.paused);
 		puzzle.showMoves();
 		puzzle.toggleOptions();
 		puzzle.showAnalysis();
@@ -361,6 +373,7 @@ Deno.test("post-game recaps are opt-in and wait for the true end of a solo game"
 		assert(!puzzle.recap && puzzle.movesButton.hidden && puzzle.highlightsButton.hidden);
 	} finally {
 		localStorage.removeItem("postGameRecaps");
+		localStorage.removeItem("analysisUnlocked");
 		puzzle.stopTimer();
 		puzzle.say("");
 	}

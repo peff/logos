@@ -172,7 +172,10 @@
 				<section id="recap-summary" class="deduction-controls" hidden aria-label="Highlights">
 					<button type="button" class="proof-previous" disabled aria-label="Previous step">←</button>
 					<div class="proof-step">
-						<div class="summary-title proof-position"></div>
+						<div class="summary-heading proof-position">
+							<button class="summary-title" type="button" disabled
+							        aria-haspopup="dialog" onclick="puzzle.showAnalysis(this)"></button>
+						</div>
 						<div class="summary-rows"></div>
 					</div>
 					<button type="button" class="proof-next" disabled aria-label="Next step">→</button>

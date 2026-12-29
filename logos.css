@@ -3941,7 +3941,22 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	min-width: 0;
 }
 
-#recap-summary .summary-title { container-type: inline-size; gap: 0.3em; }
+#recap-summary .summary-heading { container-type: inline-size; }
+#recap-summary .summary-title {
+	display: flex;
+	align-items: center;
+	gap: 0.3em;
+	background: none;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	letter-spacing: inherit;
+	color: inherit;
+	text-shadow: none;
+}
+#recap-summary .summary-title:disabled { cursor: default; }
 /* On narrow boards let the skulls stand for Extreme. */
 @container (width < 9.4em) {
 	.summary-title > span:has(+ .extreme-skulls) { display: none; }
@@ -4012,7 +4027,7 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 #highlights-menu .detail { padding: 0.55em 0.3em; line-height: 1.25; }
 .recap-moments strong { font-size: 0.85em; }
 @media (orientation: portrait) {
-	#recap-summary .summary-title { font-size: max(1rem, 14px); }
+	#recap-summary .summary-heading { font-size: max(1rem, 14px); }
 	.summary-rows { font-size: max(0.84rem, 12px); }
 	#recap-summary .summary-row { grid-template-columns: 41% 1fr; }
 }

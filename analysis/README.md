@@ -10,7 +10,8 @@ To opt in, open Options during or after a solo game and click the
 current seed's difficulty three times to unlock **Puzzle analysis**.
 Enable **Show post-game recaps** there. The browser remembers this
 setting. You can also turn it on after finishing a game to see that
-game's recap.
+game's recap. Once unlocked, click the difficulty in the recap overview
+to reopen **Puzzle analysis** directly.
 
 The end panel shows the difficulty and up to three highlights. Select
 one to jump to it. The laurels return to the overview. Select them
