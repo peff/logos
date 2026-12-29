@@ -2050,7 +2050,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const at = moment.beforeMove ? index : index + 1;
 		const board = steps[at - 1] || initial;
 		const note = {
-			category: moment.category, heading: move.heading,
+			category: moment.title || moment.category, heading: move.heading,
 			domains: board.domains, placements: board.placements,
 			clock: board.clock || board.event || initial,
 			clues: explanation?.clues || move.clues,
@@ -3165,8 +3165,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					const { row, column, symbol } = step.failure;
 					this.rows[row].slots[column].possibilityElems[symbol].classList.add("failed-action");
 				}
-				positionElem.textContent = (step.hypothetical ? "What if?" : step.category || "Recap") +
-					" · " + step.heading;
+				// A standalone observation sits between moves and has no number.
+				positionElem.textContent = step.category && !step.event ? step.category :
+					(step.hypothetical ? "What if?" : step.category || "Recap") + " · " + step.heading;
 			} else if (step.conclusion) {
 				positionElem.textContent = step.contradiction ? "Contradiction" : "Conclusion";
 			} else if (step.walkthroughNumber) {

@@ -1286,7 +1286,8 @@ globalThis.LogosRecap = function(game) {
 					target + " in the only remaining " + parity + " one."] };
 		}
 		case "one-clue bottleneck":
-			return { category: "Puzzle highlight", beforeMove: true, start: move, end: move,
+			return { category: "Puzzle highlight", title: "Bottleneck", beforeMove: true,
+				start: move, end: move,
 				explain: facts, text: "Only one clue offered a move here." };
 		case "alternative": {
 			const name = symbol(facts.placement);
@@ -1346,7 +1347,8 @@ globalThis.LogosRecap = function(game) {
 				text, reasons: [first ? first + " " + second : text] };
 		}
 		case "narrow opening":
-			return { category: "Puzzle highlight", beforeMove: true, start: move, end: move, opening: facts,
+			return { category: "Puzzle highlight", title: "Bottleneck", beforeMove: true,
+				start: move, end: move, opening: facts,
 				text: "After " + (move - 1) + " discards, only one clue could produce the first placement." };
 		case "missed center": {
 			const name = facts.sequence.map(symbol).join("–");
@@ -1457,9 +1459,9 @@ globalThis.LogosRecap = function(game) {
 				const { count, discards, end } = run;
 				const how = discards === 0 ? "without a break" : discards === 1 ?
 					"with one intervening discard" : "with " + discards + " intervening discards";
-				return { category: "Puzzle highlight", start: move, end,
+				return { category: "Puzzle highlight", title: "Placement cascade", start: move, end,
 					opening: facts.cascade && { finish: true },
-					text: "Placement cascade · " + count + " tiles placed " + how + "." };
+					text: count + " tiles placed " + how + "." };
 			}
 			// A hypothetical cascade is worth showing only if the
 			// placement-only finish starts with the very first tile.
@@ -1471,7 +1473,7 @@ globalThis.LogosRecap = function(game) {
 			const text = game.difficultyPlacements(domains) === initial ?
 				"From here, placements alone could fill the entire board." :
 				"After the first placement, the rest of the board could be filled without another discard.";
-			return { category: "Puzzle highlight", start: move, end: move, text: "Placement cascade · " + text };
+			return { category: "Puzzle highlight", title: "Placement cascade", start: move, end: move, text };
 		}
 		}
 	}

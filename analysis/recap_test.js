@@ -494,12 +494,13 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		play(puzzle, "⬠@5 4@3 +@3 1@2 E@5 I@4 VI@6 C@4 F@6 ⚄@3 6@1 IV!5 III@2 x@1 ⚂@4 ⚀@2 ⚁@6 ÷@6 A@1 ⚅@1 B@2");
 		const [combined] = selected().filter(m => m.category === "Puzzle highlight");
 		assert(combined.start === 93 && combined.end === 115 && combined.opening.finish);
-		assert(combined.text === "Placement cascade · 36 tiles placed with one intervening discard.");
+		assert(combined.text === "36 tiles placed with one intervening discard.");
 		puzzle.showAnalysis();
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
 		panel.querySelector(".recap-moments").children[2].onclick();
 		const note = currentStep(puzzle);
 		assert(note.heading === "Move 93" && !note.event);
+		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Placement cascade");
 		assert(note.message.endsWith("No further discards were needed."));
 		puzzle.moveProof(-1);
 		const move = currentStep(puzzle);
@@ -626,7 +627,7 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 		panel.querySelector(".recap-moments").children.find(b =>
 			b.children[1].textContent.includes("48.1")).onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
-		assert(heading.textContent === "Missed opportunity · Move 48.1");
+		assert(heading.textContent === "Missed opportunity");
 		const note = currentStep(puzzle);
 		assert(!note.event && note.clues.length === 3);
 		assert(Logos.proofMessageText(puzzle, note.message) === alternative.reasons[0]);
@@ -759,7 +760,7 @@ Deno.test("recap joins an indirect run to its opening and skips low scores", fun
 	const selected = moments({ states, candidates: [run, opening] });
 	assert(selected.length === 1 && selected[0].start === 1 && selected[0].end === 3);
 	assert(selected[0].category === "Puzzle highlight");
-	assert(selected[0].text.startsWith("Placement cascade · After the first placement"));
+	assert(selected[0].text.startsWith("After the first placement"));
 	assert(!moments({ states, candidates: [{ ...opening, score: 60 }] }).length);
 });
 
@@ -773,7 +774,7 @@ Deno.test("Apply Moves cannot supply a recap moment or crowd out a later opening
 	const later = { ...opening, move: 3, score: 75 };
 	const selected = moments({ states, candidates: [opening, later] });
 	assert(selected.length === 1 && selected[0].start === 3);
-	assert(selected[0].text === "Placement cascade · From here, placements alone could fill the entire board.");
+	assert(selected[0].text === "From here, placements alone could fill the entire board.");
 });
 
 Deno.test("recap connects an available placement to the tile discarded from that column", function() {
@@ -836,6 +837,7 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 		const [highlight, button] = panel.querySelector(".recap-moments").children;
 		highlight.onclick();
 		assert(puzzle.proof.position === 42);
+		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Bottleneck");
 		const [clue] = puzzle.proof.steps[41].clues;
 		assert(clue.display.classList.contains("proof-current"));
 		puzzle.closeProof();
@@ -1220,12 +1222,12 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		puzzle.closeProof();
 
 		panel.querySelector(".recap-moments").children[1].onclick();
-		assert(heading.textContent === "Puzzle highlight · Move 82");
+		assert(heading.textContent === "Bottleneck");
 		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 82");
 		for (let i = 82; i < 91; i++)
 			puzzle.moveProof(1);
-		assert(heading.textContent === "Missed opportunity · Move 91");
+		assert(heading.textContent === "Missed opportunity");
 		assert(currentStep(puzzle).message.includes("already forced"));
 		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 91");
