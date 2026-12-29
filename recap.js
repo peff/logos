@@ -1368,7 +1368,7 @@ globalThis.LogosRecap = function(game) {
 						" must occupy columns " + (column - distance) + " and " + (column + distance) + "." };
 			}
 			return { category: "Clever move", start: move, end: facts.end, explain: facts,
-				text: "The two clues form " + name + " in either direction.",
+				text: "Two clues form " + name + " in either direction.",
 				reasons: states.slice(move, facts.end + 1).map(() =>
 					name + " needs two columns on each side of " + center +
 					", leaving only columns 3 and 4.") };
@@ -1423,7 +1423,7 @@ globalThis.LogosRecap = function(game) {
 				text: move === facts.end ?
 					"Two clues ruled out " + symbol(states[move]) + " in column " +
 						(states[move].column + 1) + "." :
-					"The same two clues ruled out " + (facts.end - move + 1) +
+					"Two clues ruled out " + (facts.end - move + 1) +
 						" columns for " + symbol(states[move]) + "." };
 		case "shortcut": {
 			return { category: "Missed opportunity", beforeMove: true, start: move, end: facts.end,
