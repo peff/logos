@@ -2094,6 +2094,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				for (const elem of rows.querySelectorAll(".subject"))
 					elem.classList.toggle("overflow", elem.scrollWidth > elem.clientWidth);
 			});
+		const groups = new Map();
 		for (const moment of moments) {
 			if (moment.category === "Missed opportunity")
 				moment.category = "Missed chance";
@@ -2108,29 +2109,46 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				}
 				this.openRecap(history.initial, path, i + 1, loss);
 			};
-			const add = (parent, compact) => {
-				const button = document.createElement("button");
-				button.type = "button";
-				button.className = compact ? "summary-row" : "detail";
-				const category = document.createElement(compact ? "span" : "strong");
-				category.className = "kind";
-				category.textContent = moment.category;
-				const caption = document.createElement("span");
-				caption.className = compact ? "subject" : "recap-caption";
-				const message = renderProofMessage(this, caption,
-					compact ? engine.summaryLabel(moment, tile) : moment.text);
-				button.append(category, caption);
-				button.onclick = jump;
-				parent.appendChild(button);
-				if (compact) {
-					button.title = proofMessageText(this, moment.text);
-					this.recapObserver?.observe(caption);
-					this.recapObserver?.observe(message);
-				}
-			};
-			add(list, false);
-			if (moment.rank <= 3)
-				add(rows, true);
+			// Group the full list by first appearance. Keep the overview
+			// and the moves within each group in chronological order.
+			let group = groups.get(moment.category);
+			if (!group) {
+				const section = document.createElement("section");
+				const heading = document.createElement("h3");
+				heading.className = "kind";
+				heading.id = "highlight-group-" + moment.rank;
+				heading.textContent = moment.category;
+				section.setAttribute("aria-labelledby", heading.id);
+				section.appendChild(heading);
+				list.appendChild(section);
+				group = { section, heading };
+				groups.set(moment.category, group);
+			} else
+				group.heading.textContent = moment.category + "s";
+			const detail = document.createElement("button");
+			detail.type = "button";
+			detail.className = "detail";
+			renderProofMessage(this, detail, moment.text);
+			detail.onclick = jump;
+			group.section.appendChild(detail);
+
+			if (moment.rank > 3)
+				continue;
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "summary-row";
+			const category = document.createElement("span");
+			category.className = "kind";
+			category.textContent = moment.category;
+			const caption = document.createElement("span");
+			caption.className = "subject";
+			const message = renderProofMessage(this, caption, engine.summaryLabel(moment, tile));
+			button.append(category, caption);
+			button.onclick = jump;
+			rows.appendChild(button);
+			button.title = proofMessageText(this, moment.text);
+			this.recapObserver?.observe(caption);
+			this.recapObserver?.observe(message);
 		}
 		this.recap.first = steps.findIndex(step => step.event) + 1;
 		this.updateGameTools();

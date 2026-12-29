@@ -9,7 +9,7 @@ function openHighlights(puzzle) {
 	puzzle.postGameRecaps = true;
 	puzzle.prepareRecap();
 	puzzle.showHighlights();
-	return puzzle.highlightsMenu;
+	return puzzle.highlightsMenu.querySelector(".recap-moments");
 }
 
 function play(puzzle, moves) {
@@ -70,9 +70,13 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		const skulls = Logos.extremeSkulls(puzzle.extremeDifficulty());
 		assert(puzzle.recapSummary.querySelector(".summary-title").innerHTML === "<span>Extreme</span> " + skulls);
 		assert(panel.querySelector(".recap-details").innerHTML === "Extreme " + skulls + " · a54643f4");
-		const buttons = panel.querySelector(".recap-moments").children;
+		const list = panel.querySelector(".recap-moments");
+		const buttons = list.querySelectorAll(".detail");
 		assert(!panel.hidden && buttons.length === 3);
-		assert(buttons[2].children[0].textContent === "Missed chance");
+		const headings = list.querySelectorAll(".kind");
+		assert(headings.length === 2 && headings[0].textContent === "Clever moves");
+		assert(headings[1].textContent === "Missed chance");
+		assert(list.children[0].querySelectorAll(".detail").length === 2);
 		buttons[0].onclick();
 		assert(puzzle.proof.position === 13);
 		for (const step of puzzle.proof.steps.slice(12, 14)) {
@@ -622,9 +626,14 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		const rows = puzzle.recapSummary.querySelector(".summary-rows").children;
 		assert(rows.length === 3 && rows[2].children[1].textContent === "36 tiles placed");
 		assert(rows[2].children[0].textContent === "Cascade");
-		const detail = puzzle.highlightsMenu.querySelector(".recap-moments").children.find(
-			button => button.children[1].textContent === combined.text);
-		assert(detail.children[0].textContent === "Cascade");
+		const list = puzzle.highlightsMenu.querySelector(".recap-moments");
+		assert(list.querySelectorAll(".kind").map(h => h.textContent).join(",") ===
+			"Clever moves,Missed chance,Cascade");
+		assert(list.querySelectorAll(".detail").at(-1).textContent === combined.text);
+		// The two clever moves straddle the missed chance in the history.
+		list.querySelectorAll(".detail")[1].onclick();
+		assert(currentStep(puzzle).heading === "Move 77");
+		puzzle.closeProof();
 		rows[2].onclick();
 		const note = currentStep(puzzle);
 		assert(note.heading === "Move 93" && !note.event);
@@ -750,8 +759,8 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
-		panel.querySelector(".recap-moments").children.find(b =>
-			b.children[1].textContent === alternative.text).onclick();
+		panel.querySelectorAll(".detail").find(b =>
+			b.textContent === alternative.text).onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
 		assert(heading.textContent === "Missed chance");
 		const note = currentStep(puzzle);
@@ -796,7 +805,7 @@ Deno.test("recap gives a contradiction room for follow-up moves and links to its
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
-		panel.querySelector(".recap-moments").children[0].onclick();
+		panel.querySelectorAll(".detail")[0].onclick();
 		const step = puzzle.proof.steps[puzzle.proof.position - 1];
 		assert(step.category === "Missed chance" && step.heading === "Move 1.1.1");
 		assert(step.clues.length === 1 && step.clues[0].display.classList.contains("proof-current"));
@@ -827,8 +836,8 @@ Deno.test("a row contradiction highlights the original position and clears on ex
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
-		const button = panel.querySelector(".recap-moments").children.find(b =>
-			b.children[0].textContent === "Missed chance");
+		const button = panel.querySelectorAll(".detail").find(b =>
+			b.textContent === moment.text);
 		button.onclick();
 		assert(!currentStep(puzzle).event && puzzle.proof.position === 13);
 		assert(puzzle.rows[1].elem.classList.contains("pencil-conflict"));
@@ -911,7 +920,7 @@ Deno.test("a cascade can start in a nested supposition and continue after Apply"
 		assert(run.moves[0] === history.events.find(e => e.type === "suppose-move" && e.depth === 2));
 		assert(run.moves.at(-1).type === "move" && !run.moves.some(e => e.replay));
 		const panel = openHighlights(puzzle);
-		panel.querySelector(".recap-moments").children.find(b => b.children[1].textContent === run.text).onclick();
+		panel.querySelectorAll(".detail").find(b => b.textContent === run.text).onclick();
 		const note = currentStep(puzzle);
 		assert(note.category === "Cascade" && note.heading === "Move 1.1.1");
 		puzzle.moveProof(1);
@@ -948,7 +957,7 @@ Deno.test("recap connects an available placement to the tile discarded from that
 			⚄@3 ⬠!4 ⬠!2 ⬠!6 ⚃!6 ⚃@4 △@5 ◇@2 ▽!6 x@5 D@5 B!6 F!6 F@4 ⚁!5 E@6
 			3!4 3!3 3!2 3!1 B@3 A!1 5@1 2@4 4@5 1@3 ÷@2
 		`);
-		openHighlights(puzzle).querySelector(".recap-moments").children[0].onclick();
+		openHighlights(puzzle).querySelectorAll(".detail")[0].onclick();
 		const step = puzzle.proof.steps[5];
 		assert(puzzle.proof.position === 6 && !step.event && puzzle.proof.steps[6].event.action === "remove");
 		assert(Logos.proofMessageText(puzzle, step.message) ===
@@ -987,15 +996,15 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 		play(puzzle, "2!2 V@6 VI@5 4@5 F@3 C!6 A@6 □@6 ⚀!6 ⚀!4 C@1");
 		const solved = JSON.stringify(puzzle.moveHistorySnapshot());
 		const panel = openHighlights(puzzle);
-		const [highlight, button] = panel.querySelector(".recap-moments").children;
+		const [highlight, button] = panel.querySelectorAll(".detail");
 		highlight.onclick();
 		assert(puzzle.proof.position === 42);
 		assert(puzzle.proofControls.querySelector(".proof-position").textContent === "Bottleneck");
 		const [clue] = puzzle.proof.steps[41].clues;
 		assert(clue.display.classList.contains("proof-current"));
 		puzzle.closeProof();
-		assert(button.children[0].textContent === "Missed chance");
-		assert(button.children[1].textContent.includes("could already be placed"));
+		assert(panel.querySelectorAll(".kind")[1].textContent === "Missed chance");
+		assert(button.textContent.includes("could already be placed"));
 		button.onclick();
 		const original = puzzle.proof;
 		const first = currentStep(puzzle);
@@ -1072,7 +1081,7 @@ Deno.test("joined triples explain a run even when a third clue covers the edges"
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
-		panel.querySelector(".recap-moments").children[0].onclick();
+		panel.querySelectorAll(".detail")[0].onclick();
 		assert(puzzle.proof.position === 2);
 		const steps = puzzle.proof.steps.slice(1, 5);
 		assert(steps.every(s => s.clues.length === 2 && s.clues === steps[0].clues));
@@ -1107,8 +1116,8 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
-		const buttons = panel.querySelector(".recap-moments").children;
-		Array.from(buttons).find(b => b.children[1].textContent === missed.text).onclick();
+		const buttons = panel.querySelectorAll(".detail");
+		Array.from(buttons).find(b => b.textContent === missed.text).onclick();
 		const step = currentStep(puzzle);
 		const move = puzzle.proof.steps[puzzle.proof.position - 2];
 		assert(!step.event && step.domains === move.domains && step.clues.length === 2);
@@ -1181,7 +1190,7 @@ Deno.test("a reversible triple needs room for another tile and covers a shared c
 		// The third span is possible only with D on the left.
 		assert(overlap.start === 39 && overlap.text === "All three positions of C–F–D cover column 3.");
 		const panel = openHighlights(puzzle);
-		const buttons = panel.querySelector(".recap-moments").children;
+		const buttons = panel.querySelectorAll(".detail");
 		for (const [index, moment] of [[0, blocked], [2, overlap]]) {
 			buttons[index].onclick();
 			const step = puzzle.proof.steps[moment.start - 1];
@@ -1231,7 +1240,7 @@ Deno.test("an ordered triple explains other tiles' discards ahead of a shortcut"
 		assert(overlap.start === 42 && overlap.end === 45);
 		assert(overlap.text === "Both positions of F–C–A cover columns 2 and 3.");
 		const panel = openHighlights(puzzle);
-		panel.querySelector(".recap-moments").children[1].onclick();
+		panel.querySelectorAll(".detail")[1].onclick();
 		assert(puzzle.proof.position === 42);
 		const steps = puzzle.proof.steps.slice(41, 45);
 		assert(steps.every(s => s.category === "Clever move" && s.clues.length === 2));
@@ -1267,7 +1276,7 @@ Deno.test("recap links a nested deduction to its original moves before Apply", a
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		assert(puzzle.gameOver);
-		const buttons = openHighlights(puzzle).querySelector(".recap-moments").children;
+		const buttons = openHighlights(puzzle).querySelectorAll(".detail");
 		buttons[0].onclick();
 		assert(puzzle.proof.position === 13);
 		for (const step of puzzle.proof.steps.slice(12, 14)) {
@@ -1599,8 +1608,8 @@ Deno.test("loading a completed history replaces the current solo puzzle in analy
 		assert(viewer.gameOver && !viewer.scoreEligible && viewer.analysis.hidden && !viewer.timerTimeout);
 		assert(JSON.stringify(viewer.moveHistorySnapshot()) === JSON.stringify(history));
 		const list = viewer.highlightsMenu.querySelector(".recap-moments");
-		assert(list.children.length === 1 && !viewer.recapSummary.hidden);
-		list.children[0].onclick();
+		assert(list.querySelectorAll(".detail").length === 1 && !viewer.recapSummary.hidden);
+		list.querySelector(".detail").onclick();
 		for (let i = 40; i <= 42; i++) {
 			const step = viewer.proof.steps[i - 1];
 			assert(step.clues.length === 2 && step.clues.every(c => c.display.classList.contains("proof-current")));
@@ -1618,7 +1627,7 @@ Deno.test("loading a completed history replaces the current solo puzzle in analy
 		}
 		viewer.showAnalysis();
 		await load(history);
-		list.children[0].onclick();
+		list.querySelector(".detail").onclick();
 		assert(viewer.timerText.textContent === "1:20" && viewer.timer.title.includes("pauses"));
 		viewer.moveProof(-1);
 		assert(viewer.timerText.textContent === "1:18");

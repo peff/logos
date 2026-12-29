@@ -4025,9 +4025,14 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 }
 #highlights-title { font: 1.6em Forum, Georgia, serif; text-align: center; margin: 0; }
 .recap-details { text-align: center; color: #6d5a43; margin: 0.25em 0; font: 0.9em Georgia, serif; }
-#highlights-menu .recap-moments { margin: 0.6em 0; font-size: 1em; }
-#highlights-menu .detail { padding: 0.55em 0.3em; line-height: 1.25; }
-.recap-moments strong { font-size: 0.85em; }
+#highlights-menu .recap-moments { margin: 0.6em 0; font-size: 1em; text-align: left; }
+.recap-moments h3 {
+	margin: 0;
+	border-top: 1px solid #a48c65;
+	padding: 0.6em 0.35em 0;
+	font: bold 0.85em/1.25 Georgia, serif;
+	color: #74191d;
+}
 @media (orientation: portrait) {
 	#recap-summary .summary-heading { font-size: max(1rem, 14px); }
 	.summary-rows { font-size: max(0.84rem, 12px); }
@@ -4057,20 +4062,16 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	display: block;
 	width: 100%;
 	border: 0;
-	border-top: 1px solid #a48c65;
-	padding: 0.55em 0.2em;
+	padding: 0.45em 0.3em;
 	text-align: left;
 	background: transparent;
-	color: #74191d;
+	color: #382a1f;
 	font: inherit;
+	line-height: 1.25;
 	cursor: pointer;
 }
 
-.recap-caption {
-	display: block;
-	margin-top: 0.15em;
-	color: #382a1f;
-}
+.recap-moments button + button { border-top: 1px solid #a48c6566; }
 
 .recap-moments button:hover {
 	background: rgb(164 140 101 / 15%);

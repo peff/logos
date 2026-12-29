@@ -15,8 +15,9 @@ to reopen **Puzzle analysis** directly.
 
 The end panel shows the difficulty and up to three highlights. Select
 one to jump to it. The laurels return to the overview. Select them
-again to see up to six highlights with longer descriptions. The
-footprints open the moves at the last position you viewed, or at the
+again to see up to six highlights grouped by category. Categories
+appear in the order they first occur, with moves in chronological
+order within each group. The footprints open the moves at the last position you viewed, or at the
 first move. Select them again to start from move one. The left arrow
 from there shows the starting board.
 
