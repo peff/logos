@@ -1243,31 +1243,6 @@ globalThis.LogosRecap = function(game) {
 			const path = proof(clues, states[start].domains, assumption);
 			if (path)
 				add(35, start, "derivable assumption after", label(assumption) + " via " + evidence(path));
-			if (b.outcome !== "left")
-				continue;
-
-			// Match a suffix of the exploration to the very next real moves.
-			// Require a fresh justification on the real board for each step.
-			for (let j = 1; j < steps.length; j++) {
-				const tail = steps.slice(j);
-				if (!tail.every((m, k) => {
-					const real = states[start + k + 1];
-					return real && !real.replay && real.row === m.row && real.symbol === m.symbol &&
-						real.column === m.column && discard(real) === discard(m) && direct(start + k, real);
-				}))
-					continue;
-				const end = start + tail.length;
-				const rest = proof(clues, states[end].domains, assumption);
-				// A remote eventual confirmation says little in a solved game.
-				const immediate = rest && confirmedAt >= end && confirmedAt <= end + 1;
-				add(immediate ? 100 : 55, start + 1, "independent sequence",
-					"Suppose steps " + (j + 1) + "–" + steps.length + " repeated through #" + end +
-					" (" + tail.map(label).join(", ") + ")" +
-					(immediate ? "; " + label(assumption) + " follows" +
-						(rest.length ? " via " + evidence(rest) : "") + ", established #" + confirmedAt : ""),
-					{ count: tail.length, confirmedAt, assumption });
-				break;
-			}
 		}
 		const order = new Map(history.events.map((event, i) => [event, i]));
 		const when = c => order.get((c.trial?.states || states)[c.move]) ?? -1;
@@ -1458,11 +1433,6 @@ globalThis.LogosRecap = function(game) {
 		case "either way":
 			return { category: "Clever move", start: facts.fromRejection ? move - 1 : move, end: move,
 				text: "Both remaining possibilities forced the same placement." };
-		case "independent sequence": {
-			const steps = facts.count === 1 ? "a move" : "moves";
-			return { category: "Clever move", start: move, end: facts.confirmedAt, entry: facts.assumption,
-				text: "The proof of the assumption used " + steps + " that held either way." };
-		}
 		case "available earlier":
 			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
 				text: "Placing " + symbol(facts.placement) + " in column " + (facts.placement.column + 1) +
@@ -1536,8 +1506,6 @@ globalThis.LogosRecap = function(game) {
 			// actually unlocks the cascade. Show the note at that move.
 			if (run)
 				moment.entry = states[event.move];
-			// A deduction carried back to the main board is still part
-			// of the solve, even if its entry points into a detour.
 			const abandoned = trial && retained && moves.some(step => !retained.has(step));
 			const group = abandoned ? detours : eligible;
 			group.push({ ...moment, kind: event.kind, first, last });

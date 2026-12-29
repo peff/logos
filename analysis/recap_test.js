@@ -14,7 +14,7 @@ function play(puzzle, moves) {
 	}
 }
 
-Deno.test("recap finds a common consequence and a proof independent of Suppose", function() {
+Deno.test("recap finds a common consequence and a missed placement after backing out", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
 	puzzle.newGame(0xa54643f4, false, false, true);
@@ -37,17 +37,16 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		const find = kind => candidates.find(c => c.kind === kind);
 		assert(find("either way").move === 24 && find("either way").detail.includes("+@6 or =@6"));
 		assert(find("available earlier").move === 82 && find("available earlier").detail.includes("after #40"));
-		assert(candidates[0].kind === "independent sequence" && candidates[0].move === 82);
-		assert(candidates[0].detail.includes("established #85"));
 
-		// The earlier opportunity overlaps the stronger discovery.
+		// Repeating the last three tentative moves on the main board
+		// does not make the abandoned assumption a clever move.
 		const selected = moments(report);
 		assert(selected.length === 3);
 		assert(selected[0].start === 13 && selected[0].end === 14);
 		assert(selected[0].combined.rounds === Infinity && selected[0].text.includes("between III and V"));
 		assert(selected[1].start === 24 && selected[1].text.includes("same placement"));
-		assert(selected[2].start === 82 && selected[2].end === 85);
-		assert(selected[2].text.includes("held either way"));
+		assert(selected[2].start === 82 && selected[2].end === 82);
+		assert(selected[2].kind === "available earlier");
 
 		// The panel is experimental and only available once actually solved.
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
@@ -62,7 +61,7 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		puzzle.openAnalysis();
 		const buttons = panel.querySelector(".recap-moments").children;
 		assert(!panel.hidden && buttons.length === 3);
-		assert(buttons.every(b => b.children[0].textContent === "Clever move"));
+		assert(buttons[2].children[0].textContent === "Missed opportunity");
 		buttons[0].onclick();
 		assert(puzzle.proof.position === 13);
 		for (const step of puzzle.proof.steps.slice(12, 14)) {
@@ -70,11 +69,11 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 			assert(Logos.proofMessageText(puzzle, step.message).includes("between III and V"));
 		}
 		puzzle.closeProof();
-		buttons[2].onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
-		assert(puzzle.analysis.hidden && heading.textContent === "Clever move · Move 82.1");
-		for (let i = 0; i < 10; i++)
-			puzzle.moveProof(1);
+		buttons[2].onclick();
+		assert(puzzle.analysis.hidden && heading.textContent === "Missed opportunity · Move 82");
+		assert(puzzle.proof.steps.every(s => !s.heading.startsWith("Move 82.")));
+		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 82");
 		puzzle.closeProof();
 		assert(!puzzle.analysis.hidden && buttons[2].focused && !puzzle.pendingProof);
@@ -89,11 +88,6 @@ Deno.test("recap finds a common consequence and a proof independent of Suppose",
 		puzzle.renderAnalysisRecap();
 		assert(panel.hidden);
 		puzzle.actionController = null;
-
-		// Rewinding past the repeated moves removes them from the active branch.
-		const leave = history.events.findIndex(e => e.type === "suppose-leave");
-		history.events.splice(leave, 0, { type: "suppose-rewind", position: 6 });
-		assert(!recap(history).candidates.some(c => c.kind === "independent sequence"));
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -124,7 +118,6 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 		const { candidates } = recap(puzzle.moveHistorySnapshot());
 		assert(candidates.some(c => c.detail.includes("depth 1, 2 steps, left")));
 		assert(candidates.some(c => c.detail.includes("depth 2, 1 step, applied")));
-		assert(!candidates.some(c => c.kind === "independent sequence"));
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");

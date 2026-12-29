@@ -228,11 +228,6 @@ play isn't supported yet.
   stall, try placing a tile forced by two or three combined clues. Report
   an alternative at the first assumption if single-clue deductions can
   finish the puzzle after that placement but can't do so beforehand.
-* For a top-level Suppose left without applying or rejecting, the tool checks
-  whether a suffix was repeated immediately on the board. Each repeated move
-  must be justified there independently. Immediate confirmation of the
-  assumption earns extra weight. Nested branches contribute to the parent's
-  sequence when applied.
 
 ## Difficulty
 
