@@ -31,6 +31,20 @@ overview. Once analysis is unlocked, you can also open **Puzzle analysis…**
 from Options before starting a puzzle. Leave the seed field empty to
 see the link.
 
+When opening `index.html` directly from disk, a launcher can pass a
+completed history in `#moves=`. Use gzip followed by base64url
+so the whole export fits in one shell argument. For example, from the
+repository root with GNU coreutils:
+
+```sh
+moves=$(gzip -c <analysis/histories/e2c7dbb7-extreme.json | basenc --base64url -w0)
+chromium "file://$PWD/index.html#moves=$moves"
+```
+
+This opens the same view as **Load move history**. The fragment contains
+the entire history, so reloading shows the same game even if the file
+changes. Only local file URLs accept this option.
+
 Clever moves carry their explanations on the moves themselves, including
 each discard in a sequence. A move that was available much earlier also
 carries its own note. Follow the move number to see the earlier board

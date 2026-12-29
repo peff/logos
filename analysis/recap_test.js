@@ -1447,6 +1447,43 @@ Deno.test("unlocked analysis can open before a solo puzzle starts", function() {
 	assert(puzzle.analysis.hidden && puzzle.timerTimeout === null);
 });
 
+Deno.test("a local moves fragment restores a completed game unless another game starts", async function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xf80b5ea7);
+	try {
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		const history = puzzle.moveHistorySnapshot();
+		const compressed = new Blob([JSON.stringify(history)]).stream().pipeThrough(new CompressionStream("gzip"));
+		const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
+		const moves = bytes.toBase64({ alphabet: "base64url" });
+		puzzle.postGameRecaps = true;
+		assert(!await puzzle.loadURLSeed("https://example.com/#moves=" + moves));
+		assert(!await puzzle.loadURLSeed("file:///index.html#room=test&moves=" + moves));
+		const url = "file:///index.html#moves=" + moves;
+		const pending = puzzle.loadURLSeed(url);
+		puzzle.newGame(1, true);
+		assert(!await pending);
+		assert(await puzzle.loadURLSeed(url));
+		assert(puzzle.seed === 0xf80b5ea7 && puzzle.gameOver && !puzzle.scoreEligible);
+		assert(puzzle.analysis.hidden && !puzzle.recapSummary.hidden && puzzle.recap);
+		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === JSON.stringify(history));
+		puzzle.showMoves();
+		const first = puzzle.proof.position;
+		document.listeners.keydown({ key: "ArrowRight", preventDefault() {} });
+		assert(puzzle.proof.position === first + 1);
+		document.listeners.keydown({ key: "ArrowLeft", preventDefault() {} });
+		assert(puzzle.proof.position === first && puzzle.timerTimeout === null);
+		puzzle.closeProof();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("loading a completed history replaces the current solo puzzle in analysis", async function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

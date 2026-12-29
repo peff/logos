@@ -1735,6 +1735,9 @@ globalThis.LogosRecap.restore = function(puzzle, history, { parseSeed, puzzleFro
 	puzzle.gameOver = true;
 	puzzle.scoreEligible = false;
 	puzzle.pendingSeed = undefined;
+	// The initial pause kept the timer off. A URL import has no dialog
+	// to close to clear it before navigating the recap with arrow keys.
+	puzzle.paused = false;
 	for (const index of final.revealedClues || [])
 		puzzle.revealExtremeClue(index, false);
 	for (const row of puzzle.rows)

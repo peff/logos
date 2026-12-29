@@ -1574,7 +1574,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.loadURLSeed = function(url) {
-		var params = new URLSearchParams(new URL(url).hash.slice(1));
+		var link = new URL(url);
+		var params = new URLSearchParams(link.hash.slice(1));
+		if (link.protocol === "file:" && params.has("moves") && !params.has("room"))
+			return this.loadURLMoves(params.get("moves"));
 		if (params.has("daily") && !params.has("room"))
 			return this.openDaily(params.get("daily") || dailyDate());
 		var seed = parseSeed(params.get("seed"));
@@ -1936,6 +1939,39 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 	}
 
+	// A local launcher can read an export that fetch() cannot reach from
+	// file://. Compress it to fit in a single command-line argument.
+	this.loadURLMoves = async function(encoded) {
+		const identity = this.gameIdentity;
+		try {
+			const bytes = Uint8Array.fromBase64(encoded, { alphabet: "base64url" });
+			const json = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+			const history = await new Response(json).json();
+			if (!globalThis.LogosRecap || !globalThis.LogosSynthesis)
+				await this.loadRecapScripts();
+			if (identity !== this.gameIdentity || this.actionController)
+				return false;
+			this.restoreMoveHistory(history);
+			return true;
+		} catch (e) {
+			if (identity === this.gameIdentity && !this.actionController)
+				this.say("Could not open move history.");
+			console.error("Could not open move history", e);
+			return false;
+		}
+	}
+
+	this.restoreMoveHistory = function(history) {
+		globalThis.LogosRecap.restore(this, history, { parseSeed, puzzleFromSeed, puzzleGeneratorVersion });
+		if (this.postGameRecaps) {
+			this.analysis.querySelector(".analysis-error").hidden = true;
+			this.closeAnalysis();
+			this.prepareRecap();
+		} else {
+			this.showAnalysis();
+		}
+	}
+
 	this.loadMoveHistory = async function(input) {
 		const file = input.files[0];
 		if (!file)
@@ -1946,14 +1982,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			const history = JSON.parse(await file.text());
 			if (this.analysis.hidden || this.gameIdentity !== identity || this.actionController)
 				return;
-			globalThis.LogosRecap.restore(this, history, { parseSeed, puzzleFromSeed, puzzleGeneratorVersion });
-			if (this.postGameRecaps) {
-				this.analysis.querySelector(".analysis-error").hidden = true;
-				this.closeAnalysis();
-				this.prepareRecap();
-			} else {
-				this.showAnalysis();
-			}
+			this.restoreMoveHistory(history);
 		} catch (e) {
 			const error = this.analysis.querySelector(".analysis-error");
 			error.textContent = "Could not open move history. " + e.message;
