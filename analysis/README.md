@@ -158,8 +158,10 @@ play isn't supported yet.
 * A direct move follows from one clue targeting one tile, including automatic
   row consequences. An indirect move may have a chain of such deductions.
   The listed clues give one possible explanation, which can be longer than
-  the player's reasoning. For placements the tool also checks whether both
-  candidates in a slot imply the move using the same clue.
+  the player's reasoning. Ordinary moves leave the clues unhighlighted
+  when the proof uses more than three clues.
+* For placements, check whether both candidates in a slot imply the
+  move using the same clue.
 * Two clues can narrow the same tile to different sets of columns. When
   the player places it in the only column common to both sets, highlight
   both clues. Describe the choice spatially when possible. For a triple,

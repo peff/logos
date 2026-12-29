@@ -1018,6 +1018,9 @@ Deno.test("recap finds an essential clue even when other clues offer discards", 
 		`);
 		const report = recap(puzzle.moveHistorySnapshot());
 		const [moment] = moments(report);
+		// Don't light up a long proof, or just its first few clues.
+		assert(report.highlights.get(report.states[9]).length === 0);
+		assert(report.highlights.get(report.states[32]).length === 2);
 		assert(moment.kind === "essential clue" && moment.beforeMove && moment.start === 55);
 		assert(moment.category === "Bottleneck" && moment.text.includes("Other clues"));
 		assert(moment.explain.clues.length === 1);

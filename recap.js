@@ -1102,7 +1102,10 @@ globalThis.LogosRecap = function(game) {
 				// A tentative board may be inconsistent. Use local explanations
 				// there, since following arbitrary clues can hit a contradiction.
 				const path = pair?.clues || (!cases && !trial && proof(clues, before, move));
-				highlights.set(move, cases ? [cases.clue] : path || []);
+				const support = cases ? [cases.clue] : path;
+				// A partial proof can be misleading. Keep long routes in
+				// the analysis report without lighting up the whole board.
+				highlights.set(move, support?.length <= 3 ? support : []);
 				if (pair) {
 					const last = collisions.at(-1);
 					if (last && last.end === i - 1 && states[last.start].symbol === move.symbol &&
