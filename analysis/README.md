@@ -113,6 +113,11 @@ play isn't supported yet.
   main board. If it stays unresolved for eight more moves, check how far
   placements alone would go with that tile in place. Report a missed
   opportunity if this adds at least two placements to the original reach.
+* Three consecutive neighbor relationships from different clues alternate
+  odd and even columns, even if the direction changes. Start with a fixed
+  tile and look for a unique position for the last tile while both
+  intermediate tiles still have both parities available. Credit a placement
+  within eight moves or flag the missed opportunity if it remains open.
 * Two or three tiles in a row may have only that many columns between
   them. Look for at least two consecutive discards of other tiles from
   those columns. Keep ordinary pairs in the detailed report. Only show

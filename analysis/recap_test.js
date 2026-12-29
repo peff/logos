@@ -689,6 +689,21 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 	}
 });
 
+Deno.test("following an odd-even chain earns a clever move instead of a missed placement", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xd824ba62);
+	try {
+		play(puzzle, "−@2 F@3 D!2 E!2 A!5 B!5 B!6 D!6 ◇!6 ⚅!6 2!6 2!5 5@1 V@2 x!6 x@4");
+		const report = recap(puzzle.moveHistorySnapshot());
+		const [parity] = moments(report).filter(m => m.kind === "parity");
+		assert(parity.category === "Clever move" && parity.start === 16);
+		assert(!report.candidates.some(c => c.kind === "missed parity"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("neighbors in a mixed triple cover the middle of three slots", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xd824ba62);
@@ -701,8 +716,12 @@ Deno.test("neighbors in a mixed triple cover the middle of three slots", functio
 		`);
 		// The shapes on opposite sides of F are not neighbors.
 		const selected = moments(recap(puzzle.moveHistorySnapshot()));
-		assert(selected.length === 1);
-		const [pair] = selected;
+		assert(selected.length === 2);
+		const [pair, parity] = selected;
+		assert(parity.kind === "missed parity" && parity.start === 15);
+		assert(parity.explain.clues.length === 3 && parity.explain.column === 3);
+		assert(parity.reasons[0] === "◇ is next to F, so it needs an even column. " +
+			"That puts 4 in an odd column and x in the only remaining even one.");
 		assert(pair.start === 5 && pair.end === 6 && pair.explain.clues.length === 1);
 		assert(pair.text === "D and E must be neighbors, so one of them must be in column 5.");
 	} finally {

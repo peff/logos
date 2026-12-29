@@ -416,13 +416,15 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	// Allow eight follow-up moves before pointing out an unused insight.
+	const insightDelay = 8;
+
 	// Stop if a single clue settles the tile or the board rules it out.
 	function overlooked(states, positions, i, placement) {
 		const { row, symbol, column } = placement;
-		const target = 1 << column, delay = 8;
-		if (i <= 0 || i + delay >= states.length || states[i].position === 1)
+		const target = 1 << column;
+		if (i <= 0 || i + insightDelay >= states.length || states[i].position === 1)
 			return false;
-		for (let k = i; k <= i + delay; k++) {
+		for (let k = i; k <= i + insightDelay; k++) {
 			const step = states[k], bits = step.domains[row][symbol];
 			if (step.replay || !(bits & target) || bits === target ||
 			    positions[k]?.options.some(o => holds(o.after, placement)))
@@ -459,6 +461,76 @@ globalThis.LogosRecap = function(game) {
 					{ ...match, finish });
 			}
 		}
+	}
+
+	// Three steps to neighbors alternate odd and even columns. The
+	// direction can change at each step, so this isn't a straight line.
+	function parity(puzzle, states, positions, add, evidence) {
+		const edges = new Map();
+		function link(from, to, clue) {
+			if (!edges.has(from))
+				edges.set(from, []);
+			edges.get(from).push({ to, clue });
+		}
+		for (const clue of puzzle.clues) {
+			if (!["Adjacent2Clue", "Adjacent3Clue"].includes(clue.constructor.name))
+				continue;
+			const slots = game.clueSlots(clue);
+			for (let i = 1; i < slots.length; i++) {
+				link(slots[i - 1], slots[i], clue);
+				link(slots[i], slots[i - 1], clue);
+			}
+		}
+		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
+		const odd = 0b010101, even = 0b101010;
+		function visit(path, clues) {
+			if (clues.length < 3) {
+				for (const { to, clue } of edges.get(path.at(-1)))
+					if (!path.includes(to) && !clues.includes(clue))
+						visit([...path, to], [...clues, clue]);
+				return;
+			}
+			const sequence = path.map(ref);
+			const [anchor, a, b, target] = sequence;
+			for (let i = 0; i + 1 < states.length; i++) {
+				const bits = t => states[i].domains[t.row][t.symbol];
+				const mixed = (t, step = i) => {
+					const mask = states[step].domains[t.row][t.symbol];
+					return (mask & odd) && (mask & even);
+				};
+				if (!Number.isInteger(Math.log2(bits(anchor))) || !mixed(target))
+					continue;
+				const mask = bits(anchor) & odd ? even : odd;
+				const column = Math.log2(bits(target) & mask);
+				if (!Number.isInteger(column))
+					continue;
+				// A shorter argument suffices if either intermediate
+				// tile is already confined to one parity.
+				if (!mixed(a) || !mixed(b))
+					break;
+				const placement = { ...target, column };
+				const facts = { sequence, clues, column };
+				const detail = label(placement) + " via " + evidence(clues);
+				if (overlooked(states, positions, i, placement)) {
+					add(76, i, "missed parity", detail, facts);
+					break;
+				}
+				// The player may finish work elsewhere before using the
+				// chain. Check the explanation on the actual move, too.
+				for (let j = i; j < i + insightDelay && j + 1 < states.length; j++) {
+					if (states[j + 1].replay || positions[j].options.some(o => holds(o.after, placement)))
+						break;
+					if (!holds(states[j + 1].domains, placement))
+						continue;
+					if (mixed(a, j) && mixed(b, j))
+						add(83, j + 1, "parity", detail, facts);
+					break;
+				}
+				break;
+			}
+		}
+		for (const slot of edges.keys())
+			visit([slot], []);
 	}
 
 	// Two or three tiles can reserve as many columns between them.
@@ -982,6 +1054,7 @@ globalThis.LogosRecap = function(game) {
 
 		const indirect = deductions(states, positions, rejected, add);
 		missedIntersections(puzzle, states, positions, add, evidence);
+		parity(puzzle, states, positions, add, evidence);
 		for (const trial of trials) {
 			// Once a clue or row is impossible we can point to the
 			// contradiction without knowing the answer. Don't attribute
@@ -1137,6 +1210,18 @@ globalThis.LogosRecap = function(game) {
 
 	function caption({ move, kind, facts }, states, symbol) {
 		switch (kind) {
+		case "parity":
+		case "missed parity": {
+			const [anchor, a, b, target] = facts.sequence.map(symbol);
+			const parity = facts.column % 2 ? "even" : "odd";
+			const other = parity === "even" ? "odd" : "even";
+			return { category: kind === "parity" ? "Clever move" : "Missed opportunity",
+				start: move, end: move, explain: facts,
+				text: "Only one " + parity + " column was left for " + target + ".",
+				reasons: [a + " is next to " + anchor + ", so it needs an " + parity +
+					" column. That puts " + b + " in an " + other + " column and " +
+					target + " in the only remaining " + parity + " one."] };
+		}
 		case "early contradiction": {
 			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
 			const what = facts.conflict.clue ? "A clue" : "A row";
