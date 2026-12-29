@@ -200,11 +200,36 @@ Deno.test("recap shows nested decisions once and commits their result at Apply",
 		assert(applied.length === 2);
 		const steps = puzzle.recapSteps(history);
 		assert(steps.map(s => s.heading).join(",") ===
-			"Move 1.1,Move 1.1.1,Apply moves,Apply moves,Move 3");
-		assert(steps[2].message.includes("outer supposition") && !steps[2].failure);
-		assert(steps[3].message === "Applied moves 1–2.");
-		assert(steps[3].clock === applied[1] && steps[3].domains === applied[1].domains &&
-			steps[3].placements === applied[1].placements);
+			"Move 1.1,Move 1.1.1,Apply moves,Move 3");
+		const apply = steps[2];
+		assert(apply.message === "Applied 2 moves to the main board.");
+		assert(apply.clock === applied[1] && apply.domains === applied[1].domains &&
+			apply.placements === applied[1].placements);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("an intervening move separates consecutive groups of Applies", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		for (const row of [0, 1, 4]) {
+			puzzle.enterSuppose();
+			const slot = puzzle.rows[row].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "place");
+		}
+		await puzzle.acceptSuppose();
+		await puzzle.acceptSuppose();
+		const slot = puzzle.rows[3].slots[0];
+		puzzle.requestTileAction(slot, slot.value, "place");
+		await puzzle.acceptSuppose();
+		const steps = puzzle.recapSteps(puzzle.moveHistorySnapshot());
+		assert(steps.map(s => s.heading).join(",") ===
+			"Move 1.1,Move 1.1.1,Move 1.1.1.1,Apply moves,Move 1.4,Apply moves");
+		assert(steps[3].message === "Applied moves to the outer supposition.");
+		assert(steps[5].message === "Applied 4 moves to the main board.");
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -239,7 +264,7 @@ Deno.test("a failed Apply reports the mistake after the entire tentative branch"
 		const apply = steps[3];
 		assert(apply.heading === "Apply moves" && apply.failure.symbol === value);
 		assert(Logos.proofMessageText(puzzle, apply.message) ===
-			"Applied move 1, but placing " + Logos.defaultSymbols[1][value] + " in column 1 was a mistake.");
+			"Applied 1 move, but placing " + Logos.defaultSymbols[1][value] + " in column 1 was a mistake.");
 		assert(apply.clock === apply.failure && apply.domains === apply.failure.domains);
 		assert(apply.placements[4] && !apply.placements[0] && !apply.placements[1]);
 		assert(steps[4].heading === "Move 2");

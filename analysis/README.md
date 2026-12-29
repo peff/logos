@@ -43,8 +43,9 @@ The replay shows each supposition as played, including nested branches.
 **Reject assumption** returns to the main board or outer supposition in
 one step, highlighting the resulting placement or discard.
 **Apply moves** jumps to the resulting board and clock without repeating
-the tentative moves. If the application stopped at a mistake, the step
-marks the failed tile and shows which moves took effect. The next move
+the tentative moves. Consecutive applications through nested suppositions
+share a single step. If the application stopped at a mistake, the step
+marks the failed tile and shows how many moves took effect. The next move
 number counts only successful main-board moves.
 
 The replay uses the current game's recorded positions. It skips other

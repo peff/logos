@@ -2107,18 +2107,19 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					apply.domains = event.domains;
 					apply.placements = event.placements;
 					apply.clock = event;
-					if (success)
-						number++;
-					const applied = number < apply.first ? "" : number === apply.first ?
-						"Applied move " + number : "Applied moves " + apply.first + "–" + number;
 					if (success) {
-						apply.message = applied + ".";
+						number++;
+						apply.count++;
+					}
+					const applied = "Applied " + apply.count + (apply.count === 1 ? " move" : " moves");
+					if (success) {
+						apply.message = applied + " to the main board.";
 					} else {
 						apply.failure = event;
 						const tile = proofSymbolReference(this, event.row, event.symbol);
 						const action = event.action === "place" ?
 							"placing " + tile + " in" : "discarding " + tile + " from";
-						apply.message = (applied ? applied + ", but " + action :
+						apply.message = (apply.count ? applied + ", but " + action :
 							action[0].toUpperCase() + action.slice(1)) +
 							" column " + (event.column + 1) + " was a mistake.";
 					}
@@ -2152,10 +2153,14 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					// any moves. Only the outermost Apply returns to the board.
 					if (!bases.length) {
 						const apply = steps.at(-1);
-						apply.first = number + 1;
+						apply.count = 0;
 						apply.domains = base.domains;
 						apply.placements = base.placements;
 						apply.message = "No moves applied.";
+					} else if (history.events[index + 1]?.type === "suppose-keep") {
+						// Applying again immediately. Show only the
+						// final destination of these moves.
+						steps.pop();
 					}
 					continue;
 				}
@@ -2177,7 +2182,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				}
 			} else if (event.type === "suppose-keep") {
 				step.heading = "Apply moves";
-				step.message = "Apply moves to the outer supposition.";
+				step.message = "Applied moves to the outer supposition.";
 			} else if (event.type === "suppose-rewind") {
 				step.heading = trialHeading(event.position);
 				step.message = "Return to this position.";
