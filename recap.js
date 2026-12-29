@@ -533,6 +533,32 @@ globalThis.LogosRecap = function(game) {
 			visit([slot], []);
 	}
 
+	// Look for a short stretch with few productive clues and no
+	// placements, narrowing to just one clue before a breakthrough.
+	function bottlenecks(states, positions, boundaries, add, evidence) {
+		const counts = positions.map(p => new Set(p.options.map(o => o.clue)).size);
+		for (let i = 3; i < states.length; i++) {
+			const before = positions[i - 1];
+			if (!before.placed || counts[i - 1] !== 1)
+				continue;
+			const sparse = k => counts[k] > 0 && counts[k] <= 3 &&
+				positions[k].placed === before.placed && positions[k].reach === before.placed;
+			if (!sparse(i - 3) || !sparse(i - 2) || !sparse(i - 1))
+				continue;
+			const reason = before.options.find(o => holds(o.after, states[i]));
+			if (!reason)
+				continue;
+			const end = positions[i].reach > before.placed ? i : i + 1;
+			if (end >= states.length || positions[end].reach - before.placed < 10 ||
+			    states.slice(i - 2, end + 1).some((m, j) => m.replay || boundaries.has(i - 3 + j)))
+				continue;
+			if (end !== i && !positions[i].options.some(o => holds(o.after, states[end])))
+				continue;
+			add(74, i, "one-clue bottleneck", evidence([reason.clue]) + " through #" + end,
+				{ clues: [reason.clue] });
+		}
+	}
+
 	// Two or three tiles can reserve as many columns between them.
 	// Require a run of eliminations and keep the smallest explanation.
 	function reservedColumns(states, start) {
@@ -1055,6 +1081,7 @@ globalThis.LogosRecap = function(game) {
 		const indirect = deductions(states, positions, rejected, add);
 		missedIntersections(puzzle, states, positions, add, evidence);
 		parity(puzzle, states, positions, add, evidence);
+		bottlenecks(states, positions, boundaries, add, evidence);
 		for (const trial of trials) {
 			// Once a clue or row is impossible we can point to the
 			// contradiction without knowing the answer. Don't attribute
@@ -1222,6 +1249,9 @@ globalThis.LogosRecap = function(game) {
 					" column. That puts " + b + " in an " + other + " column and " +
 					target + " in the only remaining " + parity + " one."] };
 		}
+		case "one-clue bottleneck":
+			return { category: "Puzzle highlight", start: move, end: move, explain: facts,
+				text: "Only one clue offered a move here." };
 		case "early contradiction": {
 			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
 			const what = facts.conflict.clue ? "A clue" : "A row";

@@ -576,7 +576,9 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 			I!5 +@2 ⚁@3 1@1 ⬠@3 5@3 △@5 B@4 ÷@3 ◇@2
 		`);
 		const before = puzzle.positionSnapshot();
-		assert(!moments(recap(puzzle.moveHistorySnapshot())).length);
+		const [bottleneck] = moments(recap(puzzle.moveHistorySnapshot()));
+		assert(bottleneck.kind === "one-clue bottleneck" && bottleneck.start === 42);
+		assert(bottleneck.explain.clues.length === 1);
 		play(puzzle, "6!2 F!2 F!1 4!6 2!4 3!4 2!5 3!5 F!5 A!1 A!5");
 		play(puzzle, "2!2 V@6 VI@5 4@5 F@3 C!6 A@6 □@6 ⚀!6 ⚀!4 C@1");
 		const solved = JSON.stringify(puzzle.moveHistorySnapshot());
@@ -585,7 +587,12 @@ Deno.test("recap marks direct placements at the first discard and stays on the r
 		puzzle.toggleOptions();
 		puzzle.openAnalysis();
 		const panel = puzzle.analysis.querySelector(".analysis-recap");
-		const [button] = panel.querySelector(".recap-moments").children;
+		const [highlight, button] = panel.querySelector(".recap-moments").children;
+		highlight.onclick();
+		assert(puzzle.proof.position === 42);
+		const [clue] = puzzle.proof.steps[41].clues;
+		assert(clue.display.classList.contains("proof-current"));
+		puzzle.closeProof();
 		assert(button.children[0].textContent === "Missed opportunity");
 		assert(button.children[1].textContent.includes("Moves 57–67"));
 		button.onclick();

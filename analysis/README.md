@@ -170,6 +170,10 @@ play isn't supported yet.
   rounds before a single new placement, matching the player's first
   placement. Check that just one clue could produce a placement on the
   board immediately before that move.
+* For a mid-game bottleneck, look for three positions with no available
+  placements and at most three productive clues each. Highlight the last
+  position if just one clue offers a move and the next one or two moves
+  unlock at least ten placements. Skip interruptions by Suppose or Apply.
 * An opening increases the number of tiles reachable by following only
   direct placements and automatic consequences, including tiles already
   placed. The report flags gains of at least two, or a newly available
