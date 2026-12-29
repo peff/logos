@@ -1479,7 +1479,7 @@ globalThis.LogosRecap = function(game) {
 
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play.
-	function moments({ states: main, candidates, order, retained }, symbol = tile) {
+	function moments({ states: main, candidates, order, retained }, symbol = tile, limit = 3) {
 		const eligible = [], detours = [], clever = new Set();
 		for (const candidate of candidates) {
 			if (candidate.score < 70)
@@ -1548,14 +1548,55 @@ globalThis.LogosRecap = function(game) {
 				continue;
 			if (choices.some(c => c.first <= moment.last && moment.first <= c.last))
 				continue;
+			// Keep the rank so the compact list can pick the best three
+			// even after sorting the full list into move order.
+			moment.rank = choices.length + 1;
 			choices.push(moment);
-			if (choices.length === 3)
+			if (choices.length === limit)
 				break;
 		}
 		return choices.sort((a, b) => a.first - b.first);
 	}
 
-	return { recap, moments, label };
+	function summaryLabel(m, tile) {
+		const sequence = items => items.map(tile).join("–");
+		if (m.title)
+			return m.title;
+		const facts = m.explain || m.combined;
+		const first = m.moves[0];
+		switch (m.kind) {
+		case "combined clues": {
+			if (facts.sequence) return sequence(facts.sequence) + " ordering";
+			const [a, b, c] = facts.result.vars.map(v => tile({ row: Math.floor(v / 6), symbol: v % 6 }));
+			switch (facts.result.kind) {
+			case "triple": return a + " and " + c + " two apart";
+			case "same": return a + " above " + b;
+			case "beside": return a + " next to " + b;
+			case "left": return a + " left of " + b;
+			}
+			break;
+		}
+		case "joined triples": return facts.pair ? sequence(facts.pair.tiles) + " around " +
+			tile(facts.sequence[2]) : sequence(facts.sequence);
+		case "blocked triple": return tile(first) + " blocks " + tile(facts.blocked);
+		case "triple overlap": return sequence(facts.sequence) + " overlap";
+		case "neighbor overlap": return sequence(facts.sequence) + " neighbors";
+		case "shortcut": return "Place " + m.available.map(tile).join(" and ") + " earlier";
+		case "missed center": return tile(facts.sequence[2]) + " in the middle";
+		case "intersection": return tile(facts.placement) + " fixed by two clues";
+		case "available earlier":
+			return (m.earlierMove.action === "remove" ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
+		case "missed intersection": return "Place " + tile(facts.placement) + " earlier";
+		case "parity":
+		case "missed parity": return tile(facts.sequence.at(-1)) +
+			(facts.column % 2 ? " in an even column" : " in an odd column");
+		case "decisive assumption": return tile(first) + " as a supposition";
+		case "alternative": return tile(facts.placement) + " avoids Suppose";
+		case "either way": return tile(facts.placement) + " either way";
+		}
+		return tile(first) + " in column " + (first.column + 1);
+	}
+	return { recap, moments, label, summaryLabel };
 };
 
 // Analyze the full recording, but replay only the path the player
@@ -1706,5 +1747,4 @@ globalThis.LogosRecap.restore = function(puzzle, history, { parseSeed, puzzleFro
 	puzzle.timerText.textContent = "—";
 	puzzle.say("Replay of " + initial.seed);
 	puzzle.analysisUnlocked = true;
-	puzzle.showAnalysis();
 };

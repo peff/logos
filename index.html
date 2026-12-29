@@ -117,6 +117,28 @@
 		<table id="hclues"></table>
 		<div id="controls">
 			<fieldset id="game-tools" disabled role="group" aria-label="Puzzle actions">
+				<button type="button" id="highlights-button" hidden onclick="puzzle.showHighlights()" aria-controls="recap-summary highlights-menu" aria-expanded="false">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<g id="laurel" fill="currentColor" stroke="none">
+							<path d="M12 20Q4 22 3 15Q9 15 12 20M6 15Q0 14 1 8Q6 10 6 15M4 9Q1 4 7 1Q8 6 4 9"/>
+						</g>
+						<use href="#laurel" transform="translate(24 0) scale(-1 1)"/>
+						<path d="M9 7H15M8.5 11H15.5M10 15H14"/>
+					</svg>
+				</button>
+				<button type="button" id="moves-button" hidden onclick="puzzle.showMoves()" aria-label="View moves from start" title="View moves from start">
+					<svg viewBox="-1 -1 26 26" aria-hidden="true">
+						<g id="footprint" transform="rotate(-13 7 15)" fill="currentColor" stroke="none">
+							<path d="M3 15C1 10 10 9 10.5 13Q11 15 9 17C7.5 19 11 22 8 23S4 20 4 18Z"/>
+							<ellipse cx="10" cy="8.7" rx="1.45" ry="1.8"/>
+							<circle cx="6.8" cy="8" r="1"/>
+							<circle cx="4.3" cy="8.4" r=".85"/>
+							<circle cx="2.3" cy="9.7" r=".75"/>
+							<circle cx="1.2" cy="11.7" r=".65"/>
+						</g>
+						<use href="#footprint" transform="translate(24 -6) scale(-1 1)"/>
+					</svg>
+				</button>
 				<button id="board-actions" type="button"
 				        onClick="puzzle.toggleTileAction()" aria-pressed="false"
 				        aria-label="Discard mode" title="Taps choose tiles. Turn on to discard.">
@@ -147,6 +169,14 @@
 				</button>
 			</fieldset>
 			<div id="game-panel">
+				<section id="recap-summary" class="deduction-controls" hidden aria-label="Highlights">
+					<button type="button" class="proof-previous" disabled aria-label="Previous step">←</button>
+					<div class="proof-step">
+						<div class="summary-title proof-position"></div>
+						<div class="summary-rows"></div>
+					</div>
+					<button type="button" class="proof-next" disabled aria-label="Next step">→</button>
+				</section>
 				<button id="logo" type="button" onClick="puzzle.toggleAbout()"
 				        aria-label="About Logos" aria-expanded="false"
 				        aria-controls="about-menu">
@@ -202,8 +232,6 @@
 					<div class="proof-step">
 						<div class="proof-position"></div>
 						<div class="proof-deduction"></div>
-						<button class="recap-return" type="button" hidden
-						        onclick="puzzle.closeProof()">Back to analysis</button>
 						<div class="proof-alternative">Or
 							<button class="proof-reveal" type="button" hidden
 							        onClick="puzzle.requestExtremeClue()"
@@ -215,15 +243,23 @@
 					        aria-label="Next deduction">→</button>
 				</div>
 			</div>
+			<dialog id="highlights-menu" class="modal modal-panel" hidden aria-labelledby="highlights-title">
+				<h2 id="highlights-title">Highlights</h2>
+				<div class="recap-details"></div>
+				<div class="recap-moments"></div>
+				<div class="recap-actions">
+					<button type="button" class="option-action recap-all">View moves from start</button>
+					<button type="button" class="modal-done modal-close" onclick="puzzle.closeHighlights()">Close</button>
+				</div>
+			</dialog>
 			<dialog id="analysis-menu" class="modal modal-panel analysis-panel" hidden
 			     aria-labelledby="analysis-title">
 				<h2 id="analysis-title">Puzzle analysis</h2>
 				<pre class="analysis-summary"></pre>
-				<section class="analysis-recap" hidden>
-					<h3>Recap <small>(experimental)</small></h3>
-					<div class="recap-moments"></div>
-					<button type="button" class="recap-all">Replay from start</button>
-				</section>
+				<label class="analysis-recaps">
+					<input type="checkbox" id="post-game-recaps" onchange="puzzle.setPostGameRecaps(this.checked)">
+					Show post-game recaps (experimental)
+				</label>
 				<section class="analysis-removed" hidden>
 					<h3>Removed clues</h3>
 					<ul></ul>

@@ -279,7 +279,7 @@ body #timer::after {
 	}
 
 	body.game-started:not(.multiplayer):not(:has(
-		#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
+		#recap-summary:not([hidden]), #proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #game-panel {
 		height: calc(var(--game-toolbar-height) + 0.22rem + 1px);
 		margin-top: 0;
 	}
@@ -752,7 +752,7 @@ body.multiplayer #controls:has(#board-actions:not([hidden])) { --tool-count: 4; 
 body.game-started #logo { display: none; }
 
 body.game-started:not(.multiplayer):not(:has(
-	#proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #logo {
+	#recap-summary:not([hidden]), #proof-controls:not([hidden]), #suppose-controls:not([hidden]))) #logo {
 	position: absolute;
 	inset: 0.1rem 2.6rem 0;
 	width: auto;
@@ -966,7 +966,6 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 }
 
 #proof-controls .recap-jump,
-#proof-controls .recap-return,
 #proof-controls .proof-reveal {
 	padding: 0;
 	border: 0;
@@ -2107,7 +2106,7 @@ input[type="text"] {
 }
 
 #options-menu input[type="radio"],
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"] {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"] {
 	appearance: none;
 	display: inline-grid;
 	place-content: center;
@@ -2126,12 +2125,12 @@ input[type="text"] {
 	border-radius: 50%;
 }
 
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"] {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"] {
 	border-radius: 0.12rem;
 }
 
 #options-menu input[type="radio"]::before,
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"]::before {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"]::before {
 	content: "";
 	width: 0.42rem;
 	height: 0.42rem;
@@ -2144,23 +2143,23 @@ input[type="text"] {
 	border-radius: 50%;
 }
 
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"]::before {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"]::before {
 	clip-path: polygon(10% 48%, 0 62%, 40% 100%, 100% 18%, 84% 5%, 38% 72%);
 }
 
 #options-menu input[type="radio"]:checked::before,
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"]:checked::before {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"]:checked::before {
 	transform: scale(1);
 }
 
 #options-menu label:hover input[type="radio"]:not(:disabled),
-:is(#options-menu, #symbol-config, .history-controls) label:hover input[type="checkbox"]:not(:disabled) {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) label:hover input[type="checkbox"]:not(:disabled) {
 	border-color: #80633a;
 	background-color: #f7f3e9;
 }
 
 #options-menu input[type="radio"]:focus-visible,
-:is(#options-menu, #symbol-config, .history-controls) input[type="checkbox"]:focus-visible {
+:is(#options-menu, #analysis-menu, #symbol-config, .history-controls) input[type="checkbox"]:focus-visible {
 	outline: 2px solid #80633a;
 	outline-offset: 2px;
 }
@@ -3924,7 +3923,116 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	font-size: 0.75em;
 }
 
-.analysis-recap button {
+.analysis-recaps {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.85em;
+}
+
+#controls:has(#moves-button:not([hidden])) { --tool-count: 4; }
+#controls:has(#moves-button:not([hidden])):has(#board-actions:not([hidden])) { --tool-count: 5; }
+#proof-controls.recap-active .proof-position {
+	display: block;
+	line-height: var(--game-toolbar-height);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+#recap-summary .proof-step { padding-bottom: 0.08rem; }
+#recap-summary .summary-rows button {
+	background: none;
+	border: none;
+	box-shadow: none;
+	margin: 0;
+	padding: 0;
+	color: #293638;
+	font: inherit;
+	text-shadow: none;
+}
+#recap-summary .summary-rows button:is(:hover, :focus-visible) {
+	background: #dcd1b899;
+	filter: none;
+	color: #74191d;
+}
+.summary-rows {
+	display: grid;
+	grid-template-rows: repeat(3, minmax(0, 1fr));
+	min-height: 0;
+	border-top: 1px solid #b7aa94;
+	font-size: 0.61rem;
+}
+#recap-summary .summary-row {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 38% 1fr;
+	column-gap: 0.32rem;
+	text-align: left;
+	white-space: nowrap;
+}
+#recap-summary .summary-row + .summary-row { border-top: 1px solid #c8bdab88; }
+#recap-summary .kind { font-size: 0.88em; color: #754238; }
+#recap-summary .subject {
+	min-width: 0;
+	overflow: hidden;
+}
+/* Override the balanced wrapping used in the full explanation. */
+#recap-summary .subject .proof-message {
+	display: block;
+	width: max-content;
+	max-width: none;
+	white-space: nowrap;
+}
+#recap-summary .subject.overflow {
+	mask-image: linear-gradient(to right, black calc(100% - 1.5em), transparent);
+}
+#recap-summary .proof-tile, #highlights-menu .proof-tile {
+	width: 1.2em;
+	height: 1.2em;
+	vertical-align: 0.02em;
+	font-size: 0.93em;
+}
+.summary-rows:empty { border-top: none; }
+#highlights-menu {
+	width: min(22em, 94vw);
+	padding: 0.85em 1em;
+	font-size: max(15px, 0.72rem);
+}
+#highlights-title { font: 1.6em Forum, Georgia, serif; text-align: center; margin: 0; }
+.recap-details { text-align: center; color: #6d5a43; margin: 0.25em 0; font: 0.9em Georgia, serif; }
+#highlights-menu .recap-moments { margin: 0.6em 0; font-size: 1em; }
+#highlights-menu .detail { padding: 0.55em 0.3em; line-height: 1.25; }
+.recap-moments strong { font-size: 0.85em; }
+.recap-actions { display: flex; justify-content: space-between; border-top: 1px solid #a48c65; padding-top: 0.7em; }
+#highlights-menu .recap-actions button { margin: 0; font: 1em Forum, Georgia, serif; padding: 0.35em 0.6em; }
+@media (orientation: portrait) {
+	#recap-summary .summary-title { font-size: max(1rem, 14px); }
+	.summary-rows { font-size: max(0.84rem, 12px); }
+	#recap-summary .summary-row { grid-template-columns: 41% 1fr; }
+}
+/* Leave room for the move heading without shifting tools between views. */
+@media (orientation: portrait) and ((max-width: 420px) or (max-height: 800px)) {
+	#controls:has(#moves-button:not([hidden])) {
+		--tools-width: calc(3 * var(--tool-width) + (var(--tool-count) - 3) * 22px);
+	}
+	#controls:has(#moves-button:not([hidden])) #game-tools > :disabled:not(#highlights-button, #explain-button) {
+		width: 22px;
+		min-width: 22px;
+		border-width: 1px;
+		font-size: 18px;
+	}
+	#controls:has(#moves-button:not([hidden])) #game-tools :disabled:not(#highlights-button) svg { width: 18px; height: 18px; }
+}
+/* Keep both navigation tools reachable on the smallest boards. */
+@media (orientation: portrait) and ((max-width: 360px) or (max-height: 690px)) {
+	#controls:has(#moves-button:not([hidden])) #game-tools > :disabled:not(#highlights-button, #explain-button) { display: none; }
+	#controls:has(#moves-button:not([hidden])) { --tools-width: calc(3 * var(--tool-width)); }
+	#recap-summary .summary-row { grid-template-columns: 40% 1fr; column-gap: 0.2rem; }
+}
+
+.recap-moments button {
 	display: block;
 	width: 100%;
 	border: 0;
@@ -3937,33 +4045,21 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	cursor: pointer;
 }
 
-.analysis-recap button::before {
-	content: "▶";
-	margin-right: 0.55em;
-	font-size: 0.8em;
-}
-
 .recap-caption {
 	display: block;
 	margin-top: 0.15em;
 	color: #382a1f;
 }
 
-.analysis-recap button:hover {
+.recap-moments button:hover {
 	background: rgb(164 140 101 / 15%);
 }
 
-.analysis-recap small {
-	font-weight: normal;
-}
-
-.analysis-recap,
 .analysis-removed {
 	font-size: 0.85em;
 	margin: 1rem 0;
 }
 
-.analysis-recap h3,
 .analysis-removed h3 {
 	font-size: 1em;
 }

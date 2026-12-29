@@ -1135,10 +1135,17 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.proofControls = document.querySelector("#proof-controls");
 	this.analysis = document.querySelector("#analysis-menu");
 	setDialogOpen(this.analysis, false);
+	this.highlightsMenu = document.querySelector("#highlights-menu");
+	setDialogOpen(this.highlightsMenu, false);
+	this.recapSummary = document.querySelector("#recap-summary");
+	this.highlightsButton = document.querySelector("#highlights-button");
+	this.movesButton = document.querySelector("#moves-button");
+	this.postGameRecaps = false;
 	this.analysisClicks = 0;
 	this.analysisUnlocked = false;
 	try {
 		this.analysisUnlocked = localStorage.getItem("analysisUnlocked") == "true";
+		this.postGameRecaps = localStorage.getItem("postGameRecaps") === "true";
 	} catch (e) {
 		/* Unlocking can still last for this page without storage. */
 	}
@@ -1210,6 +1217,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.clear = function() {
+		this.clearRecap();
 		this.cancelSupposeReplay();
 		this.leaveSuppose();
 		this.extreme = false;
@@ -1516,6 +1524,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.invitation.querySelector(".invitation-heading").textContent = "Logos";
 		this.clearInvitationTransition();
 		this.invitationDeclined = false;
+		this.clearRecap();
 		this.pendingSeed = awaitStart ? seed : undefined;
 		this.gameIdentity = {};
 		this.continuedFromLoss = false;
@@ -1853,11 +1862,17 @@ function Puzzle(board, hClues, vClues, messages, timer,
 					"Extreme rating unavailable";
 			return;
 		}
-		if (!this.seedDifficultyCache || this.seedDifficultyCache.seed !== seed)
-			this.seedDifficultyCache = { seed: seed, difficulty: puzzleDifficulty(puzzleFromSeed(seed)) };
-		var level = this.seedDifficultyCache.difficulty.level;
-		display.textContent = "Difficulty: " + level[0].toUpperCase() + level.slice(1);
+		display.textContent = "Difficulty: " + this.difficultyLabel();
 		display.disabled = false;
+	}
+
+	this.difficultyLabel = function() {
+		if (this.extreme)
+			return "Extreme";
+		if (!this.seedDifficultyCache || this.seedDifficultyCache.seed !== this.seed)
+			this.seedDifficultyCache = { seed: this.seed, difficulty: puzzleDifficulty(puzzleFromSeed(this.seed)) };
+		const level = this.seedDifficultyCache.difficulty.level;
+		return level[0].toUpperCase() + level.slice(1);
 	}
 
 	this.positionSnapshot = function() {
@@ -1932,6 +1947,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			if (this.analysis.hidden || this.gameIdentity !== identity || this.actionController)
 				return;
 			globalThis.LogosRecap.restore(this, history, { parseSeed, puzzleFromSeed, puzzleGeneratorVersion });
+			if (this.postGameRecaps) {
+				this.analysis.querySelector(".analysis-error").hidden = true;
+				this.closeAnalysis();
+				this.prepareRecap();
+			} else {
+				this.showAnalysis();
+			}
 		} catch (e) {
 			const error = this.analysis.querySelector(".analysis-error");
 			error.textContent = "Could not open move history. " + e.message;
@@ -1943,16 +1965,57 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return (this.rows[move.row].slots[move.column].value === move.symbol) === (move.action === "place");
 	}
 
-	this.renderAnalysisRecap = function() {
-		const panel = this.analysis.querySelector(".analysis-recap");
-		panel.hidden = true;
-		const list = panel.querySelector(".recap-moments");
-		list.replaceChildren();
-		const all = panel.querySelector(".recap-all");
-		all.onclick = null;
-		if (!this.gameOver || this.actionController || !this.moveRecording || !globalThis.LogosRecap)
-			return;
+	this.setPostGameRecaps = function(enabled) {
+		this.postGameRecaps = enabled;
+		try {
+			localStorage.setItem("postGameRecaps", String(enabled));
+		} catch {
+			// Keep the preference for this page.
+		}
+		if (enabled)
+			return this.prepareRecap();
+		if (this.proof?.recap)
+			this.closeProof();
+		this.clearRecap();
+		this.updateGameTools();
+	}
 
+	this.clearRecap = function() {
+		if (!this.recap)
+			return;
+		this.recap = null;
+		this.recapObserver?.disconnect();
+		this.recapSummary.querySelector(".summary-rows").replaceChildren();
+		this.highlightsMenu.querySelector(".recap-moments").replaceChildren();
+		this.highlightsMenu.querySelector(".recap-all").onclick = null;
+	}
+
+	this.prepareRecap = async function() {
+		if (!this.postGameRecaps || this.recap || !this.gameOver || this.actionController ||
+		    this.seed === undefined || this.pendingSeed !== undefined || !this.moveRecording)
+			return;
+		const identity = this.gameIdentity;
+		try {
+			if (!globalThis.LogosRecap || !globalThis.LogosSynthesis)
+				await this.loadRecapScripts();
+			if (identity === this.gameIdentity && this.postGameRecaps && !this.actionController && !this.recap)
+				this.renderRecap();
+		} catch (e) {
+			// A failed experiment must not interfere with finishing a game.
+			if (identity !== this.gameIdentity)
+				return;
+			this.clearRecap();
+			this.updateGameTools();
+			if (!this.analysis.hidden) {
+				const error = this.analysis.querySelector(".analysis-error");
+				error.textContent = "Could not build the recap.";
+				error.hidden = false;
+			}
+			console.error("Could not build recap", e);
+		}
+	}
+
+	this.renderRecap = function() {
 		// A loss reveals the solution without changing the recorded
 		// board. Keep the failed move out of the deduction analysis.
 		const history = this.moveHistorySnapshot();
@@ -1964,10 +2027,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const engine = globalThis.LogosRecap({ defaultSymbols, difficultyOpportunities,
 			positionContradiction, mapProofSymbols,
 			copyDomains, propagatePencilRow, applyMove, difficultyPlacements, clueSlots, cluePairTuples });
+		const tile = m => proofSymbolReference(this, m.row, m.symbol);
 		let report, moments = [];
 		if (!history.events.some(e => e.type === "reveal-clue")) {
 			report = engine.recap({ ...history, events }, this);
-			moments = engine.moments(report, m => proofSymbolReference(this, m.row, m.symbol));
+			moments = engine.moments(report, tile, 6);
 		}
 		const steps = this.recapSteps(history, report, moments);
 		if (loss) {
@@ -1986,34 +2050,90 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		if (!steps.length)
 			return;
-		panel.hidden = false;
-		all.onclick = () => this.openRecap(history.initial, steps, 0, all, loss);
+		const rows = this.recapSummary.querySelector(".summary-rows");
+		const list = this.highlightsMenu.querySelector(".recap-moments");
+		const level = this.difficultyLabel();
+		this.recapSummary.querySelector(".summary-title").textContent = level;
+		this.highlightsMenu.querySelector(".recap-details").textContent = level + " · " + formatSeed(this.seed);
+		this.clearSupposeResult();
+		this.recap = { initial: history.initial, steps, loss, hasHighlights: !!moments.length };
+		rows.replaceChildren();
+		list.replaceChildren();
+		if (typeof ResizeObserver !== "undefined")
+			this.recapObserver ??= new ResizeObserver(() => {
+				for (const elem of rows.querySelectorAll(".subject"))
+					elem.classList.toggle("overflow", elem.scrollWidth > elem.clientWidth);
+			});
 		for (const moment of moments) {
-			const button = document.createElement("button");
-			button.type = "button";
-			const range = moment.start === moment.end ? "Move " + moment.start :
-				"Moves " + moment.start + "–" + moment.end;
-			const category = document.createElement("strong");
-			category.textContent = moment.category;
-			const caption = document.createElement("span");
-			caption.className = "recap-caption";
-			renderProofMessage(this, caption, moment.text);
-			button.append(category, document.createTextNode(" · " + range), caption);
+			if (moment.category === "Missed opportunity")
+				moment.category = "Missed chance";
+			if (moment.category === "Puzzle highlight")
+				moment.category = "Turning point";
 			const target = this.addRecapMoment(history.initial, steps, moment);
-			button.onclick = () => {
-				const position = steps.indexOf(target) + 1;
-				let replay = steps;
+			const jump = () => {
+				const i = steps.indexOf(target);
+				let path = steps;
 				if (moment.collision) {
-					// Explain the first discard on a temporary copy of the
-					// replay. Other entry points skip the hypothetical steps.
-					const trial = this.recapCollision(moment.before,
-						steps[position - 1], moment.collision);
-					replay = [...steps.slice(0, position - 1), ...trial, ...steps.slice(position - 1)];
+					// Only this entry point shows the hypothetical steps.
+					const trial = this.recapCollision(moment.before, target, moment.collision);
+					path = [...steps.slice(0, i), ...trial, ...steps.slice(i)];
 				}
-				this.openRecap(history.initial, replay, position, button, loss);
+				this.openRecap(history.initial, path, i + 1, loss);
 			};
-			list.appendChild(button);
+			const add = (parent, compact) => {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = compact ? "summary-row" : "detail";
+				const category = document.createElement(compact ? "span" : "strong");
+				category.className = "kind";
+				category.textContent = moment.category;
+				const caption = document.createElement("span");
+				caption.className = compact ? "subject" : "recap-caption";
+				const message = renderProofMessage(this, caption,
+					compact ? engine.summaryLabel(moment, tile) : moment.text);
+				button.append(category, caption);
+				button.onclick = jump;
+				parent.appendChild(button);
+				if (compact) {
+					button.title = proofMessageText(this, moment.text);
+					this.recapObserver?.observe(caption);
+					this.recapObserver?.observe(message);
+				}
+			};
+			add(list, false);
+			if (moment.rank <= 3)
+				add(rows, true);
 		}
+		this.recap.first = steps.findIndex(step => step.event) + 1;
+		this.highlightsMenu.querySelector(".recap-all").onclick = () => this.showMoves(true);
+		this.updateGameTools();
+	}
+
+	this.showHighlights = function() {
+		if (!this.recap)
+			return;
+		if (this.proof) {
+			this.closeProof();
+			(this.highlightsButton.disabled ? this.movesButton : this.highlightsButton).focus();
+		} else if (this.recap.hasHighlights) {
+			this.toggleModal(this.highlightsMenu, this.highlightsButton, "Close");
+			this.highlightsMenu.querySelector(".recap-all").focus();
+		}
+	}
+
+	this.closeHighlights = function() {
+		if (!this.highlightsMenu.hidden) {
+			this.toggleModal(this.highlightsMenu, this.highlightsButton, "Close");
+			this.highlightsButton.focus();
+		}
+	}
+
+	this.showMoves = function(restart = false) {
+		if (!this.recap)
+			return;
+		const { initial, steps, first, bookmark, loss } = this.recap;
+		const resume = !restart && !this.proof?.recap && bookmark;
+		this.openRecap(initial, resume ? bookmark.steps : steps, resume ? bookmark.position : first, loss);
 	}
 
 	// Insert notes only after folding Apply moves and numbering the
@@ -2225,14 +2345,16 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return steps;
 	}
 
-	this.openRecap = function(initial, steps, position, button, loss) {
-		this.closeAnalysis();
-		this.proof = { recap: button, steps, position, loss, base: initial.domains,
+	this.openRecap = function(initial, steps, position, loss) {
+		this.closeHighlights();
+		if (this.proof)
+			this.closeProof();
+		this.proof = { recap: true, steps, position, loss, base: initial.domains,
 			basePlacements: initial.placements, initial,
 			savedTimer: { text: this.timerText.textContent, title: this.timer.title,
 				zen: this.timer.classList.contains("zen") } };
 		this.openProofDisplay();
-		this.proofControls.querySelector(".recap-return").focus();
+		this.movesButton.focus();
 	}
 
 	// Only change the display. Stepping through a recap never runs the timer.
@@ -2326,41 +2448,41 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		setDialogOpen(this.options, false);
 		setDialogOpen(this.analysis, true);
 		this.analysis.querySelector(".modal-close").focus();
-		this.prepareRecap();
+		this.analysis.querySelector("#post-game-recaps").checked = this.postGameRecaps;
+		this.prepareHistoryLoad();
 	}
 
-	/* Only the analysis dialog needs these scripts. Use classic scripts
-	 * so that opening index.html directly from disk still works. */
-	this.prepareRecap = async function() {
+	/* Share the lazy load between history imports and post-game recaps.
+	 * Classic scripts also work when opening index.html directly. */
+	this.loadRecapScripts = function() {
+		return this.recapScripts ??= Promise.all(["synthesis.js", "recap.js"].map(src =>
+			new Promise((resolve, reject) => {
+				const script = document.createElement("script");
+				script.src = src;
+				script.onload = resolve;
+				script.onerror = reject;
+				document.head.appendChild(script);
+			}))).catch(error => {
+				this.recapScripts = null;
+				throw error;
+			});
+	}
+
+	this.prepareHistoryLoad = async function() {
 		const load = this.analysis.querySelector(".analysis-load");
 		const error = this.analysis.querySelector(".analysis-error");
 		load.hidden = error.hidden = true;
-		this.analysis.querySelector(".analysis-recap").hidden = true;
 		if (this.actionController)
 			return;
-		if (!globalThis.LogosRecap || !globalThis.LogosSynthesis) {
-			this.recapScripts ??= Promise.all(["synthesis.js", "recap.js"].map(src =>
-				new Promise((resolve, reject) => {
-					const script = document.createElement("script");
-					script.src = src;
-					script.onload = resolve;
-					script.onerror = reject;
-					document.head.appendChild(script);
-				})));
-			try {
-				await this.recapScripts;
-			} catch {
-				this.recapScripts = null;
-				error.textContent = "Could not load the recap tools.";
-				error.hidden = false;
-				return;
-			}
-			if (this.analysis.hidden || this.actionController)
-				return;
+		try {
+			if (!globalThis.LogosRecap || !globalThis.LogosSynthesis)
+				await this.loadRecapScripts();
+			if (!this.analysis.hidden && !this.actionController)
+				load.hidden = false;
+		} catch {
+			error.textContent = "Could not load the recap tools.";
+			error.hidden = false;
 		}
-		load.hidden = false;
-		if (this.seed !== undefined)
-			this.renderAnalysisRecap();
 	}
 
 	this.closeAnalysis = function() {
@@ -2738,7 +2860,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.hintExplanation = message;
 		this.updateRevealClueControl(true);
 		this.proofControls.classList.add("hint-explanation");
-		this.proofControls.querySelector(".recap-return").hidden = !this.proof?.recap;
 		this.proofControls.hidden = false;
 		this.proofControls.querySelector(".proof-previous").disabled = true;
 		this.proofControls.querySelector(".proof-next").disabled = true;
@@ -2950,12 +3071,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 		this.updateSupposeControls();
 		this.updateRevealClueControl(false);
-		this.proofControls.querySelector(".recap-return").hidden = !this.proof?.recap;
 		this.proofControls.hidden = false;
 		document.body.classList.add("proof-active");
-		this.explainButton.disabled = false;
-		this.explainButton.classList.add("active");
-		this.explainButton.setAttribute("aria-pressed", "true");
+		if (!this.proof.recap)
+			this.explainButton.disabled = false;
 		this.showProofPosition();
 	}
 
@@ -2978,6 +3097,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (!this.proof)
 			return;
 		var proof = this.proof;
+		if (proof.recap && this.recap)
+			this.recap.bookmark = { steps: proof.steps, position: proof.position };
 		for (var i = 0; i < this.clues.length; i++)
 			if (this.clues[i].display)
 				this.clues[i].display.classList.remove("proof-current");
@@ -3026,8 +3147,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				failedSlot.possibilityElems[failedValue].classList.add("failed-action");
 			}
 			this.explainButton.disabled = !proof.loss;
-			this.toggleModal(this.analysis, this.optionsButton, "Close");
-			proof.recap.focus();
 			return;
 		}
 		if (proof.continueGame)
@@ -3142,6 +3261,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			".proof-position");
 		var deductionElem = this.proofControls.querySelector(
 			".proof-deduction");
+		positionElem.title = "";
 		if (position == 0) {
 			this.renderProofDomains(this.proof.base,
 				this.proof.basePlacements);
@@ -3168,6 +3288,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				// A standalone observation sits between moves and has no number.
 				positionElem.textContent = step.category && !step.event ? step.category :
 					(step.hypothetical ? "What if?" : step.category || "Recap") + " · " + step.heading;
+				if (step.category && step.event) {
+					positionElem.title = positionElem.textContent;
+					positionElem.textContent = step.category + " · " + step.heading.replace(/^Move /, "");
+				}
 			} else if (step.conclusion) {
 				positionElem.textContent = step.contradiction ? "Contradiction" : "Conclusion";
 			} else if (step.walkthroughNumber) {
@@ -3641,7 +3765,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.backOutSuppose();
 		this.requestTileAction(this.rows[assumption.row].slots[assumption.column],
 			assumption.symbol, assumption.discard ? "place" : "remove");
-		if (!nested)
+		if (!nested && !this.recap)
 			this.showSupposeResult({ ...assumption, discard: !assumption.discard });
 	}
 
@@ -3900,6 +4024,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.recordMoveEvent("move", { row: this.rows.indexOf(slot.row),
 			column: slot.row.slots.indexOf(slot), symbol: value, action,
 			replay: !!this.supposeReplay, playerAction });
+		// checkWin() and lose() run before the final move is recorded.
+		if (this.gameOver && this.postGameRecaps && !this.actionController)
+			this.prepareRecap();
 	}
 
 	/* Keep the shortcut local to pointer input; replayed moves must not fork. */
@@ -4945,6 +5072,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	var puzzle = this;
 	for (var [dialog, close] of [
 		[this.analysis, () => this.closeAnalysis()],
+		[this.highlightsMenu, () => this.closeHighlights()],
 		[this.options, () => this.toggleOptions()],
 		[this.symbolConfigDialog, () => this.closeSymbolConfig()],
 		[this.hintNotice, () => this.finishHintNotice(false)],
@@ -5522,6 +5650,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	}
 
 	this.showHintView = function() {
+		if (this.proof?.recap) {
+			if (!this.proof.loss)
+				return;
+			this.closeProof();
+		}
 		var returning = this.rosterPeek && (this.proof || this.hintRequest && !this.proofControls.hidden);
 		this.rosterPeek = false;
 		var saved = this.savedExplanation;
@@ -5550,7 +5683,27 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			this.savedExplanation = null;
 		var started = this.seed !== undefined && this.pendingSeed === undefined;
 		this.gameTools.disabled = !started;
-		var hintLabel = this.proof?.recap ? "Back to analysis" :
+		const viewing = !!this.proof?.recap;
+		this.proofControls.classList[viewing ? "add" : "remove"]("recap-active");
+		const enabled = !!this.recap && !this.actionController;
+		this.highlightsButton.hidden = this.movesButton.hidden = !enabled;
+		this.recapSummary.hidden = !enabled || !!this.proof;
+		if (enabled) {
+			const has = this.recap.hasHighlights;
+			const highlights = this.highlightsButton, moves = this.movesButton;
+			highlights.disabled = !has && !this.proof;
+			highlights.title = this.proof ? (has ? "Show highlights" : "Return to overview") :
+				(has ? "Expand highlights" : "No highlights");
+			highlights.setAttribute("aria-label", highlights.title);
+			highlights.setAttribute("aria-haspopup", !this.proof && has ? "dialog" : "false");
+			highlights.setAttribute("aria-pressed", String(!this.proof && has));
+			moves.title = viewing ? "Go to first move" :
+				this.recap.bookmark ? "Resume viewing moves" : "View moves from start";
+			moves.setAttribute("aria-label", moves.title);
+			moves.setAttribute("aria-pressed", String(viewing));
+			this.explainButton.disabled = !this.recap.loss;
+		}
+		var hintLabel = viewing ? (this.proof.loss ? "Explain mistake" : "Hint") :
 			this.savedExplanation || this.rosterPeek && (this.proof || this.hintRequest) ?
 			"Show explanation" : this.proof ? "Close proof" : this.pendingProof ? "Explain mistake" : "Hint";
 		this.explainButton.title = hintLabel;
@@ -5565,7 +5718,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.rosterButton.setAttribute("aria-pressed", String(multiplayer && (!reasoning || this.rosterPeek)));
 		this.rosterButton.title = "Show players";
 		this.rosterButton.setAttribute("aria-label", "Show players");
-		var explanation = !!(this.proof || this.hintRequest && !this.proofControls.hidden);
+		var explanation = !viewing && !!(this.proof || this.hintRequest && !this.proofControls.hidden);
 		this.explainButton.setAttribute("aria-pressed", String(explanation && !this.rosterPeek));
 		this.explainButton.classList[explanation && !this.rosterPeek ? "add" : "remove"]("active");
 		var supposeVisible = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;

@@ -6,24 +6,30 @@ scorer, and deduction functions from the game's `logos.js`.
 
 ## Move recaps
 
-After a solo game ends, open Options and click the current seed's
-difficulty to open Puzzle analysis. Click three times on the first visit
-to unlock it. The experimental Recap section uses the same selection
-rules as `--moments`. Select a caption to jump to that part of the game,
-or choose **Replay from start**. Use the arrows to step through the moves,
-including Suppose branches. **Back to analysis** restores the end screen.
+To opt in, open Options during or after a solo game and click the
+current seed's difficulty three times to unlock **Puzzle analysis**.
+Enable **Show post-game recaps** there. The browser remembers this
+setting. You can also turn it on after finishing a game to see that
+game's recap.
 
-If a mistake ended the game, the last replay step highlights the
-failed placement or discard. For the proof, close
-the replay and analysis, then select **Explain mistake** on the loss
-screen. With **Continue after loss** enabled, the recap waits until you
-finish the puzzle in Zen mode.
+The end panel shows the difficulty and up to three highlights. Select
+one to jump to it. The laurels return to the overview. Select them
+again to see up to six highlights with longer descriptions. The
+footprints open the moves at the last position you viewed, or at the
+first move. Select them again to start from move one. The left arrow
+from there shows the starting board.
+
+If a mistake ended the game, the last step highlights the failed
+placement or discard. Use **Explain mistake** to see the proof and
+the footprints to resume the recap. With **Continue after loss**
+enabled, the recap waits until you finish the puzzle in Zen mode.
 
 In a solo game, **Load move history** in Puzzle analysis opens a completed
 JSON export in the current tab. It replaces the current puzzle without
-recording a result. Use it again to switch between saved games. Once
-analysis is unlocked, you can also open **Puzzle analysis…** from Options
-before starting a puzzle. Leave the seed field empty to see the link.
+recording a result. With recaps enabled, loading a game opens its
+overview. Once analysis is unlocked, you can also open **Puzzle analysis…**
+from Options before starting a puzzle. Leave the seed field empty to
+see the link.
 
 Clever moves carry their explanations on the moves themselves, including
 each discard in a sequence. A move that was available much earlier also
@@ -89,7 +95,7 @@ startup, reading the JSON and formatting the report.
 Use `--moments` for a preview of the player-facing recap. Each game gets
 a seed and difficulty heading, followed by up to three short captions in
 move order. **Clever move** marks a deduction supported by the play,
-including a discovery carried back from Suppose. **Missed opportunity**
+including moves inside Suppose. **Missed opportunity**
 marks an earlier placement, a shorter route or a contradiction followed
 by further exploration. **Puzzle highlight** describes a feature of the
 puzzle, such as a narrow opening. Multiple moments
