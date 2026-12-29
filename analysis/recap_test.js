@@ -1009,6 +1009,41 @@ Deno.test("recap links a nested deduction to its original moves before Apply", a
 	}
 });
 
+Deno.test("a repeated relationship does not bring back an abandoned supposition", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0x5bd73f75, false, false, true);
+	try {
+		play(puzzle, `
+			⚃!2 III!3 III!1 IV!2 IV!1 IV!6 −!5 −!1 ⚅!6 VI!1 C!6 C!1 −!6 III!2
+			5!2 +!6 I!1 √!6 √!1 ⬠!2 □!1 C!3 E!1 ⚀!6 A!2 ○!2 =!6 =!1
+		`);
+		puzzle.enterSuppose();
+		play(puzzle, "II@1 √@2 =@3 IV@5 III@6 +!5");
+		puzzle.rejectSuppose();
+		play(puzzle, "▽@2 =!2 √!2 ÷!4 D!6 D!2 D!1 II!4 VI!2 ⚂!1");
+		puzzle.enterSuppose();
+		play(puzzle, "I@2 +@1 √@3");
+		puzzle.moveSuppose(-1);
+		play(puzzle, "√!3 ⚂!2 ÷!5");
+		puzzle.backOutSuppose();
+		const history = puzzle.moveHistorySnapshot();
+		const report = recap(history);
+		const repeated = report.candidates.find(c => c.trial && c.kind === "combined clues");
+		// Even if the abandoned deduction ranks first, prefer the use
+		// of the same relationship that survived on the main board.
+		const candidates = [{ ...repeated, score: 100 }, ...report.candidates.filter(c => c !== repeated)];
+		const selected = moments({ ...report, candidates });
+		assert(selected.map(m => m.start).join() === "14,33");
+		assert(selected[1].text.includes("÷ and √"));
+		const steps = puzzle.recapSteps(history, report, selected);
+		assert(steps.at(-1).heading === "Move 39");
+		assert(steps.some(s => s.heading === "Move 29.1"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("distinct clever moves of the same kind can share the recap", function() {
 	const states = [{}, {}, {}, {}, {}];
 	const candidates = [3, 2, 4, 1].map((move, i) =>

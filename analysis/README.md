@@ -92,7 +92,10 @@ when move ranges overlap, with one exception. A shortcut that would
 skip a clever move stays in the detailed report but gets no caption.
 A single relationship explaining several consecutive discards earns
 more weight than one explaining a single move. Separate deductions of
-the same kind can both appear.
+the same kind can both appear, but a synthesized relationship gets
+only one caption, even if it explains moves in different columns.
+Observations from abandoned branches or rewound moves fill any remaining
+spots after the surviving moves have been considered.
 
 The analysis looks for clever moves within Suppose, including
 nested and abandoned branches, using the tentative board at each step.

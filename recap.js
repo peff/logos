@@ -1272,7 +1272,10 @@ globalThis.LogosRecap = function(game) {
 		const order = new Map(history.events.map((event, i) => [event, i]));
 		const when = c => order.get((c.trial?.states || states)[c.move]) ?? -1;
 		candidates.sort((a, b) => b.score - a.score || when(a) - when(b));
-		return { states, candidates, puzzle, highlights, order };
+		// Rank against the replay before selected moments bring back
+		// any abandoned branches or rewound moves.
+		const retained = trials.length ? new Set(globalThis.LogosRecap.replayEvents(history.events)) : null;
+		return { states, candidates, puzzle, highlights, order, retained };
 	}
 
 	// The opposite end of a triple must be exactly two columns away.
@@ -1492,9 +1495,9 @@ globalThis.LogosRecap = function(game) {
 	}
 
 	// Attach an indirect run to its opening, then let the highest-ranked
-	// observation describe each stretch of play. Distinct stretches can use the same explanation.
-	function moments({ states: main, candidates, order }, symbol = tile) {
-		const eligible = [], clever = new Set();
+	// observation describe each stretch of play.
+	function moments({ states: main, candidates, order, retained }, symbol = tile) {
+		const eligible = [], detours = [], clever = new Set();
 		for (const candidate of candidates) {
 			if (candidate.score < 70)
 				break;
@@ -1533,12 +1536,22 @@ globalThis.LogosRecap = function(game) {
 			// actually unlocks the cascade. Show the note at that move.
 			if (run)
 				moment.entry = states[event.move];
-			eligible.push({ ...moment, kind: event.kind, first, last });
+			// A deduction carried back to the main board is still part
+			// of the solve, even if its entry points into a detour.
+			const abandoned = trial && retained && moves.some(step => !retained.has(step));
+			const group = abandoned ? detours : eligible;
+			group.push({ ...moment, kind: event.kind, first, last });
 		}
 
 		const choices = [];
 		const isCascade = m => m.kind === "cascade" || m.kind === "opening" || m.opening?.finish;
-		for (const moment of eligible) {
+		for (const moment of eligible.concat(detours)) {
+			// Synthesis normalizes symmetric relations. The same
+			// relationship can explain different tiles and columns.
+			const result = moment.combined?.result;
+			if (result && choices.some(c => c.combined?.result?.kind === result.kind &&
+			    c.combined.result.vars.every((v, i) => v === result.vars[i])))
+				continue;
 			// An available finish and an actual run can describe the
 			// same stretch even when their starting moves differ.
 			if (isCascade(moment) && choices.some(isCascade))
