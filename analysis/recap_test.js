@@ -113,15 +113,46 @@ Deno.test("recap folds applied sub-lemmas into the parent branch", async functio
 		puzzle.moveSuppose(1);
 		await puzzle.acceptSuppose();
 		puzzle.backOutSuppose();
-		const steps = puzzle.recapSteps(puzzle.moveHistorySnapshot());
-		assert(steps[0].heading === "Move 1.1");
-		assert(steps[1].heading === "Move 1.1.1");
-		assert(steps[2].heading === "Move 1.1.0");
-		assert(steps[3].heading === "Move 1.1.1");
+		const history = puzzle.moveHistorySnapshot();
+		assert(!puzzle.recapSteps(history).length);
+		// A selected move keeps the enclosing branches, but navigating
+		// back and forward over that move adds no replay steps.
+		const inner = history.events.find(e => e.type === "suppose-move" && e.depth === 2);
+		const steps = puzzle.recapSteps(history, null, [{ moves: [inner] }]);
+		assert(steps.map(s => s.heading).join(",") === "Move 1.1,Move 1.1.1,Apply moves,Main board");
+		assert(steps.at(-1).message === "Back out to the main board.");
 		const { candidates } = recap(puzzle.moveHistorySnapshot());
 		assert(candidates.some(c => c.detail.includes("depth 1, 2 steps, left")));
 		assert(candidates.some(c => c.detail.includes("depth 2, 1 step, applied")));
 		assert(!candidates.some(c => c.kind === "independent sequence"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap trims rewound moves unless they explain a selected moment", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		const place = row => {
+			const slot = puzzle.rows[row].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "place");
+		};
+		puzzle.enterSuppose();
+		place(0);
+		place(1);
+		puzzle.moveSuppose(-1);
+		place(4);
+		await puzzle.acceptSuppose();
+		const history = puzzle.moveHistorySnapshot();
+		const steps = puzzle.recapSteps(history);
+		assert(steps.map(s => s.heading).join(",") === "Move 1.1,Move 1.2,Apply moves");
+		assert(steps[1].row === 4 && steps[2].message === "Applied 2 moves to the main board.");
+		const undone = history.events.find(e => e.type === "suppose-move" && e.row === 1);
+		const full = puzzle.recapSteps(history, null, [{ moves: [undone] }]);
+		assert(full[1].event === undone && full[2].event.type === "suppose-rewind");
+		assert(full[3].event === steps[1].event);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -1112,7 +1143,9 @@ Deno.test("recap follows the recorded clock across pauses, Suppose and Zen", fun
 		time += 2000;
 		play(puzzle, "2@1");
 		const history = puzzle.moveHistorySnapshot();
-		const steps = puzzle.recapSteps(history);
+		assert(puzzle.recapSteps(history).length === 2);
+		const entry = history.events.find(e => e.type === "suppose-move");
+		const steps = puzzle.recapSteps(history, null, [{ entry, moves: [] }]);
 		assert(steps[1].event.elapsed === 65000 && steps[1].event.timerElapsed === 5000);
 		assert(steps.at(-1).event.timerElapsed === null);
 		puzzle.gameOver = true;

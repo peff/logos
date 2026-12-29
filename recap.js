@@ -1559,6 +1559,74 @@ globalThis.LogosRecap = function(game) {
 	return { recap, moments, label };
 };
 
+// Analyze the full recording, but replay only the path the player
+// kept, plus any detours needed to explain a selected moment.
+globalThis.LogosRecap.replayEvents = function(events, moments = []) {
+	const selected = new Set();
+	for (const moment of moments) {
+		selected.add(moment.entry);
+		for (const move of moment.moves)
+			selected.add(move);
+	}
+
+	// Drop abandoned branches first. Navigating back, trying a
+	// sub-lemma and backing out can then be treated as one rewind.
+	const kept = [], starts = [];
+	let lastSelected = -1;
+	for (const event of events) {
+		if (event.type === "suppose-enter")
+			starts.push(kept.length);
+		if (event.type === "suppose-leave") {
+			const start = event.all ? starts[0] : starts.at(-1);
+			starts.length = event.all ? 0 : starts.length - 1;
+			const previous = kept.at(-1).type;
+			if (previous !== "suppose-keep" && previous !== "suppose-reject" &&
+			    lastSelected < start) {
+				kept.length = start;
+				continue;
+			}
+		}
+		if (selected.has(event))
+			lastSelected = kept.length;
+		kept.push(event);
+	}
+
+	// Each position remembers where its replay ends. In particular,
+	// undoing the result of a nested Reject also removes its branch.
+	const path = [], branches = [];
+	lastSelected = -1;
+	for (const [i, event] of kept.entries()) {
+		const branch = branches.at(-1);
+		if (event.type === "suppose-rewind") {
+			// Navigation goes in both directions. Only the position
+			// we finally play from matters.
+			if (kept[i + 1]?.type === "suppose-rewind")
+				continue;
+			const end = branch.ends[event.position];
+			branch.ends.length = event.position + 1;
+			if (end > lastSelected) {
+				path.length = end;
+				continue;
+			}
+			// Keep the return when it crosses a highlight or lands
+			// inside an applied sub-lemma with no separate parent step.
+		}
+		if (selected.has(event))
+			lastSelected = path.length;
+		path.push(event);
+		if (event.type === "suppose-enter")
+			branches.push({ base: event.position, ends: [path.length] });
+		else if (event.type === "suppose-move" || event.type === "suppose-rewind")
+			branch.ends[event.position] = path.length;
+		else if (event.type === "suppose-leave") {
+			branches.length = event.all ? 0 : branches.length - 1;
+			if (branches.length && kept[i - 1].type === "suppose-keep")
+				branches.at(-1).ends[branch.base + event.position] = path.length;
+		}
+	}
+	return path;
+};
+
 // Validate a completed export before replacing the current solo game.
 // Start paused, then display the solution without playing moves, starting
 // the timer or recording a result.

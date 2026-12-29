@@ -1966,7 +1966,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			report = engine.recap({ ...history, events }, this);
 			moments = engine.moments(report, m => proofSymbolReference(this, m.row, m.symbol));
 		}
-		const steps = this.recapSteps(history, report);
+		const steps = this.recapSteps(history, report, moments);
 		if (!steps.length)
 			return;
 		panel.hidden = false;
@@ -2088,7 +2088,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			countBits(bits) === 1 ? mask | (1 << symbol) : mask, 0));
 	}
 
-	this.recapSteps = function(history, report) {
+	this.recapSteps = function(history, report, moments = []) {
+		const events = globalThis.LogosRecap.replayEvents(history.events, moments);
 		const steps = [], bases = [];
 		let number = 0;
 		let rejection;
@@ -2096,7 +2097,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		// outermost supposition at the upcoming main-board move.
 		const trialHeading = position => "Move " +
 			[number + 1, ...bases.slice(1).map(base => base.position), position].join(".");
-		for (const [index, event] of history.events.entries()) {
+		for (const [index, event] of events.entries()) {
 			if (event.type === "move") {
 				const success = this.recapMoveSucceeded(event);
 				const apply = steps.at(-1);
@@ -2147,7 +2148,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			} else if (event.type === "suppose-leave") {
 				const base = event.all ? bases[0] : bases.at(-1);
 				bases.length = event.all ? 0 : bases.length - 1;
-				const previous = history.events[index - 1].type;
+				const previous = events[index - 1].type;
 				if (previous === "suppose-keep") {
 					// A nested Apply folds into the parent without testing
 					// any moves. Only the outermost Apply returns to the board.
@@ -2157,7 +2158,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 						apply.domains = base.domains;
 						apply.placements = base.placements;
 						apply.message = "No moves applied.";
-					} else if (history.events[index + 1]?.type === "suppose-keep") {
+					} else if (events[index + 1]?.type === "suppose-keep") {
 						// Applying again immediately. Show only the
 						// final destination of these moves.
 						steps.pop();
@@ -2167,11 +2168,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				step.domains = base.domains;
 				step.placements = base.placements;
 				step.heading = bases.length ? "Suppose" : "Main board";
-				step.message = bases.length ? "Return to the outer supposition." : "Return to the main board.";
+				step.message = bases.length ? "Back out to the outer supposition." : "Back out to the main board.";
 				if (previous === "suppose-reject") {
 					// Reject records the opposite move in the parent. Let
 					// that move show the return and highlight the result.
-					rejection = history.events[index + 1];
+					rejection = events[index + 1];
 					if (rejection?.type === "suppose-move" ||
 					    rejection?.type === "move" && this.recapMoveSucceeded(rejection))
 						continue;

@@ -39,7 +39,10 @@ event, with `null` for the Zen infinity display. Older exports only have
 `elapsed`, the time since recording started including pauses. The replay
 uses that approximation for those files.
 
-The replay shows each supposition as played, including nested branches.
+Analysis uses the full history. Replay skips abandoned suppositions and
+trims rewound moves unless they contain a selected recap moment. If a
+rewind lands partway through an applied sub-lemma, replay shows the
+return to that position in the outer supposition.
 **Reject assumption** returns to the main board or outer supposition in
 one step, highlighting the resulting placement or discard.
 **Apply moves** jumps to the resulting board and clock without repeating
