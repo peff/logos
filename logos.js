@@ -1987,7 +1987,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.recapObserver?.disconnect();
 		this.recapSummary.querySelector(".summary-rows").replaceChildren();
 		this.highlightsMenu.querySelector(".recap-moments").replaceChildren();
-		this.highlightsMenu.querySelector(".recap-all").onclick = null;
 	}
 
 	this.prepareRecap = async function() {
@@ -2105,7 +2104,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				add(rows, true);
 		}
 		this.recap.first = steps.findIndex(step => step.event) + 1;
-		this.highlightsMenu.querySelector(".recap-all").onclick = () => this.showMoves(true);
 		this.updateGameTools();
 	}
 
@@ -2117,7 +2115,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			(this.highlightsButton.disabled ? this.movesButton : this.highlightsButton).focus();
 		} else if (this.recap.hasHighlights) {
 			this.toggleModal(this.highlightsMenu, this.highlightsButton, "Close");
-			this.highlightsMenu.querySelector(".recap-all").focus();
 		}
 	}
 
@@ -2128,11 +2125,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		}
 	}
 
-	this.showMoves = function(restart = false) {
+	this.showMoves = function() {
 		if (!this.recap)
 			return;
 		const { initial, steps, first, bookmark, loss } = this.recap;
-		const resume = !restart && !this.proof?.recap && bookmark;
+		const resume = !this.proof?.recap && bookmark;
 		this.openRecap(initial, resume ? bookmark.steps : steps, resume ? bookmark.position : first, loss);
 	}
 

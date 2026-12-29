@@ -122,7 +122,9 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		puzzle.showHighlights();
 		puzzle.showHighlights();
 		assert(panel.open);
-		panel.querySelector(".recap-all").onclick();
+		puzzle.closeHighlights();
+		assert(!panel.open);
+		puzzle.showMoves();
 		assert(heading.textContent === "Recap · Move 1");
 		puzzle.moveProof(-1);
 		assert(heading.textContent === "Recap · Start");
@@ -470,7 +472,9 @@ Deno.test("a failed Apply reports the mistake after the entire tentative branch"
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		assert(puzzle.gameOver);
-		openHighlights(puzzle).querySelector(".recap-all").onclick();
+		puzzle.postGameRecaps = true;
+		puzzle.prepareRecap();
+		puzzle.showMoves();
 		const steps = puzzle.proof.steps;
 		assert(steps.slice(0, 3).every(s => s.event.type === "suppose-move" && !s.failure));
 		const apply = steps[3];
@@ -1334,8 +1338,7 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		}
 		assert(heading.textContent === "Clever move · 53");
 		assert(puzzle.proof.steps[puzzle.proof.position - 1].event.action === "remove");
-		puzzle.closeProof();
-		puzzle.showMoves(true);
+		puzzle.showMoves();
 		assert(!puzzle.proof.steps.some(step => step.hypothetical));
 		puzzle.closeProof();
 		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === recorded);

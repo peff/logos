@@ -4005,8 +4005,6 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 #highlights-menu .recap-moments { margin: 0.6em 0; font-size: 1em; }
 #highlights-menu .detail { padding: 0.55em 0.3em; line-height: 1.25; }
 .recap-moments strong { font-size: 0.85em; }
-.recap-actions { display: flex; justify-content: space-between; border-top: 1px solid #a48c65; padding-top: 0.7em; }
-#highlights-menu .recap-actions button { margin: 0; font: 1em Forum, Georgia, serif; padding: 0.35em 0.6em; }
 @media (orientation: portrait) {
 	#recap-summary .summary-title { font-size: max(1rem, 14px); }
 	.summary-rows { font-size: max(0.84rem, 12px); }
