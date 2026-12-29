@@ -1001,6 +1001,8 @@ body:not(.multiplayer) #game-tools #multiplayer-tool { display: none; }
 	text-wrap: balance;
 }
 
+.proof-word { white-space: nowrap; }
+
 .proof-tile {
 	box-sizing: border-box;
 	display: inline-flex;

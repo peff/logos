@@ -166,7 +166,7 @@ Deno.test("stalled extreme hints choose the narrower exploration, then explain t
 			const list = choices.slice(0, -1).join(", ") +
 				(choices.length > 2 ? ", or " : " or ") + choices.at(-1);
 			assert(explanation.textContent === "Explore the choice of " + list + ".");
-			const tiles = explanation.children[0].children.filter(child =>
+			const tiles = explanation.querySelectorAll(".proof-tile").filter(child =>
 				child.className === "proof-tile " + puzzle.rows[row].familyClass);
 			assert(tiles.length === choices.length);
 			assert(puzzle.rows[row].slots[column].elem.classList.contains("hint-current"));
@@ -179,7 +179,7 @@ Deno.test("stalled extreme hints choose the narrower exploration, then explain t
 			}
 			assert(explanation.textContent === "Explore the possible positions of " +
 				puzzle.rows[row].slots[0].symbols[symbol] + ".");
-			const tile = explanation.children[0].children[1];
+			const tile = explanation.querySelector(".proof-tile");
 			assert(tile.className === "proof-tile " + puzzle.rows[row].familyClass);
 			assert(tile.textContent === puzzle.rows[row].slots[0].symbols[symbol]);
 		}
@@ -196,7 +196,7 @@ Deno.test("stalled extreme hints choose the narrower exploration, then explain t
 		assert(explanation.textContent === "Suppose " +
 			puzzle.rows[suggestion.row].slots[0].symbols[suggestion.symbol] +
 			" is in column " + (suggestion.column + 1) + ".");
-		assert(explanation.children[0].children[1].className === "proof-tile " + puzzle.rows[row].familyClass);
+		assert(explanation.querySelector(".proof-tile").className === "proof-tile " + puzzle.rows[row].familyClass);
 		assert(JSON.stringify(puzzle.positionSnapshot()) === before);
 		puzzle.explainLoss();
 		assert(puzzle.proof && puzzle.proof.steps[0].lemmaStage === "start");

@@ -15,6 +15,18 @@ function useOriginalProofRoute(puzzle) {
 	puzzle.showProofPosition();
 }
 
+Deno.test("proof messages keep punctuation and tile chains together", function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	const message = "\ue0000:0\ue001, then \ue0000:1\ue001–\ue0000:2\ue001–\ue0000:3\ue001.";
+	const wrapper = Logos.renderProofMessage(puzzle, new FakeElement(), message);
+	const words = wrapper.querySelectorAll(".proof-word");
+	assert(words.length === 2);
+	assert(words[0].querySelectorAll(".proof-tile").length === 1);
+	assert(words[0].children.at(-1).textContent === ",");
+	assert(words[1].querySelectorAll(".proof-tile").length === 3);
+	assert(words[1].children.at(-1).textContent === ".");
+});
+
 Deno.test("a directly contradicting clue is highlighted", function() {
 	const puzzle = makePuzzle(2);
 	const left = puzzle.rows[0].slots[0];

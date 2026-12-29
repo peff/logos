@@ -7191,18 +7191,31 @@ function renderProofMessage(puzzle, elem, message, qed, contradicts) {
 }
 
 function appendProofSymbols(puzzle, wrapper, message) {
-	var pattern = /\ue000(\d+):(\d+)\ue001/g;
+	// Browsers can break a line between an inline tile and a comma.
+	// Keep trailing punctuation and dash-linked tiles in the same word.
+	var pattern = /\ue000(\d+):(\d+)\ue001([.,;:!?)]|–(?=\ue000))?/g;
 	var offset = 0;
+	var word = wrapper;
 	var match;
 	while ((match = pattern.exec(message))) {
-		wrapper.appendChild(document.createTextNode(
-			message.slice(offset, match.index)));
+		if (offset < match.index)
+			wrapper.appendChild(document.createTextNode(message.slice(offset, match.index)));
 		var row = Number(match[1]);
 		var symbol = Number(match[2]);
+		var punctuation = match[3];
+		if (punctuation && word === wrapper) {
+			word = document.createElement("span");
+			word.className = "proof-word";
+			wrapper.appendChild(word);
+		}
 		var tile = document.createElement("span");
 		tile.className = "proof-tile " + puzzle.rows[row].familyClass;
 		renderTileSymbol(tile, puzzle.rows[row].slots[0].symbols[symbol]);
-		wrapper.appendChild(tile);
+		word.appendChild(tile);
+		if (punctuation)
+			word.appendChild(document.createTextNode(punctuation));
+		if (punctuation !== "–")
+			word = wrapper;
 		offset = pattern.lastIndex;
 	}
 	wrapper.appendChild(document.createTextNode(message.slice(offset)));

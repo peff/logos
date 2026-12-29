@@ -343,8 +343,8 @@ Deno.test("image symbols render on the board, in clues, proofs, and the picker",
 	       "proof text did not use symbol names");
 	const display = new FakeElement();
 	Logos.renderProofMessage(puzzle, display, message, false);
-	assert(display.children[0].children[1].children[0].alt == "Red circle" &&
-	       display.children[0].children[3].textContent == "△",
+	const tiles = display.querySelectorAll(".proof-tile");
+	assert(tiles[0].children[0].alt == "Red circle" && tiles[1].textContent == "△",
 	       "proof tiles did not mix image and text symbols");
 	selectTileAction(puzzle, "place");
 	puzzle.expandedSlot = slot;
