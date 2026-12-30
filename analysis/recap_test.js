@@ -663,8 +663,8 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		assert(list.querySelectorAll(".kind").map(h => h.textContent).join(",") ===
 			"Clever moves,Missed chance,Cascade");
 		assert(list.querySelectorAll(".detail").at(-1).textContent === combined.text);
-		// The two clever moves straddle the missed chance in the history.
-		list.querySelectorAll(".detail")[1].onclick();
+		// The third clever move comes after the missed chance in the history.
+		list.querySelectorAll(".detail")[2].onclick();
 		assert(currentStep(puzzle).heading === "Move 77");
 		puzzle.closeProof();
 		rows[2].onclick();
@@ -693,7 +693,7 @@ Deno.test("recap skips either-way discards throughout a reserved pair run", func
 		`);
 		const { candidates } = recap(puzzle.moveHistorySnapshot());
 		const pair = candidates.find(c => c.kind === "reserved columns");
-		assert(pair.move === 10 && pair.facts.end === 17 && pair.score === 50);
+		assert(pair.move === 10 && pair.facts.end === 17 && pair.score === 70);
 		assert(!candidates.some(c => c.kind === "either way" && c.move >= 10));
 	} finally {
 		puzzle.stopTimer();
@@ -712,7 +712,7 @@ Deno.test("recap describes a reserved pair from either side of the split", funct
 		`);
 		const report = recap(puzzle.moveHistorySnapshot());
 		const pairs = report.candidates.filter(c => c.kind === "reserved columns");
-		assert(pairs.length === 2 && pairs.every(c => c.score === 50));
+		assert(pairs.length === 2 && pairs.every(c => c.score === 70));
 		assert(pairs[0].move === 15 && pairs[0].facts.end === 20);
 		assert(pairs[0].detail === "2, 6 in 1, 6");
 		assert(pairs[1].detail === "1, 3 in 2, 5");
@@ -739,7 +739,7 @@ Deno.test("recap names the discarded tiles on an even split", function() {
 	}
 });
 
-Deno.test("recap finds intersecting clues but leaves a pair in the detailed report", function() {
+Deno.test("recap ranks intersecting clues ahead of a reserved pair", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xf7c64a54);
 	try {
@@ -750,15 +750,16 @@ Deno.test("recap finds intersecting clues but leaves a pair in the detailed repo
 			4!2 C!5 4!6 −!2 ÷!3 ÷!5 x!3 x!5 =!3 =!5
 		`);
 		const report = recap(puzzle.moveHistorySnapshot());
-		const [cross] = moments(report);
+		const selected = moments(report);
+		const [cross] = selected;
 		assert(cross.start === 34 && cross.text === "Only one position for √ fits both clues.");
 		assert(cross.reasons[0] === "√ must be in one of the two middle columns. " +
 			"Only one of those positions can be next to +.");
 		const [a, b] = cross.explain.masks;
 		assert(a !== 8 && b !== 8 && (a & b) === 8);
-		const pair = report.candidates.find(c => c.kind === "reserved columns");
-		assert(pair.move === 53 && pair.facts.end === 58);
-		assert(!moments(report).some(m => m.kind === "reserved columns"));
+		const pair = selected.find(m => m.kind === "reserved columns");
+		assert(pair.start === 53 && pair.end === 58);
+		assert(cross.rank < pair.rank);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");

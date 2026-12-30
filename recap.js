@@ -1135,7 +1135,7 @@ globalThis.LogosRecap = function(game) {
 					if (group) {
 						reservedThrough = group.end;
 						const pair = group.tiles.length === 2;
-						add(pair ? 50 : 79, i, "reserved columns",
+						add(pair ? 70 : 79, i, "reserved columns",
 							group.tiles.map(tile).join(", ") + " in " + columns(group.mask).join(", "), group);
 					}
 				}
