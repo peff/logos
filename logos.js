@@ -9150,11 +9150,15 @@ function difficultyPlacements(domains) {
 function difficultyOpportunities(puzzle, domains, allowContradiction = false) {
 	var full = (1 << domains[0].length) - 1;
 	var result = [];
+	// Reuse one scratch board. Restore each reduction as we record it
+	// so every clue sees the same starting candidates.
+	var complete = copyDomains(domains);
 	for (var clue of puzzle.clues) {
 		if (clue.applyInitialState)
 			continue;
-		var complete = copyDomains(domains);
-		clue.constrain(complete, full);
+		var changed = clue.constrain(complete, full);
+		if (changed === 0 || changed === false)
+			continue;
 		for (var row = 0; row < domains.length; row++) {
 			for (var symbol = 0; symbol < domains[row].length; symbol++) {
 				var before = domains[row][symbol];
@@ -9163,6 +9167,7 @@ function difficultyOpportunities(puzzle, domains, allowContradiction = false) {
 					throw new Error("constraint contradicted generated solution");
 				if (after == before)
 					continue;
+				complete[row][symbol] = before;
 				result.push({ row, symbol, after,
 					placement: countBits(after) == 1 });
 			}

@@ -109,6 +109,19 @@ Deno.test("full difficulty observations do not truncate candidate reductions to 
 	assert(Logos.difficultyOpportunities(puzzle, domains)[0].after === 1);
 });
 
+Deno.test("each difficulty observation starts from the original candidates", () => {
+	const domains = [[7, 7, 7]];
+	const clue = { constrain(d) {
+		d[0][0] &= 3;
+		d[0][1] &= 6;
+		return true;
+	} };
+	// Even identical reductions from different clues count separately.
+	const moves = Logos.difficultyOpportunities({ clues: [clue, clue] }, domains);
+	assert(moves.map(m => m.after).join() === "3,6,3,6");
+	assert(domains[0].join() === "7,7,7");
+});
+
 Deno.test("full solver distinguishes unique, ambiguous, impossible and unfinished searches", function() {
 	const puzzle = Logos.puzzleFromSeed(0);
 	assert(Logos.countSolutions(puzzle, puzzle.clues) === 1);
