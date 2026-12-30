@@ -10033,16 +10033,10 @@ function OrderClue(puzzle) {
 					 this.rRow.slots[this.rCol]);
 		var leftDomain = left.domains[left.symbol];
 		var rightDomain = right.domains[right.symbol];
-		var leftAllowed = 0;
-		var rightAllowed = 0;
-		for (var l = 0; l < this.lRow.slots.length; l++) {
-			for (var r = l + 1; r < this.rRow.slots.length; r++) {
-				if (leftDomain & (1 << l) && rightDomain & (1 << r)) {
-					leftAllowed |= 1 << l;
-					rightAllowed |= 1 << r;
-				}
-			}
-		}
+		// Any position below the highest right bit can go on the
+		// left, and any position above the lowest left bit on the right.
+		var leftAllowed = rightDomain ? (1 << (31 - Math.clz32(rightDomain))) - 1 : 0;
+		var rightAllowed = leftDomain ? -(2 * (leftDomain & -leftDomain)) : 0;
 		return restrictVariable(left, leftAllowed) |
 			restrictVariable(right, rightAllowed);
 	}
@@ -10118,22 +10112,13 @@ function Adjacent3Clue(puzzle) {
 		var leftDomain = left.domains[left.symbol];
 		var middleDomain = middle.domains[middle.symbol];
 		var rightDomain = right.domains[right.symbol];
-		var leftAllowed = 0;
-		var middleAllowed = 0;
-		var rightAllowed = 0;
-		for (var m = 1; m < this.mRow.slots.length - 1; m++) {
-			for (var direction = -1; direction <= 1; direction += 2) {
-				var l = m + direction;
-				var r = m - direction;
-				if (leftDomain & (1 << l) &&
-				    middleDomain & (1 << m) &&
-				    rightDomain & (1 << r)) {
-					leftAllowed |= 1 << l;
-					middleAllowed |= 1 << m;
-					rightAllowed |= 1 << r;
-				}
-			}
-		}
+		// Align both ends with the middle in each orientation, then
+		// shift the supported centers back to their endpoints.
+		var forward = (leftDomain << 1) & middleDomain & (rightDomain >> 1);
+		var reverse = (rightDomain << 1) & middleDomain & (leftDomain >> 1);
+		var leftAllowed = (forward >> 1) | (reverse << 1);
+		var middleAllowed = forward | reverse;
+		var rightAllowed = (reverse >> 1) | (forward << 1);
 		var changed = restrictVariable(left, leftAllowed);
 		changed |= restrictVariable(middle, middleAllowed);
 		changed |= restrictVariable(right, rightAllowed);
