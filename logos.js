@@ -6339,7 +6339,10 @@ function generatePuzzleClues(puzzle, horizontalLimit, verticalLimit) {
 	var types = [ExactClue, OrderClue, Adjacent2Clue,
 		     Adjacent3Clue, ColumnClue];
 	do {
-		while (!cluesSolve(puzzle, puzzle.clues)) {
+		// Adding a clue can only narrow the candidates. Start over
+		// when pruning or display limits have removed clues.
+		var domains = initialDomains(puzzle);
+		while (!cluesSolve(puzzle, puzzle.clues, domains)) {
 			var type = weightedChoice(types);
 			var clue = new type(puzzle);
 			puzzle.clues.push(clue);
@@ -9291,8 +9294,7 @@ function measureDifficulty(puzzle, routes = 10) {
 	return metrics;
 }
 
-/* Try to solve the puzzle using only deductions from the given clues. */
-function cluesSolve(puzzle, clues) {
+function initialDomains(puzzle) {
 	var numRows = puzzle.rows.length;
 	var rowSize = puzzle.rows[0].slots.length;
 	var fullDomain = (1 << rowSize) - 1;
@@ -9300,7 +9302,13 @@ function cluesSolve(puzzle, clues) {
 
 	for (var row = 0; row < numRows; row++)
 		domains[row] = Array(rowSize).fill(fullDomain);
+	return domains;
+}
 
+/* Try to solve the puzzle, leaving any deductions in the supplied board. */
+function cluesSolve(puzzle, clues, domains = initialDomains(puzzle)) {
+	var numRows = puzzle.rows.length;
+	var rowSize = puzzle.rows[0].slots.length;
 	if (!cluesAllow(puzzle, clues, domains))
 		return false;
 
