@@ -827,7 +827,7 @@ Deno.test("recap gives a contradiction room for follow-up moves and links to its
 		play(puzzle, "B!1");
 		const moment = find();
 		assert(moment.start === "1.1.1" && moment.text.includes("8 more moves"));
-		assert(moment.reasons[0].includes("II cannot fit between"));
+		assert(moment.text.startsWith("II cannot fit between"));
 		puzzle.backOutSuppose();
 		puzzle.backOutSuppose();
 		for (const row of puzzle.rows)
@@ -835,11 +835,14 @@ Deno.test("recap gives a contradiction room for follow-up moves and links to its
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
+		const summaries = puzzle.recapSummary.querySelector(".summary-rows").children;
+		assert(summaries.some(row => row.children[1].textContent.includes("–II–") &&
+			row.children[1].textContent.endsWith(" conflict")));
 		panel.querySelectorAll(".detail")[0].onclick();
 		const step = puzzle.proof.steps[puzzle.proof.position - 1];
 		assert(step.category === "Missed chance" && step.heading === "Move 1.1.1");
 		assert(step.clues.length === 1 && step.clues[0].display.classList.contains("proof-current"));
-		assert(Logos.proofMessageText(puzzle, step.message) === moment.reasons[0]);
+		assert(Logos.proofMessageText(puzzle, step.message) === moment.text);
 		puzzle.closeProof();
 	} finally {
 		puzzle.stopTimer();
@@ -900,16 +903,19 @@ Deno.test("a row contradiction highlights the original position and clears on ex
 		puzzle.backOutSuppose();
 		const moment = moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "early contradiction");
 		assert(moment.start === "1.12" && moment.explain.conflictRow === 1);
-		assert(moment.reasons[0].includes("B, D, and E"));
+		assert(moment.text.includes("B, D, and E"));
 		for (const row of puzzle.rows)
 			for (const slot of row.slots)
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
+		const summaries = puzzle.recapSummary.querySelector(".summary-rows").children;
+		assert(summaries.some(row => row.children[1].textContent === "Row conflict"));
 		const button = panel.querySelectorAll(".detail").find(b =>
 			b.textContent === moment.text);
 		button.onclick();
 		assert(!currentStep(puzzle).event && puzzle.proof.position === 13);
+		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === moment.text);
 		assert(puzzle.rows[1].elem.classList.contains("pencil-conflict"));
 		puzzle.closeProof();
 		assert(!puzzle.rows[1].elem.classList.contains("pencil-conflict"));

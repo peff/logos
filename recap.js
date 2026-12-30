@@ -1467,11 +1467,9 @@ globalThis.LogosRecap = function(game) {
 				explain: facts, text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
 		}
 		case "early contradiction": {
-			const reason = game.mapProofSymbols(facts.conflict.message, symbol);
-			const what = facts.conflict.clue ? "A clue" : "A row";
+			const reason = game.mapProofSymbols(facts.conflict.message, symbol).replace(/^Contradiction: /, "");
 			return { category: "Missed opportunity", start: move, end: move,
-				explain: facts.conflict, text: what + " was already impossible here. " +
-					facts.extra + " more moves followed in Suppose.", reasons: [reason] };
+				explain: facts.conflict, text: reason + " You played " + facts.extra + " more moves in Suppose." };
 		}
 		case "decisive assumption": {
 			const step = states[move];
@@ -1757,6 +1755,13 @@ globalThis.LogosRecap = function(game) {
 		const facts = m.explain || m.combined;
 		const first = m.moves[0];
 		switch (m.kind) {
+		case "early contradiction": {
+			if (!facts.clue)
+				return "Row conflict";
+			const tiles = game.clueSlots(facts.clue).map(slot =>
+				({ row: slot.row.puzzle.rows.indexOf(slot.row), symbol: slot.value }));
+			return sequence(tiles) + " conflict";
+		}
 		case "essential clue": return "One essential clue";
 		case "one-clue bottleneck": return "Only one usable clue";
 		case "narrow opening": return "First placement after " + (m.start - 1) + " discards";
