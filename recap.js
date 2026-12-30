@@ -11,12 +11,14 @@ globalThis.LogosRecap = function(game) {
 
 	// Keep the clue and automatic row consequences with each observation. A
 	// discard that places a tile and a click placing it can have the same proof.
-	function* observations(clues, domains, tentative = false) {
+	function* observations(clues, domains, { tentative = false, placementsOnly = false } = {}) {
+		const scratch = game.copyDomains(domains);
 		for (const clue of clues) {
-			for (const move of game.difficultyOpportunities({ clues: [clue] }, domains, tentative)) {
-				if (!move.after)
+			for (const move of game.difficultyOpportunities({ clues: [clue] }, domains, tentative, scratch)) {
+				if (!move.after || (placementsOnly && !move.placement))
 					continue;
-				const after = game.copyDomains(domains);
+				const after = domains.slice();
+				after[move.row] = domains[move.row].slice();
 				after[move.row][move.symbol] = move.after;
 				game.propagatePencilRow(after[move.row]);
 				yield { clue, after, row: move.row, symbol: move.symbol, mask: move.after, placement: move.placement };
@@ -29,7 +31,7 @@ globalThis.LogosRecap = function(game) {
 	function follow(clues, domains, target) {
 		const used = new Set();
 		while (!target || !holds(domains, target)) {
-			const next = observations(clues, domains).find(o => target || o.placement);
+			const next = observations(clues, domains, { placementsOnly: !target }).next().value;
 			if (!next)
 				break;
 			domains = next.after;
@@ -247,7 +249,7 @@ globalThis.LogosRecap = function(game) {
 			const current = queue[i];
 			// Prefer paths that explain more of the actual discards early.
 			const coverage = option => discards.filter(m => holds(option.after, m)).length;
-			const options = [...observations(clues, current.domains)].filter(o => o.placement);
+			const options = [...observations(clues, current.domains, { placementsOnly: true })];
 			options.sort((a, b) => coverage(b) - coverage(a));
 			for (const { row, symbol, clue, after } of options) {
 				const key = after.flat().join();
@@ -684,7 +686,7 @@ globalThis.LogosRecap = function(game) {
 
 	// A synthesized clue can settle a tile at a stall. Require that
 	// this one placement suffice to finish without another assumption.
-	function alternative(puzzle, base) {
+	function alternative(puzzle, base, synthesis) {
 		function solved(domains) {
 			for (const next of waves(puzzle, domains))
 				domains = next;
@@ -692,7 +694,6 @@ globalThis.LogosRecap = function(game) {
 		}
 		if (solved(base))
 			return;
-		const synthesis = globalThis.LogosSynthesis(game);
 		const entries = synthesis.catalogue(puzzle);
 		// Prefer fewer clues, then a relationship within a single row.
 		const cost = e => e.sources.length * 4 + new Set(e.result.vars.map(v => Math.floor(v / 6))).size;
@@ -1041,7 +1042,7 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
-	function synthesized(puzzle, states, indirect, collisions, add, evidence) {
+	function synthesized(puzzle, states, indirect, collisions, add, evidence, synthesis) {
 		// Even a short chain is worth checking when we already have a
 		// contradiction to explain. Keep the same range in that case.
 		const runs = new Map(collisions.map(c => [c.start, c.end]));
@@ -1057,7 +1058,6 @@ globalThis.LogosRecap = function(game) {
 		}
 		if (!targets.size)
 			return;
-		const synthesis = globalThis.LogosSynthesis(game);
 		const entries = synthesis.catalogue(puzzle, targets);
 		const eligible = new Set(indirect);
 		let through = 0;
@@ -1101,6 +1101,8 @@ globalThis.LogosRecap = function(game) {
 		const evidence = list => list.map(c => describe(c)).join(" + ");
 		const candidates = [];
 		const highlights = new Map();
+		// Reuse the same clue geometry across the main board and Suppose.
+		const synthesis = globalThis.LogosSynthesis(game);
 		function add(score, move, kind, detail, facts) {
 			candidates.push({ score, move, kind, detail, facts });
 		}
@@ -1176,7 +1178,7 @@ globalThis.LogosRecap = function(game) {
 					detail + " (" + options.length + " other deductions)", cases);
 			}
 			triples(puzzle, states, positions, indirect, add, evidence);
-			synthesized(puzzle, states, indirect, collisions, add, evidence);
+			synthesized(puzzle, states, indirect, collisions, add, evidence, synthesis);
 			for (const pair of collisions) {
 				const { start, end, other } = pair;
 				const score = 70 + Math.min(5, end - start) +
@@ -1312,7 +1314,7 @@ globalThis.LogosRecap = function(game) {
 			if (end < 2)
 				continue;
 			const options = steps.slice(0, end - 1).map(s => ({
-				options: [...observations(clues, s.domains, true)],
+				options: [...observations(clues, s.domains, { tentative: true })],
 			}));
 			deductions(steps.slice(0, end), options, (score, move, kind, detail, facts) =>
 				candidates.push({ score, move, kind, detail, facts, trial }), trial);
@@ -1385,7 +1387,7 @@ globalThis.LogosRecap = function(game) {
 							" (" + placing.count + "), discarding: " + removing.outcome +
 							" (" + removing.count + ")" });
 				} else if (steps.length >= 5) {
-					const facts = alternative(puzzle, base);
+					const facts = alternative(puzzle, base, synthesis);
 					if (facts) {
 						candidates.push({ score: 83, move: 1, trial, kind: "alternative", facts,
 							detail: label(facts.placement) + " via " + evidence(facts.clues) });

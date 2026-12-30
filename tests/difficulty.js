@@ -117,9 +117,11 @@ Deno.test("each difficulty observation starts from the original candidates", () 
 		return true;
 	} };
 	// Even identical reductions from different clues count separately.
-	const moves = Logos.difficultyOpportunities({ clues: [clue, clue] }, domains);
+	const scratch = domains.map(row => row.slice());
+	const moves = Logos.difficultyOpportunities({ clues: [clue, clue] }, domains, false, scratch);
 	assert(moves.map(m => m.after).join() === "3,6,3,6");
 	assert(domains[0].join() === "7,7,7");
+	assert(scratch[0].join() === "7,7,7");
 });
 
 Deno.test("full solver distinguishes unique, ambiguous, impossible and unfinished searches", function() {

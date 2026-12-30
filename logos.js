@@ -1870,12 +1870,16 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		display.disabled = false;
 	}
 
+	this.normalDifficulty = function() {
+		if (!this.seedDifficultyCache || this.seedDifficultyCache.seed !== this.seed)
+			this.seedDifficultyCache = { seed: this.seed, difficulty: puzzleDifficulty(this) };
+		return this.seedDifficultyCache.difficulty;
+	}
+
 	this.difficultyLabel = function() {
 		if (this.extreme)
 			return "Extreme";
-		if (!this.seedDifficultyCache || this.seedDifficultyCache.seed !== this.seed)
-			this.seedDifficultyCache = { seed: this.seed, difficulty: puzzleDifficulty(puzzleFromSeed(this.seed)) };
-		const level = this.seedDifficultyCache.difficulty.level;
+		const level = this.normalDifficulty().level;
 		return level[0].toUpperCase() + level.slice(1);
 	}
 
@@ -4436,7 +4440,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			run.extreme = true;
 			run.extremeDifficulty = storedExtremeDifficulty(this.extremeDifficulty());
 		} else
-			run.difficulty = puzzleDifficulty(this);
+			run.difficulty = this.normalDifficulty();
 		return run;
 	}
 
@@ -9192,12 +9196,12 @@ function difficultyPlacements(domains) {
 }
 
 /* Group all reductions to one target from one clue as one observation. */
-function difficultyOpportunities(puzzle, domains, allowContradiction = false) {
+function difficultyOpportunities(puzzle, domains, allowContradiction = false,
+				 complete = copyDomains(domains)) {
 	var full = (1 << domains[0].length) - 1;
 	var result = [];
 	// Reuse one scratch board. Restore each reduction as we record it
 	// so every clue sees the same starting candidates.
-	var complete = copyDomains(domains);
 	for (var clue of puzzle.clues) {
 		if (clue.applyInitialState)
 			continue;
