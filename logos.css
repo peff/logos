@@ -3985,6 +3985,7 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 	grid-template-rows: repeat(3, minmax(0, 1fr));
 	min-height: 0;
 	border-top: 1px solid #b7aa94;
+	font-family: sans-serif;
 	font-size: 0.61rem;
 }
 #recap-summary .summary-row {
