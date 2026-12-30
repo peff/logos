@@ -7168,9 +7168,10 @@ function cluesAllow(puzzle, clues, domains, work = null) {
 
 		/* Each column contains exactly one symbol from each row. */
 		for (var row = 0; row < numRows; row++) {
+			var rowDomains = domains[row];
 			var singles = 0;
 			for (var symbol = 0; symbol < rowSize; symbol++) {
-				var domain = domains[row][symbol];
+				var domain = rowDomains[symbol];
 				if (!domain)
 					return false;
 				if ((domain & (domain - 1)) == 0) {
@@ -7180,11 +7181,11 @@ function cluesAllow(puzzle, clues, domains, work = null) {
 				}
 			}
 			for (var symbol = 0; symbol < rowSize; symbol++) {
-				var domain = domains[row][symbol];
+				var domain = rowDomains[symbol];
 				if ((domain & (domain - 1)) != 0) {
 					var reduced = domain & ~singles;
 					if (reduced != domain) {
-						domains[row][symbol] = reduced;
+						rowDomains[symbol] = reduced;
 						changed = true;
 					}
 				}
@@ -7195,7 +7196,7 @@ function cluesAllow(puzzle, clues, domains, work = null) {
 				var bit = 1 << col;
 				var candidate = -1;
 				for (var symbol = 0; symbol < rowSize; symbol++) {
-					if (domains[row][symbol] & bit) {
+					if (rowDomains[symbol] & bit) {
 						if (candidate >= 0) {
 							candidate = -2;
 							break;
@@ -7205,8 +7206,8 @@ function cluesAllow(puzzle, clues, domains, work = null) {
 				}
 				if (candidate == -1)
 					return false;
-				if (candidate >= 0 && domains[row][candidate] != bit) {
-					domains[row][candidate] = bit;
+				if (candidate >= 0 && rowDomains[candidate] != bit) {
+					rowDomains[candidate] = bit;
 					changed = true;
 				}
 			}
