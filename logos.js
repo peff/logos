@@ -6451,6 +6451,14 @@ function applyCluePairDeduction(pairs, domains) {
 	return false;
 }
 
+function difficultyCandidates(domains) {
+	var total = 0;
+	for (var row of domains)
+		for (var bits of row)
+			total += countBits(bits);
+	return total;
+}
+
 /* Count interruptions after ordinary and two-clue deductions along a route.
  * At each stall, reject the trial that unlocks the most candidate removals.
  * This is a reproducible estimate, not the minimum over all solving routes.
@@ -6467,18 +6475,62 @@ function traceExtremeDifficulty(puzzle, maxTrials = 20000, options = {}) {
 	var clues = clueRouteOrder(puzzle.clues, route);
 	var pairs = options.twoClueDeductions === false ? [] :
 		clueRouteOrder(options.cluePairs || compileCluePairs(puzzle), route);
-	var candidates = data => data.flat().reduce((sum, bits) => sum + countBits(bits), 0);
+	function trialSize(trial, cacheIndex) {
+		var cached = trialCache[cacheIndex];
+		/* The real board only loses candidates. A failed assumption
+		 * stays false; a consistent trial retains all its deductions.
+		 * Resume propagation only if the parent has narrowed it further.
+		 * Measure the chosen proof afresh below so costs and clue-order
+		 * effects are independent of this search cache. */
+		if (cached !== false) {
+			var assumed, changed = false;
+			if (cached) {
+				assumed = cached.map((row, r) => row.map((bits, s) => {
+					var value = bits & domains[r][s];
+					if (value != bits)
+						changed = true;
+					return value;
+				}));
+				if (!changed)
+					return Infinity;
+			} else {
+				assumed = copyDomains(domains);
+				assumed[trial.row][trial.symbol] = trial.bit;
+			}
+			if (cluesAllow(puzzle, clues, assumed)) {
+				trialCache[cacheIndex] = assumed;
+				return Infinity;
+			}
+			trialCache[cacheIndex] = false;
+		}
+		var after = copyDomains(domains);
+		after[trial.row][trial.symbol] &= ~trial.bit;
+		if (!cluesAllow(puzzle, clues, after))
+			return null;
+		return difficultyCandidates(after);
+	}
 	if (!cluesAllow(puzzle, clues, domains))
 		return result;
-	while (candidates(domains) > puzzle.rows.length * size) {
+	while (difficultyCandidates(domains) > puzzle.rows.length * size) {
 		if (applyCluePairDeduction(pairs, domains)) {
 			result.pairDeductions++;
 			if (!cluesAllow(puzzle, clues, domains))
 				return result;
 			continue;
 		}
-		var best = null, chosen;
-		var bestSize = candidates(domains);
+		// Routes often reach the same stall. Propagation to a fixed
+		// point is independent of clue order, but ties and the trial
+		// budget depend on route order. Cache each trial's resulting
+		// size and still visit the trials in the original order.
+		var key = options.stalls && JSON.stringify(domains);
+		var stall = options.stalls?.get(key);
+		if (!stall) {
+			stall = { sizes: [] };
+			options.stalls?.set(key, stall);
+		}
+		var chosen = null;
+		var initialSize = difficultyCandidates(domains);
+		var bestSize = initialSize;
 		var trials = [];
 		for (var row = 0; row < domains.length; row++) {
 			for (var symbol = 0; symbol < size; symbol++) {
@@ -6491,76 +6543,65 @@ function traceExtremeDifficulty(puzzle, maxTrials = 20000, options = {}) {
 		}
 		for (var trial of clueRouteOrder(trials, route)) {
 			if (--budget.remaining < 0) {
-				if (best)
+				if (chosen)
 					break;
 				return result;
 			}
 			var cacheIndex = (trial.row * size + trial.symbol) * size + Math.log2(trial.bit);
-			var cached = trialCache[cacheIndex];
-			/* The real board only loses candidates. A failed assumption
-			 * stays false; a consistent trial retains all its deductions.
-			 * Resume propagation only if the parent has narrowed it further.
-			 * Measure the chosen proof afresh below so costs and clue-order
-			 * effects are independent of this search cache. */
-			if (cached !== false) {
-				var assumed, changed = false;
-				if (cached) {
-					assumed = cached.map((row, r) => row.map((bits, s) => {
-						var value = bits & domains[r][s];
-						if (value != bits)
-							changed = true;
-						return value;
-					}));
-					if (!changed)
-						continue;
-				} else {
-					assumed = copyDomains(domains);
-					assumed[trial.row][trial.symbol] = trial.bit;
-				}
-				if (cluesAllow(puzzle, clues, assumed)) {
-					trialCache[cacheIndex] = assumed;
-					continue;
-				}
-				trialCache[cacheIndex] = false;
+			var remaining = stall.sizes[cacheIndex];
+			if (remaining === undefined) {
+				remaining = trialSize(trial, cacheIndex);
+				if (remaining === null)
+					return result;
+				stall.sizes[cacheIndex] = remaining;
 			}
-			var after = copyDomains(domains);
-			after[trial.row][trial.symbol] &= ~trial.bit;
-			if (!cluesAllow(puzzle, clues, after))
-				return result;
-			var remaining = candidates(after);
 			if (remaining < bestSize) {
-				best = after;
 				bestSize = remaining;
 				chosen = trial;
 			}
 		}
+		var best = copyDomains(domains);
 		var nested = null;
-		if (!best) {
-			nested = findContradictionLemma(puzzle, domains, clues,
-				options.depthLimit ?? 2, budget);
-			if (!nested)
-				return budget.exhausted ? result : { ...result, stalled: true };
-			best = copyDomains(domains);
+		if (chosen) {
+			best[chosen.row][chosen.symbol] &= ~chosen.bit;
+			cluesAllow(puzzle, clues, best);
+		} else {
+			// Nested search has a fixed trial order. Its proof is reusable,
+			// but the legacy elimination counts depend on clue order.
+			if (stall.lemma && budget.remaining >= stall.trials) {
+				nested = stall.lemma;
+				budget.remaining -= stall.trials;
+			} else {
+				var initial = budget.remaining;
+				nested = findContradictionLemma(puzzle, domains, clues,
+					options.depthLimit ?? 2, budget);
+				if (!nested)
+					return budget.exhausted ? result : { ...result, stalled: true };
+				if (!options.compareLegacy) {
+					stall.lemma = nested;
+					stall.trials = initial - budget.remaining;
+				}
+			}
 			best[nested.row][nested.symbol] &= ~(1 << nested.column);
 			if (!cluesAllow(puzzle, clues, best))
 				return result;
-			bestSize = candidates(best);
+			bestSize = difficultyCandidates(best);
 		}
 		result.maxDepth = Math.max(result.maxDepth, nested?.maxDepth || 1);
 		if (options.measureCost && nested) {
-			result.costs.push({ ...nested, progress: candidates(domains) - bestSize });
+			result.costs.push({ ...nested, progress: initialSize - bestSize });
 		} else if (options.measureCost) {
 			/* Measure only the selected contradiction, excluding the act of
 			 * assuming a placement and the progress after rejecting it. */
 			var assumed = copyDomains(domains);
 			assumed[chosen.row][chosen.symbol] = chosen.bit;
-			var before = candidates(assumed);
+			var before = difficultyCandidates(assumed);
 			var work = { passes: 0 };
 			cluesAllow(puzzle, clues, assumed, work);
 			result.costs.push({
 				row: chosen.row, symbol: chosen.symbol, column: Math.log2(chosen.bit),
-				eliminations: before - candidates(assumed), passes: work.passes,
-				progress: candidates(domains) - bestSize,
+				eliminations: before - difficultyCandidates(assumed), passes: work.passes,
+				progress: initialSize - bestSize,
 			});
 		}
 		domains = best;
@@ -6576,10 +6617,11 @@ function traceExtremeDifficulty(puzzle, maxTrials = 20000, options = {}) {
 function measureExtremeDifficulty(puzzle, maxTrials = 20000, routes = 10, options = {}) {
 	if (!Number.isInteger(routes) || routes < 1)
 		throw new Error("difficulty analysis needs a positive route count");
-	var runs = [], maxDepth = 0;
+	var runs = [], maxDepth = 0, stalls = new Map();
 	var cluePairs = options.twoClueDeductions === false ? [] : compileCluePairs(puzzle);
 	for (var route = 0; route < routes; route++) {
-		var run = traceExtremeDifficulty(puzzle, maxTrials, { ...options, cluePairs, route, measureCost: true });
+		var run = traceExtremeDifficulty(puzzle, maxTrials,
+			{ ...options, cluePairs, route, measureCost: true, stalls });
 		maxDepth = Math.max(maxDepth, run.maxDepth);
 		if (run.stalled)
 			return { complete: false, stalled: true, skulls: Infinity, maxDepth };
@@ -6739,7 +6781,6 @@ function findContradictionLemma(puzzle, base, clues = puzzle.clues,
 				depthLimit = 2, budget = { remaining: 10000 }) {
 	if (depthLimit < 1 || budget.exhausted)
 		return null;
-	var candidates = data => data.flat().reduce((sum, bits) => sum + countBits(bits), 0);
 	var trials = [];
 	for (var row = 0; row < base.length; row++) {
 		for (var symbol = 0; symbol < base[row].length; symbol++) {
@@ -6762,10 +6803,10 @@ function findContradictionLemma(puzzle, base, clues = puzzle.clues,
 		}
 		var domains = copyDomains(base);
 		domains[trial.row][trial.symbol] = 1 << trial.column;
-		var before = candidates(domains), work = { passes: 0 };
+		var before = difficultyCandidates(domains), work = { passes: 0 };
 		var valid = cluesAllow(puzzle, clues, domains, work);
 		var lemma = { row: trial.row, symbol: trial.symbol, column: trial.column,
-			eliminations: before - candidates(domains), passes: work.passes,
+			eliminations: before - difficultyCandidates(domains), passes: work.passes,
 			children: [], maxDepth: 1 };
 		if (!valid)
 			return lemma;
@@ -6777,7 +6818,7 @@ function findContradictionLemma(puzzle, base, clues = puzzle.clues,
 		var key = JSON.stringify(domains);
 		if (branches.some(branch => branch.key == key))
 			continue;
-		branches.push({ domains, key, placed, remaining: candidates(domains), lemma });
+		branches.push({ domains, key, placed, remaining: difficultyCandidates(domains), lemma });
 	}
 	branches.sort((a, b) => b.placed - a.placed || a.remaining - b.remaining);
 	for (var branch of branches) {
@@ -6787,12 +6828,12 @@ function findContradictionLemma(puzzle, base, clues = puzzle.clues,
 				break;
 			branch.lemma.children.push(child);
 			branch.lemma.maxDepth = Math.max(branch.lemma.maxDepth, child.maxDepth + 1);
-			var before = candidates(branch.domains), work = { passes: 0 };
+			var before = difficultyCandidates(branch.domains), work = { passes: 0 };
 			branch.domains[child.row][child.symbol] &= ~(1 << child.column);
 			var valid = cluesAllow(puzzle, clues, branch.domains, work);
 			/* Count the proved inner discard once in its parent. The work
 			 * inside the child is scored separately; assumptions are free. */
-			branch.lemma.eliminations += before - candidates(branch.domains);
+			branch.lemma.eliminations += before - difficultyCandidates(branch.domains);
 			branch.lemma.passes += work.passes;
 			if (!valid)
 				return branch.lemma;
