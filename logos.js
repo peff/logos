@@ -9138,7 +9138,12 @@ function puzzleDifficulty(puzzle) {
 }
 
 function difficultyPlacements(domains) {
-	return domains.flat().filter(bits => countBits(bits) == 1).length;
+	var total = 0;
+	for (var row of domains)
+		for (var bits of row)
+			if (bits && !(bits & (bits - 1)))
+				total++;
+	return total;
 }
 
 /* Group all reductions to one target from one clue as one observation. */
@@ -9170,13 +9175,15 @@ function difficultyOpportunities(puzzle, domains, allowContradiction = false) {
  * A discard that opens a cascade competes equally with a direct placement.
  */
 function placementDifficultyChoices(domains, placements, available) {
-	var before = difficultyPlacements(domains);
 	var best = -1, choices = [];
 	for (var move of available) {
-		var trial = copyDomains(domains);
-		trial[move.row][move.symbol] = move.after;
-		drainForcedProofSteps(trial, placements.slice());
-		var gain = difficultyPlacements(trial) - before;
+		// Forced moves have already drained. Only the changed row can
+		// produce new placements until we consult another clue.
+		var row = domains[move.row];
+		var trial = [row.slice()];
+		trial[0][move.symbol] = move.after;
+		drainForcedProofSteps(trial, [placements[move.row]]);
+		var gain = difficultyPlacements(trial) - difficultyPlacements([row]);
 		if (gain > best) {
 			best = gain;
 			choices = [];
