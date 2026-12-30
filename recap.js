@@ -1482,8 +1482,7 @@ globalThis.LogosRecap = function(game) {
 		case "reserved columns": {
 			const names = list(facts.tiles.map(symbol));
 			return { category: "Clever move", start: move, end: facts.end,
-				explain: { clues: [] }, text: "Columns " + list(columns(facts.mask)) +
-					" are reserved for " + names + "." };
+				explain: { clues: [] }, text: names + " need columns " + list(columns(facts.mask)) + "." };
 		}
 		case "missed intersection":
 		case "intersection": {
