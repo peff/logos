@@ -1158,7 +1158,9 @@ globalThis.LogosRecap = function(game) {
 							break;
 					}
 				}
-				if (!cases && discard(move))
+				// A reserved group explains the whole run better than
+				// an either-way argument for an individual discard.
+				if (!cases && discard(move) && i > reservedThrough)
 					cases = eitherWayDiscard(puzzle, before, move);
 				const pair = discard(move) && collision(puzzle, before, move);
 				// A tentative board may be inconsistent. Use local explanations

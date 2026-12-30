@@ -626,8 +626,7 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		play(puzzle, `
 			○!6 △!6 ○!1 △!1 √!1 √!6 1!6 1!1 +!2 +!1 +!5 +!6 E!3 E!4 E!6 E!1 C!2 F!2 C!5
 			F!5 I!5 I!6 I!2 I!1 4!1 4!2 4!5 4!6 □!3 □!4 3!6 3!4 3!3 3!1 5!6 =!1 6!3 6!4
-			5!1 2!2 6!2 2!3 2!4 2!5 6!5 □!5 □!2 ○!3 ○!4 √!3 √!4 1!3 1!4 5!5 5!2 ⬠!6 =!6
-			▽!1 =!2 =!3 ⚂!2 ⚂!1 V!1 C!6 C!1 VI!1
+			5!1 2!2 6!2 2!3 2!4 2!5 6!5 □!5 □!2 ○!3 ○!4 √!3 √!4 1!3 1!4 5!5
 		`);
 		const selected = () => moments(recap(puzzle.moveHistorySnapshot()));
 		// The ends of 4–I–E are two apart. E shares a column with 3.
@@ -635,6 +634,10 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		const ends = report.candidates.find(c => c.kind === "either way" && c.move === 54);
 		assert(ends.facts.column === 2 && ends.facts.forced.symbol === 2);
 		assert(ends.facts.clues.length === 2);
+		// The next discard makes the reserved pair apparent.
+		play(puzzle, "5!2 ⬠!6 =!6 ▽!1 =!2 =!3 ⚂!2 ⚂!1 V!1 C!6 C!1 VI!1");
+		assert(!recap(puzzle.moveHistorySnapshot()).candidates.some(c =>
+			c.kind === "either way" && c.move === 54));
 		assert(!selected().some(m => m.kind === "missed intersection"));
 		play(puzzle, `
 			VI!2 △!5 △!2 ⚄!1 ⬠!1 ⚄!6 ⬠!2 ⬠!3 ⚄!4 ⚄!5 ◇!4 ▽!4 ▽!2 ▽!3 III!6 III!4 III!3
@@ -674,6 +677,24 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		assert(Logos.proofMessageText(puzzle, move.message) === "Discard V from column 2.");
 		assert(note.clock === move.event && note.domains === move.domains && note.placements === move.placements);
 		puzzle.closeProof();
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap skips either-way discards throughout a reserved pair run", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0x3b327ea3);
+	try {
+		play(puzzle, `
+			⚃!6 ⚃!5 ⚄!6 ⚅!6 ⚄!1 ⚅!1 ⚂!6 ⚂!1 ⚃!1
+			⚀!2 ⚁!2 ⚀!3 ⚁!3 ⚀!4 ⚁!4 ⚀!5 ⚁!5
+		`);
+		const { candidates } = recap(puzzle.moveHistorySnapshot());
+		const pair = candidates.find(c => c.kind === "reserved columns");
+		assert(pair.move === 10 && pair.facts.end === 17 && pair.score === 50);
+		assert(!candidates.some(c => c.kind === "either way" && c.move >= 10));
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
