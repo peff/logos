@@ -2028,10 +2028,24 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		    this.seed === undefined || this.pendingSeed !== undefined || !this.moveRecording)
 			return;
 		const identity = this.gameIdentity;
+		const current = () => identity === this.gameIdentity && this.postGameRecaps &&
+			!this.actionController && !this.recap;
 		try {
+			// Once the scripts are loaded the whole recap runs synchronously.
+			// Let the final tiles settle first, including automatic placements.
+			const tiles = board.getAnimations?.({ subtree: true }).filter(a =>
+				a.playState === "running" &&
+				(a.animationName === "tile-skid" || a.animationName === "tile-sink"));
+			if (tiles?.length) {
+				await Promise.allSettled(tiles.map(a => a.finished));
+				// The promises settle before animationend and the final paint.
+				await new Promise(resolve => setTimeout(resolve, 0));
+				if (!current())
+					return;
+			}
 			if (!globalThis.LogosRecap || !globalThis.LogosSynthesis)
 				await this.loadRecapScripts();
-			if (identity === this.gameIdentity && this.postGameRecaps && !this.actionController && !this.recap)
+			if (current())
 				this.renderRecap();
 		} catch (e) {
 			// A failed experiment must not interfere with finishing a game.
