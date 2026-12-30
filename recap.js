@@ -714,13 +714,12 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
-	// Two or three tiles can reserve as many columns between them.
-	// Require a run of eliminations and keep the smallest explanation.
+	// Four tiles reserving four columns can reveal a pair in the other two.
 	function reservedColumns(states, start) {
 		const move = states[start], row = states[start - 1].domains[move.row];
-		const free = row.flatMap((bits, symbol) =>
-			symbol !== move.symbol && (bits & (bits - 1)) ? [symbol] : []);
-		for (const size of [2, 3]) {
+		const open = row.flatMap((bits, symbol) => bits & (bits - 1) ? [symbol] : []);
+		const free = open.filter(s => s !== move.symbol);
+		for (let size = 2; size <= open.length - 2; size++) {
 			for (let set = 1; set < (1 << free.length); set++) {
 				const group = free.filter((_, i) => set & (1 << i));
 				if (group.length !== size)
@@ -740,9 +739,19 @@ globalThis.LogosRecap = function(game) {
 						break;
 					end++;
 				}
-				if (end > start)
-					return { end, mask, remaining: free.length + 1 - size,
-						tiles: group.map(symbol => ({ row: move.row, symbol })) };
+				if (end === start)
+					continue;
+				// Describe the smaller side. On ties, name the tiles
+				// the player actually discarded from the reserved columns.
+				const others = open.filter(s => !group.includes(s));
+				const alone = others.length <= size;
+				const symbols = alone ? others : group;
+				const slots = alone ? others.reduce((bits, s) => bits | row[s], 0) & ~mask : mask;
+				// A bad supposition may have left too few columns.
+				if (columns(slots).length !== symbols.length)
+					continue;
+				return { end, alone, mask: slots,
+					tiles: symbols.map(symbol => ({ row: move.row, symbol })) };
 			}
 		}
 	}
@@ -1125,8 +1134,7 @@ globalThis.LogosRecap = function(game) {
 					const group = reservedColumns(states, i);
 					if (group) {
 						reservedThrough = group.end;
-						// Either side of the split can reveal an ordinary pair.
-						const pair = group.tiles.length === 2 || group.remaining <= 2;
+						const pair = group.tiles.length === 2;
 						add(pair ? 50 : 79, i, "reserved columns",
 							group.tiles.map(tile).join(", ") + " in " + columns(group.mask).join(", "), group);
 					}
@@ -1481,8 +1489,9 @@ globalThis.LogosRecap = function(game) {
 		}
 		case "reserved columns": {
 			const names = list(facts.tiles.map(symbol));
+			const relation = facts.alone ? " are alone in columns " : " need columns ";
 			return { category: "Clever move", start: move, end: facts.end,
-				explain: { clues: [] }, text: names + " need columns " + list(columns(facts.mask)) + "." };
+				explain: { clues: [] }, text: names + relation + list(columns(facts.mask)) + "." };
 		}
 		case "missed intersection":
 		case "intersection": {

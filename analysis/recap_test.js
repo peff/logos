@@ -680,6 +680,44 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 	}
 });
 
+Deno.test("recap describes a reserved pair from either side of the split", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xdf47c2ac);
+	try {
+		play(puzzle, `
+			1!6 1!1 4!1 4!2 4!5 4!6 3!6 3!4 3!3 3!1 5!6 6!3 6!4 5!1
+			2!2 6!2 2!3 2!4 2!5 6!5
+			1!3 1!4 5!5 5!2
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const pairs = report.candidates.filter(c => c.kind === "reserved columns");
+		assert(pairs.length === 2 && pairs.every(c => c.score === 50));
+		assert(pairs[0].move === 15 && pairs[0].facts.end === 20);
+		assert(pairs[0].detail === "2, 6 in 1, 6");
+		assert(pairs[1].detail === "1, 3 in 2, 5");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("recap names the discarded tiles on an even split", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xdf47c2ac);
+	try {
+		play(puzzle, `
+			1!6 1!1 1!4 3!6 3!1 3!4 4!6 4!1 4!4
+			2!2 6!2 5!2 2!3 6!3 5!3 2!5 6!5 5!5
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const triple = moments(report).find(m => m.kind === "reserved columns");
+		assert(triple.text === "2, 5 and 6 are alone in columns 1, 4 and 6.");
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("recap finds intersecting clues but leaves a pair in the detailed report", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xf7c64a54);
