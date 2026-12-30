@@ -133,6 +133,15 @@ A single relationship explaining several consecutive discards earns
 more weight than one explaining a single move. Separate deductions of
 the same kind can both appear, but a synthesized relationship gets
 only one caption, even if it explains moves in different columns.
+
+Each selected missed opportunity reduces the score of further examples
+of the same kind by 15 points. For example, missed contradictions score
+95, 80, then 65, so the third falls below the cutoff. This does not
+reduce the score of a missed placement or a shortcut. If the same clue
+became impossible several times, show it only once, preferring the
+example followed by the most moves in Suppose. The detailed report
+keeps the original scores and all examples.
+
 Observations from abandoned branches or rewound moves fill any remaining
 spots after the surviving moves have been considered.
 

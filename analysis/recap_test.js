@@ -847,6 +847,46 @@ Deno.test("recap gives a contradiction room for follow-up moves and links to its
 	}
 });
 
+Deno.test("repeated contradictions of one clue get a single caption for the longest follow-up", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.newGame(0xf7c64a54);
+	try {
+		for (const longer of [false, true]) {
+			puzzle.enterSuppose();
+			play(puzzle, "II@1 ÷!1 +!2 +!6 √!1 √!6 ⬠!1 ⬠!6 B!1");
+			if (longer)
+				play(puzzle, "B!2");
+			puzzle.backOutSuppose();
+		}
+		const report = recap(puzzle.moveHistorySnapshot());
+		const missed = m => m.kind === "early contradiction";
+		assert(report.candidates.filter(missed).length === 2);
+		const selected = moments(report, undefined, 6).filter(missed);
+		assert(selected.length === 1 && selected[0].text.includes("9 more moves"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("repeated advice loses priority without penalizing a different missed chance", function() {
+	const states = [{}, {}, {}, {}, {}, {}];
+	const candidates = [1, 2, 3].map(move => ({
+		move, score: 95, kind: "early contradiction",
+		facts: { conflict: { clue: {}, message: "Contradiction: test." }, extra: 10 },
+	}));
+	candidates.push({ move: 4, score: 83, kind: "shortcut",
+		facts: { available: [{ row: 0, symbol: 0 }], end: 4 } });
+	candidates.push({ move: 5, score: 74, kind: "essential clue" });
+
+	// The shortcut outranks the second contradiction (80). The third
+	// scores only 65, even with room to spare in the expanded list.
+	const selected = moments({ states, candidates }, undefined, 6);
+	assert(selected.map(m => m.start).join() === "1,2,4,5");
+	assert(selected.map(m => m.rank).join() === "1,3,2,4");
+	assert(candidates.every(c => c.kind !== "early contradiction" || c.score === 95));
+});
+
 Deno.test("a row contradiction highlights the original position and clears on exit", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

@@ -1403,7 +1403,10 @@ globalThis.LogosRecap = function(game) {
 		}
 		const order = new Map(history.events.map((event, i) => [event, i]));
 		const when = c => order.get((c.trial?.states || states)[c.move]) ?? -1;
-		candidates.sort((a, b) => b.score - a.score || when(a) - when(b));
+		// Of equally ranked missed contradictions, prefer the one that
+		// could have saved the most moves in Suppose.
+		const saved = c => c.kind === "early contradiction" ? c.facts.extra : 0;
+		candidates.sort((a, b) => b.score - a.score || saved(b) - saved(a) || when(a) - when(b));
 		// Rank against the replay before selected moments bring back
 		// any abandoned branches or rewound moves.
 		const retained = trials.length ? new Set(globalThis.LogosRecap.replayEvents(history.events)) : null;
@@ -1655,9 +1658,10 @@ globalThis.LogosRecap = function(game) {
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play.
 	function moments({ states: main, candidates, order, retained, number = i => i }, symbol = tile, limit = 3) {
+		const minimum = 70, repeatPenalty = 15;
 		const eligible = [], detours = [], clever = new Set();
 		for (const candidate of candidates) {
-			if (candidate.score < 70)
+			if (candidate.score < minimum)
 				break;
 			const { trial } = candidate;
 			const states = trial?.states || main;
@@ -1697,34 +1701,53 @@ globalThis.LogosRecap = function(game) {
 				moment.entry = states[event.move];
 			const abandoned = trial && retained && moves.some(step => !retained.has(step));
 			const group = abandoned ? detours : eligible;
-			group.push({ ...moment, kind: event.kind, first, last });
+			group.push({ ...moment, kind: event.kind, first, last, score: candidate.score });
 		}
 
 		const choices = [];
 		const isCascade = m => m.kind === "cascade" || m.kind === "opening" || m.opening?.finish;
-		for (const moment of eligible.concat(detours)) {
+		function selectable(moment) {
 			// Synthesis normalizes symmetric relations. The same
 			// relationship can explain different tiles and columns.
 			const result = moment.combined?.result;
 			if (result && choices.some(c => c.combined?.result?.kind === result.kind &&
 			    c.combined.result.vars.every((v, i) => v === result.vars[i])))
-				continue;
+				return false;
 			// An available finish and an actual run can describe the
 			// same stretch even when their starting moves differ.
 			if (isCascade(moment) && choices.some(isCascade))
-				continue;
+				return false;
+			// Repeatedly overlooking the same impossible clue is one lesson.
+			if (moment.kind === "early contradiction" && moment.explain.clue &&
+			    choices.some(c => c.kind === moment.kind && c.explain.clue === moment.explain.clue))
+				return false;
 			// A shorter route can subsume an interesting deduction.
 			// Prefer explaining the deduction even if the shortcut scored higher.
 			if (moment.kind === "shortcut" && moment.moves.some(step => clever.has(step)))
-				continue;
-			if (choices.some(c => c.first <= moment.last && moment.first <= c.last))
-				continue;
-			// Keep the rank so the compact list can pick the best three
-			// even after sorting the full list into move order.
-			moment.rank = choices.length + 1;
-			choices.push(moment);
-			if (choices.length === limit)
-				break;
+				return false;
+			return !choices.some(c => c.first <= moment.last && moment.first <= c.last);
+		}
+
+		// Discount advice only after we've actually chosen an example.
+		// Keep the original ranking on ties and prefer the surviving play.
+		for (const group of [eligible, detours]) {
+			while (choices.length < limit) {
+				let best, high = 0;
+				for (const moment of group) {
+					let score = moment.score;
+					if (moment.category === "Missed opportunity")
+						score -= repeatPenalty * choices.filter(c => c.kind === moment.kind).length;
+					if (score >= minimum && score > high && selectable(moment)) {
+						best = moment;
+						high = score;
+					}
+				}
+				if (!best)
+					break;
+				// The compact list uses the best three in move order.
+				best.rank = choices.length + 1;
+				choices.push(best);
+			}
 		}
 		return choices.sort((a, b) => a.first - b.first);
 	}
