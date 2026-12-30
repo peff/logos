@@ -3982,6 +3982,8 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 }
 .summary-rows {
 	display: grid;
+	grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content);
+	column-gap: 1.25em;
 	grid-template-rows: repeat(3, minmax(0, 1fr));
 	min-height: 0;
 	border-top: 1px solid #b7aa94;
@@ -3991,8 +3993,8 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 #recap-summary .summary-row {
 	display: grid;
 	align-items: center;
-	grid-template-columns: 38% 1fr;
-	column-gap: 0.32rem;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	text-align: left;
 	white-space: nowrap;
 }
@@ -4037,7 +4039,6 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 @media (orientation: portrait) {
 	#recap-summary .summary-heading { font-size: max(1rem, 14px); }
 	.summary-rows { font-size: max(0.84rem, 12px); }
-	#recap-summary .summary-row { grid-template-columns: 41% 1fr; }
 }
 /* Leave room for the move heading without shifting tools between views. */
 @media (orientation: portrait) and ((max-width: 420px) or (max-height: 800px)) {
@@ -4056,7 +4057,7 @@ body.proof-active :is(#hclues, #vclues) .clue.proof-current {
 @media (orientation: portrait) and ((max-width: 360px) or (max-height: 690px)) {
 	#controls:has(#moves-button:not([hidden])) #game-tools > :disabled:not(#highlights-button, #explain-button) { display: none; }
 	#controls:has(#moves-button:not([hidden])) { --tools-width: calc(3 * var(--tool-width)); }
-	#recap-summary .summary-row { grid-template-columns: 40% 1fr; column-gap: 0.2rem; }
+	.summary-rows { column-gap: 0.85em; }
 }
 
 .recap-moments button {
