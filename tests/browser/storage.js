@@ -348,6 +348,21 @@ var browserTestsDone = (async function() {
 			assert(await saveRunDifficulty(7, { version: 1, score: 20, level: "easy" }),
 			       "difficulty cache could not open the upgraded database");
 		});
+		await test("Chronicle loads compressed moves separately from scores", async function() {
+			assert(await loadRunMoves(7) === null, "old run unexpectedly has moves");
+			const initial = { seed: formatSeed(win.seed), generatorVersion: 1,
+				extreme: false, revealedClues: [], timerElapsed: 0,
+				domains: initialDomains(puzzleFromSeed(win.seed)), placements: Array(6).fill(0) };
+			const history = { initial, events: [{ type: "hint", stage: 1, timerElapsed: 1234 }] };
+			const before = await accessRunHistory(null, true);
+			await accessRunMoves(7, await encodeRunMoves(history));
+			const after = await accessRunHistory(null, true);
+			assert(JSON.stringify(before) === JSON.stringify(after), "move data changed scores");
+			const restored = await loadRunMoves(7);
+			assert(restored.initial.seed === initial.seed && restored.events[0].stage === 1 &&
+				restored.events[0].timerElapsed === 1234, "move data did not survive a fresh read");
+			assert(await loadRunMoves(8) === null, "moves leaked to a different run");
+		});
 		await test("a new database creates the index", async function() {
 			await new Promise((resolve, reject) => {
 				const request = factory.deleteDatabase(database);

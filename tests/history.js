@@ -1302,6 +1302,7 @@ Deno.test("daily browsing restores the original solo position and clock", async 
 				slot.displaySingle();
 				puzzle.rows[1].slots[0].possible[0] = false;
 				puzzle.clues[0].active = false;
+				const recording = puzzle.moveRecording;
 				const position = JSON.stringify(puzzle.positionSnapshot());
 				const clues = puzzle.clues.map(clue => clue.active);
 				const identity = puzzle.gameIdentity;
@@ -1314,6 +1315,7 @@ Deno.test("daily browsing restores the original solo position and clock", async 
 				assert(!puzzle.dailyReturn && puzzle.daily === "20261001" &&
 				       puzzle.gameIdentity !== identity && puzzle.pendingSeed === undefined && !puzzle.gameOver);
 				assert(JSON.stringify(puzzle.positionSnapshot()) === position, "position changed on return");
+				assert(puzzle.moveRecording === recording, "return lost the move history");
 				assert(JSON.stringify(puzzle.clues.map(clue => clue.active)) === JSON.stringify(clues));
 				assert(puzzle.timerElapsed === 42000 && puzzle.nextMilestone === 2);
 				assert(puzzle.scoreEligible === !puzzle.practiceMode &&
@@ -1397,4 +1399,129 @@ Deno.test("failed and late daily lookups cannot replace a restored game", async 
 	} finally {
 		puzzle.stopTimer();
 	}
+});
+
+function checkRecording(actual, expected) {
+	// Wall time (including pauses) belongs only to the diagnostic export.
+	assert(JSON.stringify(actual.initial) === JSON.stringify(expected.initial));
+	assert(JSON.stringify(actual.final) === JSON.stringify(expected.final));
+	assert(actual.events.length === expected.events.length);
+	for (const [i, event] of expected.events.entries()) {
+		for (const key of Object.keys(event))
+			if (key !== "elapsed")
+				assert(JSON.stringify(actual.events[i][key]) === JSON.stringify(event[key]),
+					"event " + i + " (" + event.type + ") changed " + key);
+	}
+}
+
+Deno.test("Chronicle keeps separate recordings for a loss and its immediate continuation", async function() {
+	await withRunHistory(async runs => {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		const saves = [];
+		const finish = puzzle.finishRun;
+		puzzle.finishRun = outcome => saves.push(finish.call(puzzle, outcome));
+		puzzle.newGame(0);
+		try {
+			puzzle.continueAfterLoss = true;
+			puzzle.stopTimer();
+			puzzle.timerElapsed = 1234;
+			const slot = puzzle.rows[0].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "remove");
+			const lost = puzzle.moveHistorySnapshot();
+			assert(lost.events.length === 1 && lost.events[0].timerElapsed === 1234);
+			for (const row of puzzle.rows)
+				for (const slot of row.slots)
+					if (!slot.single)
+						puzzle.requestTileAction(slot, slot.value, "place");
+			const won = puzzle.moveHistorySnapshot();
+			puzzle.newGame(123);
+			await Promise.all(saves);
+			assert(runs.length === 2 && runs[0].outcome === "lost" && runs[1].outcome === "won");
+			checkRecording(await Logos.loadRunMoves(runs[0].id), lost);
+			checkRecording(await Logos.loadRunMoves(runs[1].id), won);
+			assert(await Logos.loadRunMoves(999) === null);
+		} finally {
+			puzzle.stopTimer();
+			puzzle.say("");
+		}
+	});
+});
+
+Deno.test("compact moves reconstruct nested Apply, rewind and rejection", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(0);
+	try {
+		const place = row => {
+			const slot = puzzle.rows[row].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "place");
+		};
+		puzzle.enterSuppose();
+		place(4);
+		puzzle.enterSuppose();
+		place(1);
+		await puzzle.acceptSuppose();
+		puzzle.moveSuppose(-1);
+		puzzle.moveSuppose(1);
+		puzzle.enterSuppose();
+		const slot = puzzle.rows[0].slots[0];
+		puzzle.requestTileAction(slot, slot.value, "remove");
+		puzzle.rejectSuppose();
+		puzzle.moveSuppose(-2);
+		await puzzle.acceptSuppose();
+		const history = puzzle.moveHistorySnapshot();
+		assert(history.events.some(e => e.replay));
+		assert(history.events.some(e => e.type === "suppose-reject"));
+		const data = await Logos.encodeRunMoves(history);
+		const stored = await new Response(new Blob([data]).stream()
+			.pipeThrough(new DecompressionStream("gzip"))).json();
+		assert(stored.version === 1 && stored.moves.every(m =>
+			!("domains" in m) && !("placements" in m) && !("elapsed" in m) && !("depth" in m)));
+		checkRecording(await Logos.decodeRunMoves(data), history);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("Chronicle applies a revealed given after recording the reveal", async function() {
+	const puzzle = makePuzzle(6, false, Logos.defaultSymbols);
+	puzzle.newGame(3, false, false, true);
+	try {
+		const index = puzzle.originalClues.findIndex(c => c.applyInitialState && !puzzle.clues.includes(c));
+		assert(puzzle.revealExtremeClue(index));
+		const history = puzzle.moveHistorySnapshot();
+		assert(history.events[0].type === "reveal-clue");
+		assert(String(history.events[0].domains) !== String(history.final.domains));
+		checkRecording(await Logos.decodeRunMoves(await Logos.encodeRunMoves(history)), history);
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
+Deno.test("a failed move archive leaves the Chronicle result intact", async function() {
+	await withRunHistory(async runs => {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		const warn = console.warn;
+		let saving, attempted;
+		puzzle.newGame(0);
+		try {
+			console.warn = () => {};
+			Logos.setMoveStorage(id => {
+				attempted = id;
+				throw new Error("full storage");
+			});
+			puzzle.continueAfterLoss = false;
+			puzzle.finishRun = outcome => saving = puzzle.recordOutcome(outcome);
+			const slot = puzzle.rows[0].slots[0];
+			puzzle.requestTileAction(slot, slot.value, "remove");
+			assert(await saving);
+			assert(runs.length === 1 && runs[0].outcome === "lost" && attempted === runs[0].id);
+			assert(!puzzle.historyError);
+		} finally {
+			console.warn = warn;
+			puzzle.stopTimer();
+			puzzle.say("");
+		}
+	});
 });

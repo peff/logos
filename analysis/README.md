@@ -26,6 +26,28 @@ placement or discard. Use **Explain mistake** to see the proof and
 the footprints to resume the recap. With **Continue after loss**
 enabled, the recap waits until you finish the puzzle in Zen mode.
 
+### Chronicle recordings
+
+New solo results also save their moves locally, even with post-game
+recaps turned off. The Chronicle has no viewer for these recordings yet.
+To inspect one in the browser console, use `await loadRunMoves(id)` with
+the run's numeric database key. It returns a reconstructed history, or
+`null` if no recording exists. To find the keys, use
+`(await accessRunHistory(null, true)).runs`.
+
+The `moves` object store in the `logos` IndexedDB database uses the same
+keys as `runs`. Each value is gzip-compressed JSON with a format version,
+an initial position and a list of actions. The `dt` field counts milliseconds
+since the last numeric game clock reading. A null value means Zen mode.
+Diagnostic exports also include wall time and every intermediate board.
+The archive omits wall time and reconstructs boards on demand.
+
+Saving a recording uses a separate transaction after the score commits.
+A loss and a subsequent Zen completion each get their own recording.
+Recordings stay out of scoreboard uploads and ordinary Chronicle queries.
+
+### Loading diagnostic exports
+
 In a solo game, **Load move history** in Puzzle analysis opens a completed
 JSON export in the current tab. It replaces the current puzzle without
 recording a result. With recaps enabled, loading a game opens its

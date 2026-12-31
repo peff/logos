@@ -1289,6 +1289,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			seed: this.seed,
 			symbols: this.symbols,
 			session: {
+				moveRecording: this.moveRecording,
+				moveRecordingStarted: this.moveRecordingStarted,
 				daily: this.daily,
 				practiceMode: this.practiceMode,
 				continuedFromLoss: this.continuedFromLoss,
@@ -1329,7 +1331,6 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				checkClueDisplay(this.clues[index]);
 		}
 		this.restorePlayDisplay();
-		this.startMoveRecording();
 		this.pendingSeed = undefined;
 		this.paused = this.manualPaused || this.pageHidden;
 		this.resumeAfterPageHidden = this.pageHidden && !this.manualPaused && !this.practiceMode;
@@ -1895,11 +1896,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		};
 	}
 
-	/* A local diagnostic transcript, separate from scores and saved positions.
-	 * Keep snapshots so automatic consequences need not be reconstructed. */
+	/* Keep full snapshots for live recaps and diagnostic exports. Only
+	 * compact the transcript when saving it to the Chronicle. */
 	this.startMoveRecording = function() {
 		const initial = this.positionSnapshot();
-		// A recording can start partway through a restored puzzle.
 		this.moveRecordingStarted = Date.now();
 		initial.timerElapsed = this.recordedTime(this.moveRecordingStarted);
 		this.moveRecording = { version: 1, initial, events: [] };
@@ -4466,10 +4466,25 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			return false;
 		var gameIdentity = this.gameIdentity;
 		var run = sharedRun || this.runRecord(outcome);
+		// The triggering move is appended when applyTileAction returns
+		// from checkWin or lose. Keep its index and the recording itself:
+		// a continuation or a new game may start before the score commits.
+		const recording = !sharedRun && !this.actionController && this.moveRecording;
+		const end = recording && recording.events.length + 1;
 		var saving = this.loadHistory(run,
 			outcome == "won" && run.difficulty ? run.difficulty.level : "all", !!run.multiplayer);
 		var request = this.pantheonRequest;
 		var saved = await saving;
+		if (saved && recording && run.id !== undefined && recording.events.length &&
+		    typeof CompressionStream !== "undefined") {
+			try {
+				const data = await encodeRunMoves({ initial: recording.initial,
+					events: recording.events.slice(0, end) });
+				await accessRunMoves(run.id, data);
+			} catch (e) {
+				console.warn("Could not save Chronicle moves", e);
+			}
+		}
 		var dailyResult;
 		if (run.daily) {
 			if (saved) {
@@ -6100,13 +6115,150 @@ function formatOlympiad(timestamp) {
 	return "Olympiad " + olympiad + "." + year;
 }
 
+/* Chronicle recordings are versioned independently of diagnostic exports.
+ * Store only the initial board and the actions needed to rebuild it. The
+ * game clock can stop, or switch to infinity (null) and back. */
+async function encodeRunMoves({ initial, events }) {
+	let time = initial.timerElapsed ?? 0;
+	const moves = events.map(({ domains, placements, depth, playerAction, position,
+		replay, elapsed, timerElapsed = elapsed, ...move }) => {
+		if (replay)
+			move.replay = true;
+		if (move.type === "suppose-rewind")
+			move.position = position;
+		move.dt = timerElapsed === null ? null : timerElapsed - time;
+		if (timerElapsed !== null)
+			time = timerElapsed;
+		return move;
+	});
+	const json = JSON.stringify({ version: 1, initial, moves });
+	const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+	return new Response(stream).arrayBuffer();
+}
+
+async function decodeRunMoves(data) {
+	const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
+	const { version, initial, moves } = await new Response(stream).json();
+	const seed = parseSeed(initial.seed);
+	if (version !== 1 || initial.generatorVersion !== puzzleGeneratorVersion || seed === null)
+		throw new Error("Unsupported Chronicle recording");
+	const puzzle = puzzleFromSeed(seed);
+	const revealedClues = initial.revealedClues.slice();
+	let time = initial.timerElapsed ?? 0;
+	let main = initial.domains;
+	const branches = [];
+	const placements = domains => domains.map(row => row.reduce((mask, bits, symbol) =>
+		bits && !(bits & (bits - 1)) ? mask | (1 << symbol) : mask, 0));
+
+	// Share unchanged boards across steps. Only the affected row can
+	// change, including any automatic placements triggered by the move.
+	function apply(before, row, column, symbol, discard) {
+		const after = before.slice();
+		after[row] = before[row].slice();
+		applyMove(after, puzzle.rows[row].slots[column], symbol, discard, puzzle.rows);
+		propagatePencilRow(after[row]);
+		return after;
+	}
+
+	const events = moves.map(({ dt, ...event }) => {
+		const branch = branches.at(-1);
+		event.depth = branches.length;
+		event.timerElapsed = dt === null ? null : (time += dt);
+		const { row, column, symbol } = event;
+		if (event.type === "move") {
+			event.playerAction = true;
+			event.replay = !!event.replay;
+			const discard = event.action === "remove";
+			// Failed attempts leave the main board alone.
+			if ((puzzle.rows[row].slots[column].value === symbol) !== discard)
+				main = apply(main, row, column, symbol, discard);
+		} else if (event.type === "suppose-move") {
+			const next = apply(branch.steps[branch.position], row, column, symbol, event.discard);
+			branch.position++;
+			branch.steps.splice(branch.position, Infinity, next);
+		} else if (event.type === "suppose-rewind") {
+			branch.position = event.position;
+		}
+
+		// Enter, leave, and clue reveals are recorded before the change.
+		if (branch) {
+			event.position = branch.position;
+			event.domains = branch.steps[branch.position];
+		} else {
+			event.domains = main;
+			event.placements = placements(main);
+		}
+		switch (event.type) {
+		case "suppose-enter":
+			branches.push({ steps: [event.domains], position: 0 });
+			break;
+		case "suppose-keep": {
+			// Nested Apply splices the steps into the parent. On the
+			// main board Apply and Reject record ordinary moves.
+			const parent = branches.at(-2);
+			if (parent) {
+				parent.steps.length = parent.position + 1;
+				parent.steps.push(...branch.steps.slice(1, branch.position + 1));
+				parent.position += branch.position;
+			}
+			break;
+		}
+		case "suppose-leave":
+			branches.length = event.all ? 0 : branches.length - 1;
+			break;
+		case "reveal-clue": {
+			revealedClues.push(event.index);
+			const clue = puzzle.clues[event.index];
+			if (clue.applyInitialState)
+				main = apply(main, puzzle.rows.indexOf(clue.row), clue.row.slots.indexOf(clue.slot),
+					clue.slot.value, false);
+			break;
+		}
+		}
+		return event;
+	});
+	const final = { seed: initial.seed, extreme: initial.extreme, revealedClues,
+		generatorVersion: initial.generatorVersion, domains: main, placements: placements(main) };
+	return { version: 1, initial, events, final };
+}
+
+/* Move data is local to the Chronicle. Never read it during score queries
+ * or make a score depend on the success of a much larger write. */
+function accessRunMoves(id, data) {
+	return new Promise((resolve, reject) => {
+		const request = openRunDatabase();
+		request.onerror = () => reject(request.error);
+		request.onsuccess = () => {
+			const db = request.result;
+			try {
+				const tx = db.transaction("moves", data ? "readwrite" : "readonly");
+				const store = tx.objectStore("moves");
+				const op = data ? store.put(data, id) : store.get(id);
+				tx.oncomplete = () => resolve(op.result);
+				tx.onabort = () => reject(tx.error);
+			} catch (e) {
+				reject(e);
+			} finally {
+				db.close();
+			}
+		};
+	});
+}
+
+async function loadRunMoves(id) {
+	const data = await accessRunMoves(id);
+	return data ? decodeRunMoves(data) : null;
+}
+
 /* Numeric multiplayer flags are valid IndexedDB keys; booleans are not. */
 function openRunDatabase() {
-	var request = indexedDB.open("logos", 3);
+	var request = indexedDB.open("logos", 4);
 	request.onupgradeneeded = function(event) {
 		var store = event.oldVersion < 1 ?
 			request.result.createObjectStore("runs", { autoIncrement: true }) :
 			request.transaction.objectStore("runs");
+		if (event.oldVersion < 4)
+			request.result.createObjectStore("moves");
 		if (event.oldVersion < 3) {
 			if (store.indexNames.contains("outcomeElapsed"))
 				store.deleteIndex("outcomeElapsed");

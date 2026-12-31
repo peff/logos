@@ -139,6 +139,8 @@ const Logos = eval(source +
 	"renderProofMessage, symbolsForDate, seasonalMaskForDate, seasonalMasks, applySymbolMask, clueSlots, " +
 	"tileSets, symbolRows, defaultSymbolConfig, validateSymbolConfig, " +
 	"setHistoryStorage: storage => { accessRunHistory = storage; }, " +
+	"encodeRunMoves, decodeRunMoves, accessRunMoves, loadRunMoves, " +
+	"setMoveStorage: storage => { accessRunMoves = storage; }, " +
 	"setDebugDateActive: active => { debugDateActive = active; }, " +
 	"adjacent3DeductionMessage: adjacent3DeductionMessage, " +
 	"clueProofStep: clueProofStep, " +
@@ -304,6 +306,11 @@ async function withRunHistory(callback, initial) {
 	for (const run of runs)
 		run.id = nextId++;
 	let reads = 0;
+	const moves = new Map();
+	Logos.setMoveStorage(async (id, data) => {
+		if (data) moves.set(id, data);
+		return moves.get(id);
+	});
 	Logos.setHistoryStorage(async function(run, includeRuns, level = "all", multiplayer = false) {
 		reads++;
 		if (run) {
@@ -330,6 +337,7 @@ async function withRunHistory(callback, initial) {
 		await callback(runs, () => reads);
 	} finally {
 		Logos.setHistoryStorage(Logos.accessRunHistory);
+		Logos.setMoveStorage(Logos.accessRunMoves);
 	}
 }
 
