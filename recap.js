@@ -1797,7 +1797,7 @@ globalThis.LogosRecap = function(game) {
 		case "neighbor overlap": return sequence(facts.sequence) + " neighbors";
 		case "shortcut": return "Place " + m.available.map(tile).join(" and ") + " earlier";
 		case "missed center": return tile(facts.sequence[2]) + " in the middle";
-		case "intersection": return tile(facts.placement) + " fixed by two clues";
+		case "intersection": return tile(facts.placement) + " from two clues";
 		case "available earlier":
 			return (discard(m.earlierMove) ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
 		case "missed intersection": return "Place " + tile(facts.placement) + " earlier";
