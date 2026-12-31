@@ -182,6 +182,9 @@ play isn't supported yet.
   Only list column numbers when there are two alternatives. A discard
   can make the same placement by leaving one tile in a slot or one
   column for a tile.
+* If no pair suffices, check whether three clues together leave only
+  the position the player chose. This can earn a Clever move, but
+  overlooking a three-clue intersection never counts as a Missed chance.
 * Look for the first time two clues together would place a tile on the
   main board. If it stays unresolved for eight more moves, check how far
   placements alone would go with that tile in place. Report a missed

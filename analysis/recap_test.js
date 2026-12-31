@@ -600,6 +600,38 @@ Deno.test("recap explains the smaller choice before applying the other clue", fu
 	}
 });
 
+Deno.test("three clues can earn a clever placement but never a missed chance", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	const { summaryLabel } = globalThis.LogosRecap(Logos);
+	const tile = m => Logos.defaultSymbols[m.row][m.symbol];
+	try {
+		function analyze(moves) {
+			puzzle.newGame(0x5b0b74a2);
+			play(puzzle, "1!3 1!4 1!2 E!6 □!6 □!1 ⬠!1 ⬠!6 □!3 □!5 II@3");
+			play(puzzle, moves);
+			return recap(puzzle.moveHistorySnapshot());
+		}
+		const cross = moves => moments(analyze(moves)).find(m => m.kind === "intersection");
+		const three = cross("△@6");
+		assert(three.category === "Clever move" && three.explain.clues.length === 3);
+		assert(summaryLabel(three, tile) === "△ from three clues");
+		assert(three.text === "Only one position for △ fits all three clues.");
+		assert(three.reasons[0] === "Two clues put △ in column 3 or 6. " +
+			"Only one of those positions can be in the same column as A.");
+
+		// Once we rule out column 3, the two triples suffice.
+		const two = cross("△!3 △@6");
+		assert(two.explain.clues.length === 2 && summaryLabel(two, tile) === "△ from two clues");
+
+		// The recorded game leaves the triangle open for many moves.
+		const actual = analyze("E!4 E!2 E@5 □@4 ⚅!5 =!5 I@6 ◇!5 F!4 A!4 △!5 B!6");
+		assert(!actual.candidates.some(c => c.kind === "missed intersection"));
+	} finally {
+		puzzle.stopTimer();
+		puzzle.say("");
+	}
+});
+
 Deno.test("discarding the other candidate counts as placing the intersection", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	try {

@@ -435,10 +435,11 @@ globalThis.LogosRecap = function(game) {
 
 	// Each clue leaves a choice. Together they fix the tile. Use the
 	// masks from the clues themselves, before automatic row deductions.
-	function* intersections(puzzle, before, options) {
+	function* intersections(puzzle, before, options, placements) {
 		const groups = new Map();
 		for (const o of options) {
-			if (o.placement)
+			if (o.placement || (placements &&
+			    !placements.some(p => p.row === o.row && p.symbol === o.symbol)))
 				continue;
 			const key = o.row * 6 + o.symbol;
 			if (!groups.has(key))
@@ -454,15 +455,33 @@ globalThis.LogosRecap = function(game) {
 			const priority = cut => cut.relation?.fixed ? 0 : cut.relation ? 2 : 1;
 			ranked.sort((a, b) => columns(a.mask).length - columns(b.mask).length ||
 				priority(a) - priority(b));
-			for (const [i, a] of ranked.entries()) {
-				const b = ranked.slice(i + 1).find(o => Number.isInteger(Math.log2(a.mask & o.mask)));
-				if (!b)
-					continue;
-				const placement = { row: a.row, symbol: a.symbol, column: Math.log2(a.mask & b.mask) };
-				if (!options.some(o => holds(o.after, placement)))
-					yield { placement, clues: [a.clue, b.clue], masks: [a.mask, b.mask],
-						relations: [a.relation, b.relation] };
-				break;
+			const match = intersectingCuts(ranked, placements ? 3 : 2);
+			if (!match)
+				continue;
+			const { row, symbol } = ranked[0];
+			const masks = match.map(c => c.mask);
+			const placement = { row, symbol, column: Math.log2(masks.reduce((a, b) => a & b)) };
+			if (!options.some(o => holds(o.after, placement)))
+				yield { placement, clues: match.map(c => c.clue), masks, relations: match.map(c => c.relation) };
+		}
+	}
+
+	// Exhaust the pairs first. A third clue is interesting only when
+	// every pair leaves a choice, and only for a move the player made.
+	function intersectingCuts(cuts, limit) {
+		for (const [i, a] of cuts.entries()) {
+			const b = cuts.slice(i + 1).find(o => Number.isInteger(Math.log2(a.mask & o.mask)));
+			if (b)
+				return [a, b];
+		}
+		if (limit === 3) {
+			for (let i = 0; i < cuts.length - 2; i++) {
+				for (let j = i + 1; j < cuts.length - 1; j++) {
+					const pair = cuts[i].mask & cuts[j].mask;
+					const c = cuts.slice(j + 1).find(o => Number.isInteger(Math.log2(pair & o.mask)));
+					if (c)
+						return [cuts[i], cuts[j], c];
+				}
 			}
 		}
 	}
@@ -1145,7 +1164,7 @@ globalThis.LogosRecap = function(game) {
 					p.column === move.column || p.symbol === move.symbol) : [move];
 				let cases;
 				if (placements.length) {
-					for (const match of intersections(puzzle, before, options)) {
+					for (const match of intersections(puzzle, before, options, placements)) {
 						if (!placements.some(p => p.symbol === match.placement.symbol &&
 						    p.row === match.placement.row && p.column === match.placement.column))
 							continue;
@@ -1498,22 +1517,26 @@ globalThis.LogosRecap = function(game) {
 		case "missed intersection":
 		case "intersection": {
 			const name = symbol(facts.placement);
-			const choices = columns(facts.masks[0]);
-			const [a, b] = facts.relations;
+			const three = facts.clues.length === 3;
+			const choices = columns(three ? facts.masks[0] & facts.masks[1] : facts.masks[0]);
+			const a = facts.relations[0], b = facts.relations.at(-1);
 			const describe = r => r.phrase + " " + symbol(r.tile);
 			const missed = kind === "missed intersection";
 			const text = missed && facts.finish ?
 				name + " was already forced. Placements alone could finish the puzzle." :
-				"Only one position for " + name + " fits both clues.";
+				"Only one position for " + name + " fits " + (three ? "all three clues." : "both clues.");
 			let first;
-			if (a?.fixed || (a && choices.length > 2))
+			if (three) {
+				if (choices.length === 2)
+					first = "Two clues put " + name + " in column " + choices.join(" or ") + ".";
+			} else if (a?.fixed || (a && choices.length > 2))
 				first = name + " must be " + describe(a) + ".";
 			else if (choices.length === 2 && choices[0] === 3 && choices[1] === 4)
 				first = name + " must be in one of the two middle columns.";
 			else if (choices.length === 2)
 				first = "One clue puts " + name + " in column " + choices.join(" or ") + ".";
 			const second = b ? "Only one of those positions can be " + describe(b) + "." :
-				"Only one of those positions fits the other clue.";
+				"Only one of those positions fits the " + (three ? "third" : "other") + " clue.";
 			return { category: missed ? "Missed opportunity" : "Clever move",
 				start: move, end: move, explain: facts,
 				text, reasons: [first ? first + " " + second : text] };
@@ -1797,7 +1820,8 @@ globalThis.LogosRecap = function(game) {
 		case "neighbor overlap": return sequence(facts.sequence) + " neighbors";
 		case "shortcut": return "Place " + m.available.map(tile).join(" and ") + " earlier";
 		case "missed center": return tile(facts.sequence[2]) + " in the middle";
-		case "intersection": return tile(facts.placement) + " from two clues";
+		case "intersection": return tile(facts.placement) +
+			(facts.clues.length === 3 ? " from three clues" : " from two clues");
 		case "available earlier":
 			return (discard(m.earlierMove) ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
 		case "missed intersection": return "Place " + tile(facts.placement) + " earlier";
