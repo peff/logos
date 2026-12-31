@@ -701,6 +701,13 @@ Deno.test("recap skips either-way discards throughout a reserved pair run", func
 	}
 });
 
+Deno.test("compact recap labels distinguish discards from placements", function() {
+	const { summaryLabel } = globalThis.LogosRecap(Logos);
+	const label = action => summaryLabel({ moves: [{ action, column: 3 }] }, () => "−");
+	assert(label("remove") === "Discard − from column 4");
+	assert(label("place") === "− in column 4");
+});
+
 Deno.test("recap describes a reserved pair from either side of the split", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xdf47c2ac);
@@ -716,6 +723,12 @@ Deno.test("recap describes a reserved pair from either side of the split", funct
 		assert(pairs[0].move === 15 && pairs[0].facts.end === 20);
 		assert(pairs[0].detail === "2, 6 in 1, 6");
 		assert(pairs[1].detail === "1, 3 in 2, 5");
+		const { summaryLabel } = globalThis.LogosRecap(Logos);
+		const tile = m => Logos.defaultSymbols[m.row][m.symbol];
+		const labels = moments(report).filter(m => m.kind === "reserved columns")
+			.map(m => summaryLabel(m, tile));
+		assert(labels[0] === "2 and 6 alone");
+		assert(labels[1] === "1 and 3 in columns 2 and 5");
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");

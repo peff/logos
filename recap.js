@@ -1493,7 +1493,7 @@ globalThis.LogosRecap = function(game) {
 			const names = list(facts.tiles.map(symbol));
 			const relation = facts.alone ? " are alone in columns " : " need columns ";
 			return { category: "Clever move", start: move, end: facts.end,
-				explain: { clues: [] }, text: names + relation + list(columns(facts.mask)) + "." };
+				explain: { ...facts, clues: [] }, text: names + relation + list(columns(facts.mask)) + "." };
 		}
 		case "missed intersection":
 		case "intersection": {
@@ -1772,6 +1772,8 @@ globalThis.LogosRecap = function(game) {
 				({ row: slot.row.puzzle.rows.indexOf(slot.row), symbol: slot.value }));
 			return sequence(tiles) + " conflict";
 		}
+		case "reserved columns": return list(facts.tiles.map(tile)) +
+			(facts.alone ? " alone" : " in columns " + list(columns(facts.mask)));
 		case "essential clue": return "One essential clue";
 		case "one-clue bottleneck": return "Only one usable clue";
 		case "narrow opening": return "First placement after " + (m.start - 1) + " discards";
@@ -1807,6 +1809,8 @@ globalThis.LogosRecap = function(game) {
 		case "either way": return facts.forced ? "Rule out " + tile(first) + " either way" :
 			tile(facts.placement) + " either way";
 		}
+		if (discard(first))
+			return "Discard " + tile(first) + " from column " + (first.column + 1);
 		return tile(first) + " in column " + (first.column + 1);
 	}
 	return { recap, moments, label, summaryLabel };
