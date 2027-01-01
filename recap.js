@@ -243,7 +243,7 @@ globalThis.LogosRecap = function(game) {
 	// Search a few placements ahead. A step that eliminates none of the
 	// recorded possibilities may set up the next one. Bound the search
 	// and only report a path if it accounts for every discard.
-	function shortcut(clues, domains, discards) {
+	function shortcut(clues, domains, discards, allow) {
 		const queue = [{ domains, route: [] }], seen = new Set();
 		for (let i = 0; i < queue.length && i < 128; i++) {
 			const current = queue[i];
@@ -251,7 +251,10 @@ globalThis.LogosRecap = function(game) {
 			const coverage = option => discards.filter(m => holds(option.after, m)).length;
 			const options = [...observations(clues, current.domains, { placementsOnly: true })];
 			options.sort((a, b) => coverage(b) - coverage(a));
-			for (const { row, symbol, clue, after } of options) {
+			for (const option of options) {
+				if (allow && !allow(option, current.route.length))
+					continue;
+				const { row, symbol, clue, after } = option;
 				const key = after.flat().join();
 				if (seen.has(key))
 					continue;
@@ -265,6 +268,10 @@ globalThis.LogosRecap = function(game) {
 			}
 		}
 	}
+
+	const shortcutScore = (count, route) => Math.min(99, 75 + 2 * (count - route.length));
+	const shortcutText = (available, symbol, count) => available.map(symbol).join(" and ") +
+		" could already be placed before these " + count + " discards.";
 
 	// Only suggest placements available before the first discard. Prefer
 	// one that immediately fixes the discarded tile via a second clue.
@@ -1439,7 +1446,7 @@ globalThis.LogosRecap = function(game) {
 				if (route) {
 					const placements = shortcutPlacements(clues, positions[start - 1].options,
 						route, states[start]);
-					const score = Math.min(99, 75 + 2 * (end - start + 1 - route.length));
+					const score = shortcutScore(end - start + 1, route);
 					add(score, start, "shortcut", "through #" + number(end) + " via " +
 						route.map(m => label(m) + " (" + describe(m.clue) + ")").join(", "),
 						{ end, ...placements });
@@ -1708,8 +1715,7 @@ globalThis.LogosRecap = function(game) {
 		case "shortcut": {
 			return { category: "Missed opportunity", beforeMove: true, start: move, end: facts.end,
 				available: facts.available, followup: facts.followup,
-				text: facts.available.map(symbol).join(" and ") + " could already be placed before these " +
-					(facts.end - move + 1) + " discards." };
+				text: shortcutText(facts.available, symbol, facts.end - move + 1) };
 		}
 		case "either way": {
 			const [a, b] = facts.symbols.map(s => symbol({ row: facts.row, symbol: s }));
@@ -1776,7 +1782,7 @@ globalThis.LogosRecap = function(game) {
 
 	// Attach an indirect run to its opening, then let the highest-ranked
 	// observation describe each stretch of play.
-	function moments({ states: main, candidates, order, retained, number = i => i }, symbol = tile, limit = 3) {
+	function moments({ states: main, candidates, puzzle, order, retained, number = i => i }, symbol = tile, limit = 3) {
 		const minimum = 70, repeatPenalty = 15;
 		const eligible = [], detours = [], clever = new Set();
 		for (const candidate of candidates) {
@@ -1847,12 +1853,35 @@ globalThis.LogosRecap = function(game) {
 			return !choices.some(c => c.first <= moment.last && moment.first <= c.last);
 		}
 
+		// Dropping a repeated suggestion from the caption can give the
+		// other tile credit for a whole run of unrelated discards. Check
+		// that the remaining suggestion can still start a shortcut.
+		function distinctShortcut(moment) {
+			const same = (a, b) => a.row === b.row && a.symbol === b.symbol;
+			const repeated = m => choices.some(c => c.kind === "shortcut" &&
+				c.available.some(a => same(a, m)));
+			const available = moment.available.filter(m => !repeated(m));
+			if (available.length === moment.available.length)
+				return moment;
+			if (!available.length)
+				return;
+			// We offer at most two placements, so only one can remain.
+			const route = shortcut(puzzle.clues, moment.before.domains, moment.moves,
+				(m, depth) => depth ? !repeated(m) : same(available[0], m));
+			if (route)
+				return { ...moment, available, score: shortcutScore(moment.moves.length, route),
+					text: shortcutText(available, symbol, moment.moves.length) };
+		}
+
 		// Discount advice only after we've actually chosen an example.
 		// Keep the original ranking on ties and prefer the surviving play.
 		for (const group of [eligible, detours]) {
 			while (choices.length < limit) {
 				let best, high = 0;
-				for (const moment of group) {
+				for (const candidate of group) {
+					const moment = candidate.kind === "shortcut" ? distinctShortcut(candidate) : candidate;
+					if (!moment)
+						continue;
 					let score = moment.score;
 					if (moment.category === "Missed opportunity")
 						score -= repeatPenalty * choices.filter(c => c.kind === moment.kind).length;

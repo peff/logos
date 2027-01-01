@@ -315,8 +315,12 @@ play isn't supported yet.
   consecutive discards without any placements. A shortcut must account
   for every one of those discards in at least two fewer moves. The search
   follows direct placements from the same starting board, expanding at
-  most 128 positions per run. It may miss alternatives. A placement-only
-  finish on its own earns a cascade highlight only when it becomes
+  most 128 positions per search. It may miss alternatives. If a selected
+  shortcut already suggested a placement, omit it from other shortcuts.
+  Keep a remaining suggestion only if it can start a route that covers
+  the whole run without explicitly making the repeated placement.
+  The detailed report keeps both original routes.
+* A placement-only finish on its own earns a cascade highlight only when it becomes
   possible at or before the first placement. If no recorded run starts
   there and the player makes at least eight more discards, show a missed
   opportunity instead. Highlight the clue for the first placement on the

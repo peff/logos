@@ -1077,6 +1077,29 @@ Deno.test("repeated contradictions of one clue get a single caption for the long
 	}
 });
 
+Deno.test("a repeated shortcut cannot give IV credit for V's discards", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0x04fa4dfe);
+	try {
+		play(puzzle, `
+			+!3 +!2 +!1 ⚀!3 ⚀!1 ⚀!5 ⚀!6 E!1 A!1 V!1 D!1 A!3 A!6 A!4 V!5 I!5 IV!6
+			II!6 VI!6 IV!4 II!4 VI!4 C!4 F!4 C!6 F!6 E!3 D!3 6!5 4@2 2!4 3!4 1!4
+			5!5 1!6 2!6 3!6 6!3 5!3 6!1 5!1 IV!1 IV!5 V@4
+		`);
+		const report = recap(puzzle.moveHistorySnapshot());
+		const shortcuts = report.candidates.filter(c => c.kind === "shortcut");
+		assert(shortcuts.length === 2 && shortcuts[1].facts.available.length === 2);
+		const selected = moments(report, undefined, 6).filter(m => m.kind === "shortcut");
+		assert(selected.length === 1 && selected[0].start === 15);
+		// Without the first highlight, both placements are worth mentioning.
+		const [second] = moments({ ...report, candidates: shortcuts.slice(1) });
+		assert(second.text.startsWith("IV and V "));
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
 Deno.test("repeated advice loses priority without penalizing a different missed chance", function() {
 	const states = [{}, {}, {}, {}, {}, {}];
 	const candidates = [1, 2, 3].map(move => ({
