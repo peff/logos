@@ -572,6 +572,68 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	// A discard can enable a second clue to eliminate one of the last
+	// two candidates in a slot. Look for a route the player bypassed,
+	// even if they eventually filled the slot by solving the rest of its row.
+	function missedOpenings(puzzle, states, positions, add, evidence) {
+		const { clues } = puzzle;
+		// The first discard changes just one tile. Only clues mentioning
+		// that tile can offer a new deduction.
+		const links = puzzle.rows.map(row => row.slots.map(() => []));
+		for (const clue of clues)
+			for (const slot of game.clueSlots(clue))
+				links[puzzle.rows.indexOf(slot.row)][slot.value].push(clue);
+		const seen = new Set();
+		for (let i = 1; i + insightDelay < states.length; i++) {
+			const { options, placed } = positions[i];
+			const before = states[i].domains;
+			for (const first of options) {
+				const from = Math.log2(before[first.row][first.symbol] ^ first.mask);
+				if (!Number.isInteger(from) || game.difficultyPlacements(first.after) !== placed)
+					continue;
+				for (const second of observations(links[first.row][first.symbol], first.after)) {
+					const { row, symbol, mask } = second;
+					const bit = first.after[row][symbol] ^ mask;
+					const column = Math.log2(bit);
+					if (first.clue === second.clue || !Number.isInteger(column) ||
+					    options.some(o => !(o.after[row][symbol] & bit)))
+						continue;
+					const candidates = before[row].flatMap((bits, s) => bits & bit ? [s] : []);
+					if (candidates.length !== 2)
+						continue;
+					const placement = { row, column, symbol: candidates.find(s => s !== symbol) };
+					const key = label(placement);
+					if (seen.has(key) || !overlooked(states, positions, i, placement))
+						continue;
+					// Both discards should disappear as consequences of
+					// other moves, not as clicks on the suggested route.
+					const cuts = [
+						{ row: first.row, symbol: first.symbol, column: from, discard: true },
+						{ row, symbol, column, discard: true },
+					];
+					const end = states.findIndex(e => holds(e.domains, placement));
+					if (end < 0 || states.slice(i + 1, end + 1).some(e => cuts.some(c =>
+					    discard(e) && e.row === c.row && e.symbol === c.symbol && e.column === c.column)))
+						continue;
+
+					// Another route may already solve the whole puzzle.
+					// Look for a new immediate placement, not an increase
+					// in the eventual number of reachable tiles.
+					const next = observations(clues, second.after, { placementsOnly: true }).find(o =>
+						!options.some(p => p.after[o.row][o.symbol] === o.mask));
+					if (!next)
+						continue;
+					seen.add(key);
+					const sources = [first.clue, second.clue];
+					const followup = { row: next.row, symbol: next.symbol, column: Math.log2(next.mask) };
+					add(74, i, "missed opening", cuts.map(label).join(", ") + " force " + key +
+						" via " + evidence(sources) + ", unlocking " + label(followup),
+						{ placement, cuts, clues: sources });
+				}
+			}
+		}
+	}
+
 	// Three steps to neighbors alternate odd and even columns. The
 	// direction can change at each step, so this isn't a straight line.
 	function parity(puzzle, states, positions, add, evidence) {
@@ -1308,6 +1370,7 @@ globalThis.LogosRecap = function(game) {
 
 		const indirect = deductions(states, positions, add);
 		missedIntersections(puzzle, states, positions, add, evidence);
+		missedOpenings(puzzle, states, positions, add, evidence);
 		parity(puzzle, states, positions, add, evidence);
 		bottlenecks(clues, states, positions, boundaries, add, evidence, number);
 		const committed = new Set(states);
@@ -1513,6 +1576,13 @@ globalThis.LogosRecap = function(game) {
 			const relation = facts.alone ? " are alone in columns " : " need columns ";
 			return { category: "Clever move", start: move, end: facts.end,
 				explain: { ...facts, clues: [] }, text: names + relation + list(columns(facts.mask)) + "." };
+		}
+		case "missed opening": {
+			const [first, second] = facts.cuts;
+			const where = first.column === second.column ? "there too" : "in column " + (second.column + 1);
+			return { category: "Missed opportunity", start: move, end: move, explain: facts,
+				text: "Ruling out " + symbol(first) + " in column " + (first.column + 1) +
+					" rules out " + symbol(second) + " " + where + ", leaving only " + symbol(facts.placement) + "." };
 		}
 		case "missed intersection":
 		case "intersection": {
@@ -1824,6 +1894,7 @@ globalThis.LogosRecap = function(game) {
 			(facts.clues.length === 3 ? " from three clues" : " from two clues");
 		case "available earlier":
 			return (discard(m.earlierMove) ? "Discard " : "Place ") + tile(m.earlierMove) + " earlier";
+		case "missed opening":
 		case "missed intersection": return "Place " + tile(facts.placement) + " earlier";
 		case "parity":
 		case "missed parity": return tile(facts.sequence.at(-1)) +

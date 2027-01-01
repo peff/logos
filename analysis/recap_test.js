@@ -650,6 +650,30 @@ Deno.test("discarding the other candidate counts as placing the intersection", f
 	}
 });
 
+Deno.test("a bypassed pair of discards could have opened the shapes row", function() {
+	for (const finish of ["△@6", "◇!6", "+!6 △@6"]) {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		puzzle.finishRun = () => {};
+		puzzle.newGame(0xc849e2b3);
+		try {
+			play(puzzle, "○!5 ○!6 ▽!6 □!6 ⬠!6");
+			play(puzzle, "III!6 ⚂!6 ⚂!1 III!1 =!6 F!6 F!1 =!1");
+			play(puzzle, finish);
+			const report = recap(puzzle.moveHistorySnapshot());
+			const missed = moments(report).find(m => m.kind === "missed opening");
+			if (finish === "△@6") {
+				assert(missed.start === 5 && missed.explain.clues.length === 2);
+				assert(missed.text === "Ruling out + in column 6 rules out ◇ there too, leaving only △.");
+				assert(report.candidates.find(c => c.kind === "missed opening").detail.includes("unlocking □@5"));
+			} else {
+				assert(!missed);
+			}
+		} finally {
+			puzzle.stopTimer();
+		}
+	}
+});
+
 Deno.test("a missed intersection can unlock a cascade before the first placement", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};

@@ -211,6 +211,12 @@ play isn't supported yet.
   main board. If it stays unresolved for eight more moves, check how far
   placements alone would go with that tile in place. Report a missed
   opportunity if this adds at least two placements to the original reach.
+* A missed opening starts with a discard that enables a second clue to
+  rule out one of the last two candidates in a slot. The remaining tile
+  must unlock another immediate placement. Show the opening if the slot
+  stays unresolved for eight more moves and the player eventually fills
+  it without making either suggested discard. This can reveal another
+  way into a row even when a different route already solves the puzzle.
 * Three consecutive neighbor relationships from different clues alternate
   odd and even columns, even if the direction changes. Start with a fixed
   tile and look for a unique position for the last tile while both
