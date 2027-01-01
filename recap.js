@@ -1613,7 +1613,7 @@ globalThis.LogosRecap = function(game) {
 			const describe = r => r.phrase + " " + symbol(r.tile);
 			const missed = kind === "missed intersection";
 			const text = missed && facts.finish ?
-				name + " was already forced. Placements alone could finish the puzzle." :
+				"Two clues were enough to place " + name + ". Placements alone could finish the puzzle." :
 				"Only one position for " + name + " fits " + (three ? "all three clues." : "both clues.");
 			let first;
 			if (three) {

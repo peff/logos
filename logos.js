@@ -2268,8 +2268,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				note.clues = [first.clue, moment.followup.clue];
 			} else {
 				const placements = moment.available.map(location);
-				note.message = placements.join(" and ") +
-					(placements.length === 1 ? " was" : " were") + " already forced.";
+				note.message = placements.length === 1 ?
+					"One clue was enough to place " + placements[0] + "." :
+					"You could place " + placements.join(" and ") + " with one clue each.";
 				note.clues = moment.available.map(m => m.clue);
 			}
 		}

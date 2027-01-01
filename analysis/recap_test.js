@@ -1117,6 +1117,7 @@ Deno.test("a repeated shortcut cannot give IV credit for V's discards", function
 		const { initial, steps } = puzzle.recap;
 		const index = steps.findIndex(s => s.heading === "Move 15" && s.hint);
 		assert(index >= 0);
+		assert(Logos.proofMessageText(puzzle, steps[index].message) === "One clue was enough to place V in column 4.");
 		puzzle.openRecap(initial, steps, index + 1);
 		puzzle.showHintView();
 		const message = () => Logos.proofMessageText(puzzle, currentStep(puzzle).message);
@@ -1795,7 +1796,7 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 		for (let i = 82; i < 91; i++)
 			puzzle.moveProof(1);
 		assert(heading.textContent === "Missed chance");
-		assert(currentStep(puzzle).message.includes("already forced"));
+		assert(currentStep(puzzle).message.endsWith("with one clue each."));
 		const start = currentStep(puzzle);
 		puzzle.showHintView();
 		while (puzzle.proof.position < puzzle.proof.steps.length)
