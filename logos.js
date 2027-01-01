@@ -8242,7 +8242,12 @@ function* recapClueSteps(puzzle, step, domains) {
 	}
 	const cut = bits => ({ ...step, placement: false, removed: bits });
 	if (!middle) {
-		yield cut(removed);
+		// A fixed tile on an edge has only one neighbor. The ordinary
+		// placement explanation already says everything we need.
+		const other = clueSlots(clue).find(s => s.row !== puzzle.rows[row] || s.value !== symbol);
+		const bits = domains[puzzle.rows.indexOf(other.row)][other.value];
+		const fixedOnEdge = bits === 1 || bits === (1 << (domains.length - 1));
+		yield fixedOnEdge ? step : cut(removed);
 		return;
 	}
 	const edges = 1 | (1 << (domains.length - 1));

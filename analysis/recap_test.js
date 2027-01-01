@@ -1090,6 +1090,30 @@ Deno.test("repeated contradictions of one clue get a single caption for the long
 	}
 });
 
+Deno.test("recap places IV directly only when its neighbor is fixed on an edge", function() {
+	for (const [seed, moves, neighbor, direct] of [
+		[0x155231a3, "6@6", "6", true],
+		[0x04fa4dfe, "F!2 F!4 F!5 F!6 IV!3 IV!4 IV!6", "F", false],
+	]) {
+		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+		puzzle.newGame(seed);
+		try {
+			play(puzzle, moves);
+			const clue = puzzle.clues.find(c => {
+				const tiles = Logos.clueSlots(c).map(s => s.symbols[s.value]);
+				return tiles.length === 2 && tiles.includes("IV") && tiles.includes(neighbor);
+			});
+			const note = { ...puzzle.positionSnapshot(), hint: { deductions: [{ row: 2, symbol: 3, clue }] } };
+			puzzle.proof = { steps: [note], position: 1 };
+			puzzle.explainRecapPlacement(note);
+			const reasons = puzzle.proof.steps.slice(1).map(s => s.deduction);
+			assert(reasons.join() === (direct ? "adjacent2.placement" : "adjacent2.not-adjacent,row.only-position"));
+		} finally {
+			puzzle.stopTimer();
+		}
+	}
+});
+
 Deno.test("a repeated shortcut cannot give IV credit for V's discards", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
