@@ -641,6 +641,8 @@ globalThis.LogosRecap = function(game) {
 		}
 	}
 
+	const odd = 0b010101, even = 0b101010;
+
 	// Three steps to neighbors alternate odd and even columns. The
 	// direction can change at each step, so this isn't a straight line.
 	function parity(puzzle, states, positions, add, evidence) {
@@ -660,7 +662,6 @@ globalThis.LogosRecap = function(game) {
 			}
 		}
 		const ref = slot => ({ row: puzzle.rows.indexOf(slot.row), symbol: slot.value });
-		const odd = 0b010101, even = 0b101010;
 		function visit(path, clues) {
 			if (clues.length < 3) {
 				for (const { to, clue } of edges.get(path.at(-1)))
@@ -1546,11 +1547,24 @@ globalThis.LogosRecap = function(game) {
 		switch (kind) {
 		case "parity":
 		case "missed parity": {
-			const [anchor, a, b, target] = facts.sequence.map(symbol);
+			const names = facts.sequence.map(symbol);
+			const [anchor, a, b, target] = names;
 			const parity = facts.column % 2 ? "even" : "odd";
 			const other = parity === "even" ? "odd" : "even";
+			const base = kind === "parity" ? states[move - 1] : states[move];
+			const { row, symbol: start } = facts.sequence[0];
+			const column = Math.log2(base.domains[row][start]) + 1;
+			const restrictions = facts.sequence.slice(1).map((tile, i) => {
+				const mask = (column + i) % 2 ? even : odd;
+				const from = i ? "an " + (mask === even ? "odd" : "even") + " column" : "column " + column;
+				return { ...tile, clue: facts.clues[i], mask,
+					message: names[i] + " is in " + from + ", so its neighbor " + names[i + 1] +
+						" must be in an " + (mask === even ? "even" : "odd") + " column." };
+			});
 			return { category: kind === "parity" ? "Clever move" : "Missed opportunity",
 				start: move, end: move, explain: facts,
+				hint: { base, restrictions,
+					placement: { ...facts.sequence[3], column: facts.column } },
 				text: "Only one " + parity + " column was left for " + target + ".",
 				reasons: [a + " is next to " + anchor + ", so it needs an " + parity +
 					" column. That puts " + b + " in an " + other + " column and " +

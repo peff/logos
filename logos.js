@@ -3327,7 +3327,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		};
 		const { deductions = [], target, discard, followup, restrictions, placement } = note.hint;
 		// Show just the candidates removed by each link in the argument.
-		// Both clues narrow the same tile, starting from the original board.
+		// For an intersection the clues narrow the same tile. A parity
+		// chain carries the restriction from one neighbor to the next.
 		if (restrictions) {
 			for (const { row, symbol, clue, mask, message } of restrictions)
 				append({ row, symbol, clue, clues: [clue], rule: "clue", placement: false,

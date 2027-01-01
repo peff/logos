@@ -1577,6 +1577,21 @@ Deno.test("missed joined triples point to the move that settles the center", fun
 	}
 });
 
+function checkParityHint(puzzle, masks) {
+	const origin = currentStep(puzzle);
+	puzzle.showHintView();
+	for (const [i, bits] of masks.entries()) {
+		const step = currentStep(puzzle);
+		assert(step.clues[0] === origin.clues[i] && step.clues[0].display.classList.contains("proof-current"));
+		assert(step.domains[step.row][step.symbol] === bits && !step.placement);
+		puzzle.moveProof(1);
+	}
+	assert(currentStep(puzzle).placement && currentStep(puzzle).domain === masks.at(-1));
+	assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+	puzzle.showHintView();
+	assert(currentStep(puzzle) === origin);
+}
+
 Deno.test("following an odd-even chain earns a clever move instead of a missed placement", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xd824ba62);
@@ -1586,6 +1601,14 @@ Deno.test("following an odd-even chain earns a clever move instead of a missed p
 		const [parity] = moments(report).filter(m => m.kind === "parity");
 		assert(parity.category === "Clever move" && parity.start === 16);
 		assert(!report.candidates.some(c => c.kind === "missed parity"));
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		openHighlights(puzzle);
+		const { initial, steps } = puzzle.recap;
+		puzzle.openRecap(initial, steps, steps.findIndex(s => s.heading === "Move 16" && s.hint) + 1);
+		checkParityHint(puzzle, [10, 20, 8]);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
@@ -1645,6 +1668,9 @@ Deno.test("a reversible triple needs room for another tile and covers a shared c
 			assert(Logos.proofMessageText(puzzle, step.message) === moment.reasons[0]);
 			puzzle.closeProof();
 		}
+		const { initial, steps } = puzzle.recap;
+		puzzle.openRecap(initial, steps, steps.findIndex(s => s.heading === "Move 51" && s.hint) + 1);
+		checkParityHint(puzzle, [21, 42, 1]);
 	} finally {
 		puzzle.stopTimer();
 		puzzle.say("");
