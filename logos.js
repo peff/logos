@@ -2142,7 +2142,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 				group = { section, heading };
 				groups.set(moment.category, group);
 			} else
-				group.heading.textContent = moment.category + "s";
+				group.heading.textContent = moment.category + (moment.category === "Alternative approach" ? "es" : "s");
 			const detail = document.createElement("button");
 			detail.type = "button";
 			detail.className = "detail";

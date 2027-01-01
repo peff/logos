@@ -1085,6 +1085,7 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 		assert(options.length && options.every(o => !o.placement));
 		const [alternative] = moments(report).filter(m => m.kind === "alternative");
 		assert(alternative.start === "48.1" && alternative.explain.clues.length === 3);
+		assert(alternative.category === "Alternative approach");
 		assert(alternative.text === "Placing A would have avoided Suppose.");
 		assert(alternative.reasons[0] === "A is left of B. Since F is next to B, A must also be left of F.");
 		assert(alternative.explain.placement.column === 2);
@@ -1099,10 +1100,13 @@ Deno.test("unrelated discards do not hide a two-way breakthrough", function() {
 				if (!slot.single)
 					puzzle.requestTileAction(slot, slot.value, "place");
 		const panel = openHighlights(puzzle);
+		const summaries = puzzle.recapSummary.querySelector(".summary-rows").children;
+		assert(Array.from(summaries).some(row => row.children[0].textContent === alternative.category));
+		assert(panel.querySelectorAll(".kind").some(h => h.textContent === alternative.category));
 		panel.querySelectorAll(".detail").find(b =>
 			b.textContent === alternative.text).onclick();
 		const heading = puzzle.proofControls.querySelector(".proof-position");
-		assert(heading.textContent === "Missed chance");
+		assert(heading.textContent === alternative.category);
 		const note = currentStep(puzzle);
 		assert(!note.event && note.clues.length === 3);
 		assert(Logos.proofMessageText(puzzle, note.message) === alternative.reasons[0]);

@@ -158,7 +158,8 @@ a seed and difficulty heading, followed by up to three short captions in
 move order. **Clever move** marks a deduction supported by the play,
 including moves inside Suppose. **Missed opportunity**
 marks an earlier placement, a shorter route or a contradiction followed
-by further exploration. **Bottleneck** marks a point where only one
+by further exploration. **Alternative approach** shows how combining
+clues could have avoided Suppose. **Bottleneck** marks a point where only one
 clue offers progress or the first placement. **Cascade** marks a long
 run of placements or a finish possible with placements alone.
 Multiple moments can share a label. Replay headings show the category even when stepping

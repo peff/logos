@@ -1618,7 +1618,7 @@ globalThis.LogosRecap = function(game) {
 				reason = a + " is left of " + b + ". Since " + f + " is next to " + b +
 					", " + a + " must also be left of " + f + ".";
 			}
-			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
+			return { category: "Alternative approach", beforeMove: true, start: move, end: move,
 				hint: facts.bridge && orderHint(facts, states[move - 1], symbol),
 				explain: facts, text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
 		}
@@ -1943,7 +1943,7 @@ globalThis.LogosRecap = function(game) {
 					if (!moment)
 						continue;
 					let score = moment.score;
-					if (moment.category === "Missed opportunity")
+					if (moment.category === "Missed opportunity" || moment.kind === "alternative")
 						score -= repeatPenalty * choices.filter(c => c.kind === moment.kind).length;
 					if (score >= minimum && score > high && selectable(moment)) {
 						best = moment;
