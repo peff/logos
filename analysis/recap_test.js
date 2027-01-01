@@ -650,6 +650,33 @@ Deno.test("discarding the other candidate counts as placing the intersection", f
 	}
 });
 
+Deno.test("a placement-only finish followed by many discards is a missed opportunity", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xc849e2b3);
+	try {
+		play(puzzle, `
+			III!6 ⚂!6 ⚂!1 III!1 =!6 F!6 F!1 =!1 2!1 2!6 ▽!6 ▽!1 □!6 □!1 C!6 C!1
+			√!1 √!6 II!6 II!1 II!2 II!5 ⚄!6 B!6 ⚄!1 B!1 ○!6 ○!1 ⚀!6 ⚃!1 D!6 E!1
+			2!5 ⚀!1 ⚀!2 ⚃!2 ⚃!3 C!5 √!5 =!3
+		`);
+		const opening = () => moments(recap(puzzle.moveHistorySnapshot())).find(m => m.kind === "opening");
+		play(puzzle, "▽!3 ○!5 ⚄!2 B!2 1!4 4!1 x!6");
+		assert(opening().category === "Cascade");
+		play(puzzle, "I!6");
+		const missed = opening();
+		assert(missed.start === 40 && missed.category === "Missed opportunity");
+		assert(missed.summary === "8 avoidable discards");
+		assert(missed.text === "Placing = in column 4 would have let you finish without another discard. " +
+			"You made 8 more.");
+		assert(missed.explain.clues.length === 1);
+		assert(Logos.difficultyOpportunities({ clues: missed.explain.clues }, missed.moves[0].domains)
+			.some(m => m.row === 5 && m.symbol === 4 && m.after === 8));
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
 Deno.test("a bypassed pair of discards could have opened the shapes row", function() {
 	for (const finish of ["△@6", "◇!6", "+!6 △@6"]) {
 		const puzzle = makePuzzle(6, true, Logos.defaultSymbols);

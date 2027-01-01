@@ -311,7 +311,11 @@ play isn't supported yet.
   follows direct placements from the same starting board, expanding at
   most 128 positions per run. It may miss alternatives. A placement-only
   finish on its own earns a cascade highlight only when it becomes
-  possible at or before the first placement.
+  possible at or before the first placement. If no recorded run starts
+  there and the player makes at least eight more discards, show a missed
+  opportunity instead. Highlight the clue for the first placement on the
+  solver’s route and count subsequent discards, including those that
+  place a tile.
 * Check each uninterrupted stretch of Suppose for the first impossible
   row or clue. Stop looking for clever deductions at that point. If at
   least eight more moves follow in that stretch, link to the contradiction

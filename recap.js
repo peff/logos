@@ -1330,6 +1330,16 @@ globalThis.LogosRecap = function(game) {
 					if (cascade?.start === start && (start === i || !boundaries.has(i))) {
 						facts.cascade = cascade;
 						score = Math.max(score, 75);
+					} else {
+						// follow() takes the first available placement in clue
+						// order. Show the move that starts that very route.
+						const first = positions[i].options.find(o => o.placement);
+						const discards = states.slice(i + 1).filter(m =>
+							discard(m) && !automatic.has(m) && !m.replay).length;
+						if (first && discards >= insightDelay) {
+							const { row, symbol, mask, clue } = first;
+							facts.missed = { row, symbol, column: Math.log2(mask), clue, discards };
+						}
 					}
 				}
 				add(score, i, "opening", "placement-only reach " + reach + " → " +
@@ -1748,6 +1758,13 @@ globalThis.LogosRecap = function(game) {
 			if (facts.reach !== domains.flat().length ||
 			    game.difficultyPlacements(states[move - 1].domains) !== initial)
 				return;
+			if (facts.missed) {
+				const { clue, column, discards } = facts.missed;
+				return { category: "Missed opportunity", start: move, end: move,
+					explain: { clues: [clue] }, summary: discards + " avoidable discards",
+					text: "Placing " + symbol(facts.missed) + " in column " + (column + 1) +
+						" would have let you finish without another discard. You made " + discards + " more." };
+			}
 			const text = game.difficultyPlacements(domains) === initial ?
 				"From here, placements alone could fill the entire board." :
 				"After the first placement, the rest of the board could be filled without another discard.";
