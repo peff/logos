@@ -21,6 +21,54 @@ function play(puzzle, moves) {
 	}
 }
 
+Deno.test("an either-way hint inside Suppose starts each case on the same board", function() {
+	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
+	puzzle.finishRun = () => {};
+	puzzle.newGame(0xa54643f4, false, false, true);
+	try {
+		play(puzzle, `
+			V!6 V!1 3!1 3!6 ⚀!6 IV!1 ○!1 ○!6 x!6 x!1 B!6 B!1 F!6 F!1
+			2!1 C!6 ◇!1 √!6 1!6 1!1 −!6 −!1
+		`);
+		puzzle.enterSuppose();
+		play(puzzle, `
+			÷@6 ○@5 ⚄@4 x@5 1@4 ⚃@3 V!4 V!5 F!5 III!2 III!3 B!4 B!5 3!5 II!5 II!6
+			△!6 □!6 4!6 □!2 5@3 V@2 B@2 √!1 +!2 =!2 −!3 √!3
+		`);
+		puzzle.backOutSuppose();
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		const history = JSON.stringify(puzzle.moveHistorySnapshot());
+		openHighlights(puzzle);
+		const { initial, steps } = puzzle.recap;
+		const index = steps.findIndex(s => s.heading === "Move 23.28");
+		assert(index >= 0);
+		puzzle.openRecap(initial, steps, index + 1);
+		const origin = currentStep(puzzle);
+		assert(puzzle.explainButton.title === "Explain discard");
+		puzzle.showHintView();
+		const step = () => currentStep(puzzle);
+		assert(step().domains[5][5] === 2);
+		puzzle.moveProof(1);
+		assert(step().chalkSelections.length === 1 && step().domains[5][1] === 2);
+		assert(step().domains[5][5] & 4);
+		puzzle.moveProof(1);
+		assert(step().domains[4][2] === 4 && step().clues[0] === origin.clues[0]);
+		puzzle.moveProof(1);
+		assert(step().domains[5][4] === 4 && step().clues[0] === origin.clues[1]);
+		puzzle.moveProof(1);
+		assert(!step().chalkBase && step().domains[5][5] === 10);
+		assert(step().domains[5][1] === 10 && step().domains[5][4] === 13);
+		assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+		puzzle.showMoves();
+		assert(step() === origin && JSON.stringify(puzzle.moveHistorySnapshot()) === history);
+	} finally {
+		puzzle.stopTimer();
+	}
+});
+
 Deno.test("recap finds a common consequence and a missed placement after backing out", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.finishRun = () => {};
@@ -90,6 +138,14 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		assert(heading.textContent === "Clever move · 24");
 		assert(currentStep(puzzle).clues.length === 1);
 		assert(Logos.proofMessageText(puzzle, currentStep(puzzle).message) === selected[1].text);
+		puzzle.showHintView();
+		const branch = puzzle.proof.steps.slice(puzzle.proof.position - 1);
+		assert(branch.length === 5 && branch[0].symbol === 0 && branch[2].symbol === 4);
+		assert(branch[1].domains[2][4] === 16 && branch[3].domains[2][4] === 16);
+		assert(!branch[4].chalkBase && branch[4].domains[2][4] === 16);
+		assert(branch[4].domains[5][0] === 63 && branch[4].domains[5][4] === 63);
+		puzzle.moveProof(-1);
+		assert(heading.textContent === "Clever move · 24");
 		puzzle.moveProof(-1);
 		assert(currentStep(puzzle).category !== "Clever move");
 		puzzle.closeProof();

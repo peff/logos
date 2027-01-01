@@ -2279,6 +2279,26 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		return note;
 	}
 
+	// Each hypothetical branch starts with a clean copy of the board.
+	this.recapChalkBranch = function(before, heading, propagate = false) {
+		const domains = copyDomains(before.domains);
+		const selections = [];
+		return (move, message, clue) => {
+			const { row, symbol, column } = move;
+			const prior = domains[row][symbol];
+			applyMove(domains, this.rows[row].slots[column], symbol, false, this.rows);
+			if (propagate && !clue)
+				propagatePencilRow(domains[row]);
+			selections.push({ row, symbol, column, explicit: !clue });
+			const step = { row, symbol, column, placement: true, message, clue,
+				heading, hypothetical: true, clock: before, clues: clue ? [clue] : [],
+				chalkBase: before.domains, chalkBasePlacements: before.placements,
+				chalkSelections: selections.slice(), domains: copyDomains(domains) };
+			step.message ??= proofDeductionMessage(this, step, prior, 1 << column, domains);
+			return step;
+		};
+	}
+
 	// Show a proof by contradiction in pencil, separate from the player's
 	// own Suppose history. The next step is the actual discard.
 	this.recapCollision = function(before, step, collision) {
@@ -2287,23 +2307,46 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const trial = { row, symbol, column };
 		const ref = m => proofSymbolReference(this, m.row, m.symbol);
 		const at = m => ref(m) + " in column " + (m.column + 1);
-		const domains = copyDomains(before.domains);
-		const selections = [];
-		const mark = (move, message, clue) => {
-			const { row, symbol, column } = move;
-			applyMove(domains, this.rows[row].slots[column], symbol, false, this.rows);
-			selections.push({ row, symbol, column, explicit: !clue });
-			return { row, symbol, column, placement: true, message,
-				heading: step.heading, hypothetical: true, clock: before, clues: clue ? [clue] : [],
-				chalkBase: before.domains, chalkBasePlacements: before.placements,
-				chalkSelections: selections.slice(), domains: copyDomains(domains) };
-		};
+		const mark = this.recapChalkBranch(before, step.heading);
 		return [
 			mark(trial, "Suppose we put " + at(trial) + "."),
 			mark(pivot, "That forces " + at(pivot) + ".", clues[0]),
 			mark({ ...other, column }, "Now " + ref(other) + " needs the same slot as " +
 				ref(trial) + " in column " + (column + 1) + ".", clues[1]),
 		];
+	}
+
+	this.recapEitherWay = function(before, note) {
+		const { row, column, symbols, clues, placement, pivot, forced } = note.hint.cases;
+		const ref = m => proofSymbolReference(this, m.row, m.symbol);
+		const result = placement || note.event;
+		const where = "column " + (result.column + 1);
+		const steps = [];
+		for (const [i, symbol] of symbols.entries()) {
+			// Match the detector. Only the placement case uses automatic
+			// row deductions after trying each of the two candidates.
+			const mark = this.recapChalkBranch(before, note.heading, !!placement);
+			const choice = { row, symbol, column };
+			const start = (i ? "Instead, suppose " : "Suppose ") + ref(choice) +
+				" is in column " + (column + 1) + ".";
+			if (!placement && !i) {
+				steps.push(mark(choice, start + " It cannot also be in " + where + "."));
+				continue;
+			}
+			steps.push(mark(choice, start));
+			const consequences = placement ? [placement] : pivot ? [pivot, forced] : [forced];
+			for (const [j, tile] of consequences.entries())
+				steps.push(mark({ ...tile, column: result.column }, null, clues[j]));
+		}
+		// Drop both assumptions. Only their common conclusion survives.
+		const bit = 1 << result.column;
+		steps.push(materializeHintStep(this, {
+			row: result.row, symbol: result.symbol, column: result.column, placement: !!placement,
+			removed: placement ? before.domains[result.row][result.symbol] & ~bit : bit,
+			clues: [], message: "Either way, " + ref(result) +
+				(placement ? " must be in " : " cannot be in ") + where + ".",
+		}, before.domains, before.placements));
+		return steps;
 	}
 
 	this.recapPlacements = function(domains) {
@@ -3321,10 +3364,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			board = { ...board, placements: this.recapPlacements(board.domains) };
 		const append = step => {
 			board = materializeHintStep(this, step, board.domains, board.placements);
-			board.clock = clock;
-			board.resume = resume;
 			path.push(board);
 		};
+		if (note.hint.cases)
+			path.push(...this.recapEitherWay(board, note));
 		const { deductions = [], target, discard, followup, restrictions, placement } = note.hint;
 		// Show just the candidates removed by each link in the argument.
 		// For an intersection the clues narrow the same tile. A parity
@@ -3376,8 +3419,11 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			drain(target.row);
 		if (path.length === position)
 			return;
-		for (let i = position; i < path.length; i++)
+		for (let i = position; i < path.length; i++) {
+			path[i].clock = clock;
+			path[i].resume = resume;
 			path[i].category = "Hint · " + (i - position + 1) + " of " + (path.length - position);
+		}
 		this.proof.steps = path;
 		this.proof.position++;
 	}

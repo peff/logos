@@ -1744,6 +1744,7 @@ globalThis.LogosRecap = function(game) {
 				text: shortcutText(facts.available, symbol, facts.end - move + 1) };
 		}
 		case "either way": {
+			const hint = { base: states[move - 1], cases: facts, discard: !!facts.forced };
 			const [a, b] = facts.symbols.map(s => symbol({ row: facts.row, symbol: s }));
 			if (facts.forced) {
 				const forced = (facts.pivot ? symbol(facts.pivot) + " and " : "") + symbol(facts.forced);
@@ -1751,13 +1752,13 @@ globalThis.LogosRecap = function(game) {
 					". If it's " + b + ", " + forced +
 					" must go in column " + (states[move].column + 1) + ", ruling out " + a + " either way.";
 				return { category: "Clever move", start: move, end: move, text,
-					explain: facts, reasons: [text] };
+					explain: facts, hint, reasons: [text] };
 			}
 			const { placement } = facts;
 			const text = "Whether " + a + " or " + b + " goes in column " + (facts.column + 1) +
 				", " + symbol(placement) + " must go in column " + (placement.column + 1) + ".";
 			return { category: "Clever move", start: move, end: move, text,
-				explain: facts,
+				explain: facts, hint,
 				reasons: discard(states[move]) ? undefined : [text] };
 		}
 		case "available earlier": {

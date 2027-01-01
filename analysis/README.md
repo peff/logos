@@ -26,8 +26,13 @@ discards or a shortcut to see why the suggested placements work. For
 a two-clue intersection or an odd-even chain, ∵ shows what each clue
 rules out, then places the tile. This works both for a missed chance
 and for a clever move, where the hint starts from the board before
-the move. When the recap says a move was available earlier, ∵ works at either end of
-the link and explains the move on the earlier board. Use the arrows to
+the move.
+
+For an “either way” move, ∵ shows each possibility in pencil on the
+same starting board. The last step clears the pencil marks and shows
+what follows in both cases. When the recap says a move was available
+earlier, ∵ works at either end of the link and explains the move on
+the earlier board. Use the arrows to
 step through the deductions. Press the footprints or ∵ to return to
 where you started, or step back from the first deduction.
 
