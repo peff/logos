@@ -22,8 +22,11 @@ first move. Select them again to start from move one. The left arrow
 from there shows the starting board.
 
 Press the hint button (∵) on a missed finish, a missed opening from two
-discards or a shortcut to see why the suggested placements work. When
-the recap says a move was available earlier, ∵ works at either end of
+discards or a shortcut to see why the suggested placements work. For
+a two-clue intersection, ∵ shows what each clue
+rules out, then places the tile. This works both for a missed chance
+and for a clever move, where the hint starts from the board before
+the move. When the recap says a move was available earlier, ∵ works at either end of
 the link and explains the move on the earlier board. Use the arrows to
 step through the deductions. Press the footprints or ∵ to return to
 where you started, or step back from the first deduction.

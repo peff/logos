@@ -2229,6 +2229,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (moment.category === "Clever move") {
 			// Each discard in a run can have its own explanation.
 			move.category = moment.category;
+			move.hint = moment.hint;
 			if (explanation) {
 				for (const [i, event] of moment.moves.entries()) {
 					const step = steps.find(s => s.event === event);
@@ -3314,15 +3315,25 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const { steps, position } = this.proof;
 		const resume = { steps, position };
 		const path = steps.slice(0, position);
-		let board = note.event || note;
+		let board = note.hint.base || note.event || note;
 		const clock = note.clock || board;
+		if (!board.placements)
+			board = { ...board, placements: this.recapPlacements(board.domains) };
 		const append = step => {
 			board = materializeHintStep(this, step, board.domains, board.placements);
 			board.clock = clock;
 			board.resume = resume;
 			path.push(board);
 		};
-		const { deductions, target, discard, followup } = note.hint;
+		const { deductions = [], target, discard, followup, restrictions, placement } = note.hint;
+		// Show just the candidates removed by each link in the argument.
+		// Both clues narrow the same tile, starting from the original board.
+		if (restrictions) {
+			for (const { row, symbol, clue, mask, message } of restrictions)
+				append({ row, symbol, clue, clues: [clue], rule: "clue", placement: false,
+					removed: board.domains[row][symbol] & ~mask, message });
+			append({ ...placement, rule: "only-position", placement: true, clues: [], removed: 0 });
+		}
 		const reached = () => target && (discard ?
 			!(board.domains[target.row][target.symbol] & (1 << target.column)) :
 			board.placements[target.row] & (1 << target.symbol));
@@ -8320,7 +8331,7 @@ function materializeHintStep(puzzle, step, base, basePlacements) {
 	step.domain = domains[step.row][step.symbol];
 	step.domains = domains;
 	step.placements = placements;
-	step.message = step.rule == "clue" ?
+	step.message ??= step.rule == "clue" ?
 		proofDeductionMessage(puzzle, step, before, step.domain, domains) :
 		forcedProofMessage(puzzle, step);
 	return step;

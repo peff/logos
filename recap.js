@@ -1629,6 +1629,16 @@ globalThis.LogosRecap = function(game) {
 				"Only one of those positions fits the " + (three ? "third" : "other") + " clue.";
 			return { category: missed ? "Missed opportunity" : "Clever move",
 				start: move, end: move, explain: facts,
+				hint: three ? undefined : {
+					base: missed ? states[move] : states[move - 1],
+					placement: facts.placement,
+					restrictions: facts.clues.map((clue, i) => ({
+						...facts.placement, clue, mask: facts.masks[i],
+						message: !i && a && choices.length === 2 ?
+							name + " must be " + describe(a) + ", leaving columns " + choices.join(" and ") + "." :
+							undefined,
+					})),
+				},
 				text, reasons: [first ? first + " " + second : text] };
 		}
 		case "narrow opening":

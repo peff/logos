@@ -599,6 +599,28 @@ Deno.test("an incorrect first discard leaves the board and move number unchanged
 	}
 });
 
+// The first two steps show each clue's eliminations. Only the
+// third step places the tile, even if the player placed it directly.
+function checkIntersectionHint(puzzle, row, symbol, choices, result) {
+	const origin = currentStep(puzzle);
+	const [first, second] = origin.clues;
+	assert(!puzzle.explainButton.disabled);
+	puzzle.showHintView();
+	assert(currentStep(puzzle).domains[row][symbol] === choices);
+	assert(first.display.classList.contains("proof-current"));
+	assert(!second.display.classList.contains("proof-current"));
+	puzzle.moveProof(1);
+	assert(currentStep(puzzle).domains[row][symbol] === result);
+	assert(!(currentStep(puzzle).placements[row] & (1 << symbol)));
+	assert(!first.display.classList.contains("proof-current"));
+	assert(second.display.classList.contains("proof-current"));
+	puzzle.moveProof(1);
+	assert(currentStep(puzzle).placements[row] & (1 << symbol));
+	assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+	puzzle.showMoves();
+	assert(currentStep(puzzle) === origin);
+}
+
 Deno.test("recap explains the smaller choice before applying the other clue", function() {
 	const puzzle = makePuzzle(6, true, Logos.defaultSymbols);
 	puzzle.newGame(0xc82bd9c9);
@@ -656,6 +678,16 @@ Deno.test("discarding the other candidate counts as placing the intersection", f
 			assert(cross.start === 7 && cross.text === "Only one position for 5 fits both clues.");
 			assert(cross.reasons[0].startsWith("5 must be two away from 2."));
 			assert(!report.candidates.some(c => c.kind === "missed intersection"));
+
+			for (const row of puzzle.rows)
+				for (const slot of row.slots)
+					if (!slot.single)
+						puzzle.requestTileAction(slot, slot.value, "place");
+			openHighlights(puzzle);
+			const { initial, steps } = puzzle.recap;
+			puzzle.openRecap(initial, steps, steps.findIndex(s => s.heading === "Move 7" && s.hint) + 1);
+			checkIntersectionHint(puzzle, 0, 4, 17, 16);
+			puzzle.closeProof();
 		}
 	} finally {
 		puzzle.stopTimer();
@@ -808,6 +840,10 @@ Deno.test("a missed intersection can unlock a cascade before the first placement
 		assert(list.querySelectorAll(".kind").map(h => h.textContent).join(",") ===
 			"Clever moves,Missed chance,Cascade");
 		assert(list.querySelectorAll(".detail").at(-1).textContent === combined.text);
+		rows[1].onclick();
+		assert(currentStep(puzzle).heading === "Move 59");
+		checkIntersectionHint(puzzle, 2, 4, 12, 4);
+		puzzle.closeProof();
 		// The third clever move comes after the missed chance in the history.
 		list.querySelectorAll(".detail")[2].onclick();
 		assert(currentStep(puzzle).heading === "Move 77");
