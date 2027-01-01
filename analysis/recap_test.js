@@ -672,6 +672,55 @@ Deno.test("a placement-only finish followed by many discards is a missed opportu
 		assert(missed.explain.clues.length === 1);
 		assert(Logos.difficultyOpportunities({ clues: missed.explain.clues }, missed.moves[0].domains)
 			.some(m => m.row === 5 && m.symbol === 4 && m.after === 8));
+
+		play(puzzle, "⚂!5 ⬠!6 −!6 =!5 II!4 √!3 x!4 +!4 −!4 ÷!4");
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		const recorded = JSON.stringify(puzzle.moveHistorySnapshot());
+		const list = openHighlights(puzzle);
+		list.querySelectorAll(".detail")[0].onclick();
+		const note = currentStep(puzzle);
+		const hint = puzzle.explainButton;
+		assert(!hint.disabled && hint.title === "Explain placement");
+		const time = puzzle.timerText.textContent;
+		puzzle.showHintView();
+		const message = () => Logos.proofMessageText(puzzle, currentStep(puzzle).message);
+		assert(message() === "= cannot be in the second column because neither ⚄ nor B can be in the first column.");
+		assert(currentStep(puzzle).clues[0] === note.clues[0]);
+		puzzle.moveProof(-1);
+		assert(currentStep(puzzle) === note && puzzle.proof.steps === puzzle.recap.steps);
+		puzzle.showHintView();
+		puzzle.moveProof(1);
+		assert(message() === "= cannot be in the fifth column because neither ⚄ nor B can be in the sixth column.");
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).domains[5][4] === 8 && currentStep(puzzle).placements[5] === 16);
+		assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+		assert(puzzle.timerText.textContent === time);
+		assert(hint.title === "Back to recap");
+		const moves = puzzle.movesButton;
+		assert(hint.attributes["aria-pressed"] === "true" && moves.attributes["aria-pressed"] === "false");
+		assert(moves.title === "Resume viewing moves");
+		puzzle.showMoves();
+		assert(currentStep(puzzle) === note && puzzle.proof.steps === puzzle.recap.steps);
+		assert(hint.attributes["aria-pressed"] === "false" && moves.attributes["aria-pressed"] === "true");
+		assert(moves.title === "Go to first move");
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).heading === "Move 41" && hint.disabled);
+		for (let i = 0; i < 10; i++)
+			puzzle.moveProof(1);
+		assert(currentStep(puzzle).heading === "Move 50" && !hint.disabled);
+		puzzle.showHintView();
+		assert(currentStep(puzzle).domains[5][0] === 31);
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).domains[4][3] === 31);
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).domains[4][0] === 32);
+		assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+		puzzle.showHintView();
+		assert(currentStep(puzzle).heading === "Move 50");
+		assert(JSON.stringify(puzzle.moveHistorySnapshot()) === recorded);
 	} finally {
 		puzzle.stopTimer();
 	}

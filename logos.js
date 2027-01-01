@@ -2198,9 +2198,12 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.showMoves = function() {
 		if (!this.recap)
 			return;
-		if (this.proof?.recap && this.proofControls.hidden) {
+		const resumeMoves = this.proof?.recap && this.proof.steps[this.proof.position - 1]?.resume;
+		if (this.proof?.recap && (this.proofControls.hidden || resumeMoves)) {
 			this.proofControls.hidden = false;
-			this.updateGameTools();
+			if (resumeMoves)
+				Object.assign(this.proof, resumeMoves);
+			this.showProofPosition();
 			this.movesButton.focus();
 			return;
 		}
@@ -2247,7 +2250,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			domains: board.domains, placements: board.placements,
 			clock: board.clock || board.event || initial,
 			clues: explanation?.clues || move.clues,
-			conflictRow: explanation?.conflictRow,
+			conflictRow: explanation?.conflictRow, hint: moment.hint,
 			message: moment.reasons?.[0] || moment.text,
 		};
 		if (moment.opening?.finish)
@@ -3196,7 +3199,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			return;
 		var proof = this.proof;
 		if (proof.recap && this.recap)
-			this.recap.bookmark = { steps: proof.steps, position: proof.position };
+			this.recap.bookmark = proof.steps[proof.position - 1]?.resume ||
+				{ steps: proof.steps, position: proof.position };
 		for (var i = 0; i < this.clues.length; i++)
 			if (this.clues[i].display)
 				this.clues[i].display.classList.remove("proof-current");
@@ -3301,6 +3305,48 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.say("");
 	}
 
+	// Work from the recorded board and stop at the specific placement
+	// named in the note. Keep this detour out of the recorded moves.
+	this.explainRecapPlacement = function(note) {
+		const { steps, position } = this.proof;
+		const resume = { steps, position };
+		const path = steps.slice(0, position);
+		const append = step => {
+			const board = path.at(-1);
+			const hint = materializeHintStep(this, step, board.domains, board.placements);
+			hint.clock = note.clock;
+			hint.resume = resume;
+			path.push(hint);
+		};
+		const deduction = (clue, tile) => clueProofSteps(this, clue, path.at(-1).domains)
+			.find(s => s.row === tile.row && s.symbol === tile.symbol);
+		const { placement, cuts } = note.hint;
+		const { row, symbol, column } = placement;
+		if (cuts) {
+			for (const [i, cut] of cuts.entries())
+				append(deduction(note.clues[i], cut));
+			append({ row, symbol, column, placement: true, rule: "only-candidate",
+				clues: [], removed: path.at(-1).domains[row][symbol] & ~(1 << column) });
+		} else {
+			const [clue] = note.clues;
+			const step = deduction(clue, placement);
+			// For a triple's center, explain which neighbor is missing
+			// at each alternative instead of just saying the ends must fit.
+			if (clue.mRow === this.rows[row] && clue.mRow.slots[clue.mCol].value === symbol) {
+				for (let bits = step.removed; bits; bits &= bits - 1)
+					append({ ...step, placement: false, removed: bits & -bits });
+			} else
+				append(step);
+			if (!(path.at(-1).placements[row] & (1 << symbol)))
+				append({ row, symbol, column, placement: true, rule: "only-position",
+					clues: [], removed: 0 });
+		}
+		for (let i = position; i < path.length; i++)
+			path[i].category = "Hint · " + (i - position + 1) + " of " + (path.length - position);
+		this.proof.steps = path;
+		this.proof.position++;
+	}
+
 	// Link the two recorded boards in both directions. Resolve positions
 	// in the current path, which may include extra notes or trial steps.
 	this.renderRecapMessage = function(elem, step) {
@@ -3354,6 +3400,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (this.proof.recap) {
 			const current = this.proof.steps[position - 1];
 			this.showRecapTime(current ? current.clock || current.event : this.proof.initial);
+			this.updateGameTools();
 		}
 		var positionElem = this.proofControls.querySelector(
 			".proof-position");
@@ -3422,6 +3469,9 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var position = this.proof.position + direction;
 		if (position < 0 || position > this.proof.steps.length)
 			return;
+		const resume = this.proof.steps[this.proof.position - 1]?.resume;
+		if (resume && position === resume.position)
+			this.proof.steps = resume.steps;
 		this.proof.position = position;
 		this.playSound("clue");
 		this.showProofPosition();
@@ -5762,8 +5812,25 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.updateSupposeControls();
 	}
 
+	this.recapHintStep = function() {
+		if (!this.proof?.recap || this.proofControls.hidden)
+			return;
+		const step = this.proof.steps[this.proof.position - 1];
+		if (step?.hint || step?.resume)
+			return step;
+	}
+
 	this.showHintView = function() {
 		if (this.proof?.recap) {
+			const step = this.recapHintStep();
+			if (step) {
+				if (step.resume)
+					Object.assign(this.proof, step.resume);
+				else
+					this.explainRecapPlacement(step);
+				this.showProofPosition();
+				return;
+			}
 			if (!this.proof.loss)
 				return;
 			this.closeProof();
@@ -5797,6 +5864,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		var started = this.seed !== undefined && this.pendingSeed === undefined;
 		this.gameTools.disabled = !started;
 		const viewing = !!this.proof?.recap;
+		const recapHint = this.recapHintStep();
 		this.proofControls.classList[viewing ? "add" : "remove"]("recap-active");
 		const enabled = !!this.recap && !this.actionController;
 		this.highlightsButton.hidden = this.movesButton.hidden = !enabled;
@@ -5812,13 +5880,15 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			highlights.setAttribute("aria-label", highlights.title);
 			highlights.setAttribute("aria-haspopup", overview && has ? "dialog" : "false");
 			highlights.setAttribute("aria-pressed", String(overview && has));
-			moves.title = viewing && !overview ? "Go to first move" :
+			const viewingMoves = viewing && !overview && !recapHint?.resume;
+			moves.title = viewingMoves ? "Go to first move" :
 				viewing || this.recap.bookmark ? "Resume viewing moves" : "View moves from start";
 			moves.setAttribute("aria-label", moves.title);
-			moves.setAttribute("aria-pressed", String(viewing && !overview));
-			this.explainButton.disabled = !this.recap.loss;
+			moves.setAttribute("aria-pressed", String(viewingMoves));
+			this.explainButton.disabled = !this.recap.loss && !recapHint;
 		}
-		var hintLabel = viewing ? (this.proof.loss ? "Explain mistake" : "Hint") :
+		var hintLabel = recapHint ? (recapHint.resume ? "Back to recap" : "Explain placement") :
+			viewing ? (this.proof.loss ? "Explain mistake" : "Hint") :
 			this.savedExplanation || this.rosterPeek && (this.proof || this.hintRequest) ?
 			"Show explanation" : this.proof ? "Close proof" : this.pendingProof ? "Explain mistake" : "Hint";
 		this.explainButton.title = hintLabel;
@@ -5833,7 +5903,7 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		this.rosterButton.setAttribute("aria-pressed", String(multiplayer && (!reasoning || this.rosterPeek)));
 		this.rosterButton.title = "Show players";
 		this.rosterButton.setAttribute("aria-label", "Show players");
-		var explanation = !viewing && !!(this.proof || this.hintRequest && !this.proofControls.hidden);
+		var explanation = viewing ? !!recapHint?.resume : !!(this.proof || this.hintRequest && !this.proofControls.hidden);
 		this.explainButton.setAttribute("aria-pressed", String(explanation && !this.rosterPeek));
 		this.explainButton.classList[explanation && !this.rosterPeek ? "add" : "remove"]("active");
 		var supposeVisible = !!(this.suppose || this.supposeResult) && !explanation && !this.rosterPeek;
@@ -8174,6 +8244,10 @@ function nextHintStep(puzzle, base, basePlacements, clues = puzzle.clues) {
 		if (!step)
 			return null;
 	}
+	return materializeHintStep(puzzle, step, base, basePlacements);
+}
+
+function materializeHintStep(puzzle, step, base, basePlacements) {
 	var domains = copyDomains(base);
 	var placements = basePlacements.slice();
 	var before = domains[step.row][step.symbol];

@@ -1591,6 +1591,7 @@ globalThis.LogosRecap = function(game) {
 			const [first, second] = facts.cuts;
 			const where = first.column === second.column ? "there too" : "in column " + (second.column + 1);
 			return { category: "Missed opportunity", start: move, end: move, explain: facts,
+				hint: facts,
 				text: "Ruling out " + symbol(first) + " in column " + (first.column + 1) +
 					" rules out " + symbol(second) + " " + where + ", leaving only " + symbol(facts.placement) + "." };
 		}
@@ -1761,7 +1762,7 @@ globalThis.LogosRecap = function(game) {
 			if (facts.missed) {
 				const { clue, column, discards } = facts.missed;
 				return { category: "Missed opportunity", start: move, end: move,
-					explain: { clues: [clue] }, summary: discards + " avoidable discards",
+					hint: { placement: facts.missed }, explain: { clues: [clue] }, summary: discards + " avoidable discards",
 					text: "Placing " + symbol(facts.missed) + " in column " + (column + 1) +
 						" would have let you finish without another discard. You made " + discards + " more." };
 			}
