@@ -2256,11 +2256,13 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		if (moment.opening?.finish)
 			note.message += " No further discards were needed.";
 		if (moment.available) {
+			note.hint = { deductions: moment.available };
 			const ref = m => proofSymbolReference(this, m.row, m.symbol);
 			const column = m => "column " + (m.column + 1);
 			const location = m => ref(m) + " in " + column(m);
 			if (moment.followup) {
 				const [first] = moment.available;
+				note.hint = { deductions: [first, moment.followup], followup: true };
 				note.message = "Placing " + location(first) + " would force " + ref(entry) +
 					" into " + column(moment.followup) + ".";
 				note.clues = [first.clue, moment.followup.clue];
@@ -3311,36 +3313,56 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		const { steps, position } = this.proof;
 		const resume = { steps, position };
 		const path = steps.slice(0, position);
+		let board = note.event || note;
+		const clock = note.clock || board;
 		const append = step => {
-			const board = path.at(-1);
-			const hint = materializeHintStep(this, step, board.domains, board.placements);
-			hint.clock = note.clock;
-			hint.resume = resume;
-			path.push(hint);
+			board = materializeHintStep(this, step, board.domains, board.placements);
+			board.clock = clock;
+			board.resume = resume;
+			path.push(board);
 		};
-		const deduction = (clue, tile) => clueProofSteps(this, clue, path.at(-1).domains)
-			.find(s => s.row === tile.row && s.symbol === tile.symbol);
-		const { placement, cuts } = note.hint;
-		const { row, symbol, column } = placement;
-		if (cuts) {
-			for (const [i, cut] of cuts.entries())
-				append(deduction(note.clues[i], cut));
-			append({ row, symbol, column, placement: true, rule: "only-candidate",
-				clues: [], removed: path.at(-1).domains[row][symbol] & ~(1 << column) });
-		} else {
-			const [clue] = note.clues;
-			const step = deduction(clue, placement);
-			// For a triple's center, explain which neighbor is missing
-			// at each alternative instead of just saying the ends must fit.
-			if (clue.mRow === this.rows[row] && clue.mRow.slots[clue.mCol].value === symbol) {
-				for (let bits = step.removed; bits; bits &= bits - 1)
-					append({ ...step, placement: false, removed: bits & -bits });
-			} else
-				append(step);
-			if (!(path.at(-1).placements[row] & (1 << symbol)))
-				append({ row, symbol, column, placement: true, rule: "only-position",
-					clues: [], removed: 0 });
+		const { deductions, target, discard, followup } = note.hint;
+		const reached = () => target && (discard ?
+			!(board.domains[target.row][target.symbol] & (1 << target.column)) :
+			board.placements[target.row] & (1 << target.symbol));
+		// A clue may force the named move through another tile. Follow
+		// just that row, stopping as soon as the named move is settled.
+		const drain = row => {
+			while (!reached()) {
+				const step = nextForcedProofStep([board.domains[row]], [board.placements[row]]);
+				if (!step)
+					break;
+				append({ ...step, row });
+			}
+		};
+		for (const [i, { row, symbol, clue, mask }] of deductions.entries()) {
+			if (board.placements[row] & (1 << symbol))
+				continue;
+			// An observation can remove several positions that the hint
+			// system explains one at a time.
+			do {
+				const step = clueProofSteps(this, clue, board.domains).find(s =>
+					s.row === row && s.symbol === symbol);
+				if (!step)
+					break;
+				for (const part of recapClueSteps(this, step, board.domains)) {
+					append(part);
+					if (reached())
+						break;
+				}
+			} while (!reached() && mask && (board.domains[row][symbol] & ~mask));
+			if (reached())
+				break;
+			const column = singleBitIndex(board.domains[row][symbol]);
+			if (column !== null && !(board.placements[row] & (1 << symbol)))
+				append({ row, symbol, column, placement: true, rule: "only-position", clues: [], removed: 0 });
+			if (followup && !i)
+				drain(row);
 		}
+		if (target)
+			drain(target.row);
+		if (path.length === position)
+			return;
 		for (let i = position; i < path.length; i++)
 			path[i].category = "Hint · " + (i - position + 1) + " of " + (path.length - position);
 		this.proof.steps = path;
@@ -5815,9 +5837,15 @@ function Puzzle(board, hClues, vClues, messages, timer,
 	this.recapHintStep = function() {
 		if (!this.proof?.recap || this.proofControls.hidden)
 			return;
-		const step = this.proof.steps[this.proof.position - 1];
+		const { steps, position, initial } = this.proof;
+		const step = steps[position - 1];
 		if (step?.hint || step?.resume)
 			return step;
+		if (step?.earlier)
+			return step.earlier;
+		const event = step ? (step.event?.type === "suppose-keep" ? step.clock : step.event) : initial;
+		if (event)
+			return steps.find(s => s.earlier?.event === event)?.earlier;
 	}
 
 	this.showHintView = function() {
@@ -5887,7 +5915,8 @@ function Puzzle(board, hClues, vClues, messages, timer,
 			moves.setAttribute("aria-pressed", String(viewingMoves));
 			this.explainButton.disabled = !this.recap.loss && !recapHint;
 		}
-		var hintLabel = recapHint ? (recapHint.resume ? "Back to recap" : "Explain placement") :
+		var hintLabel = recapHint ? (recapHint.resume ? "Back to recap" :
+			recapHint.hint.discard ? "Explain discard" : "Explain placement") :
 			viewing ? (this.proof.loss ? "Explain mistake" : "Hint") :
 			this.savedExplanation || this.rosterPeek && (this.proof || this.hintRequest) ?
 			"Show explanation" : this.proof ? "Close proof" : this.pendingProof ? "Explain mistake" : "Hint";
@@ -8199,6 +8228,36 @@ function* clueProofSteps(puzzle, clue, domains) {
 			removed: domains[row][symbol] & ~after,
 		};
 	}
+}
+
+// In the recap the player already knows the placement. Show why
+// the alternatives fail, grouping positions ruled out by the same end.
+function* recapClueSteps(puzzle, step, domains) {
+	const { clue, row, symbol, removed } = step;
+	const middle = clue.mRow === puzzle.rows[row] && clue.mRow.slots[clue.mCol].value === symbol;
+	if (!step.placement || (!middle && clue.constructor !== Adjacent2Clue)) {
+		yield step;
+		return;
+	}
+	const cut = bits => ({ ...step, placement: false, removed: bits });
+	if (!middle) {
+		yield cut(removed);
+		return;
+	}
+	const edges = 1 | (1 << (domains.length - 1));
+	let rest = removed & ~edges;
+	for (const slot of [clue.lRow.slots[clue.lCol], clue.rRow.slots[clue.rCol]]) {
+		const end = domains[puzzle.rows.indexOf(slot.row)][slot.value];
+		const excluded = rest & ~((end << 1) | (end >> 1));
+		if (excluded)
+			yield cut(excluded);
+		rest &= ~excluded;
+	}
+	// The endpoints may compete for the same neighbor on one side.
+	for (; rest; rest &= rest - 1)
+		yield cut(rest & -rest);
+	if (removed & edges)
+		yield cut(removed & edges);
 }
 
 /* Mistake proofs retain their first-deduction ordering. */

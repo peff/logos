@@ -21,11 +21,12 @@ order within each group. The footprints open the moves at the last position you 
 first move. Select them again to start from move one. The left arrow
 from there shows the starting board.
 
-On a missed finish or a missed opening from two discards, press the
-hint button (∵) to see why the suggested placement works. The arrows
-step through the deductions up to that placement. Press the footprints
-or ∵ to return to the same recap note. Stepping back from the first
-deduction also returns there.
+Press the hint button (∵) on a missed finish, a missed opening from two
+discards or a shortcut to see why the suggested placements work. When
+the recap says a move was available earlier, ∵ works at either end of
+the link and explains the move on the earlier board. Use the arrows to
+step through the deductions. Press the footprints or ∵ to return to
+where you started, or step back from the first deduction.
 
 If a mistake ended the game, the last step highlights the failed
 placement or discard. Use **Explain mistake** to see the proof and

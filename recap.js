@@ -290,7 +290,7 @@ globalThis.LogosRecap = function(game) {
 				const next = observations(clues, direct.after).find(placesTile);
 				if (next)
 					return { available: [first], followup: {
-						clue: next.clue, column: Math.log2(next.after[row][symbol]),
+						row, symbol, clue: next.clue, column: Math.log2(next.after[row][symbol]),
 					} };
 			}
 			if (available.length < 2)
@@ -1380,7 +1380,8 @@ globalThis.LogosRecap = function(game) {
 						gained.map(label).join(", ") + " after #" + number(start) + " via " +
 						evidence([earlier.clue]) + ", " + wait + " intervening moves" +
 						(only ? ", last available clue" : ""),
-						{ start, clue: earlier.clue, earlierMove: holds(earlier.after, move) ? move : gained[0] });
+						{ start, source: earlier,
+							earlierMove: holds(earlier.after, move) ? move : gained[0] });
 				}
 			}
 		}
@@ -1598,7 +1599,8 @@ globalThis.LogosRecap = function(game) {
 			const [first, second] = facts.cuts;
 			const where = first.column === second.column ? "there too" : "in column " + (second.column + 1);
 			return { category: "Missed opportunity", start: move, end: move, explain: facts,
-				hint: facts,
+				hint: { deductions: facts.cuts.map((cut, i) => ({ ...cut, clue: facts.clues[i] })),
+					target: facts.placement },
 				text: "Ruling out " + symbol(first) + " in column " + (first.column + 1) +
 					" rules out " + symbol(second) + " " + where + ", leaving only " + symbol(facts.placement) + "." };
 		}
@@ -1743,7 +1745,8 @@ globalThis.LogosRecap = function(game) {
 			const when = " was already possible " + (start ? "after " : "at ") + label + ".";
 			return { category: "Missed opportunity", start: move, end: move, text: action + when, earlierMove,
 				onMove: (earlierMove === states[move] ? "This" : action) + when,
-				earlier: { event: states[start], label, clue: facts.clue,
+				earlier: { event: states[start], label, clue: facts.source.clue,
+					hint: { deductions: [facts.source], target: earlierMove, discard: discard(earlierMove) },
 					message: action + " was possible here, but you didn’t do it until " } };
 		}
 		case "cascade":
@@ -1768,7 +1771,7 @@ globalThis.LogosRecap = function(game) {
 			if (facts.missed) {
 				const { clue, column, discards } = facts.missed;
 				return { category: "Missed opportunity", start: move, end: move,
-					hint: { placement: facts.missed }, explain: { clues: [clue] }, summary: discards + " avoidable discards",
+					hint: { deductions: [facts.missed] }, explain: { clues: [clue] }, summary: discards + " avoidable discards",
 					text: "Placing " + symbol(facts.missed) + " in column " + (column + 1) +
 						" would have let you finish without another discard. You made " + discards + " more." };
 			}

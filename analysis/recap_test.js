@@ -102,7 +102,20 @@ Deno.test("recap finds a common consequence and a missed placement after backing
 		const jump = () => puzzle.proofControls.querySelector(".proof-deduction").querySelector(".recap-jump");
 		assert(jump().textContent === "move 40");
 		const delayed = currentStep(puzzle);
+		const explainDiscard = () => {
+			const origin = currentStep(puzzle);
+			assert(puzzle.explainButton.title === "Explain discard");
+			puzzle.showHintView();
+			const hint = currentStep(puzzle);
+			assert(hint.clock === delayed.earlier.event);
+			assert(hint.domains[5][4] === 32 && hint.clues[0] === delayed.earlier.clue);
+			assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+			puzzle.showMoves();
+			assert(currentStep(puzzle) === origin);
+		};
+		explainDiscard();
 		jump().onclick();
+		explainDiscard();
 		assert(currentStep(puzzle).heading === "Move 40");
 		assert(currentStep(puzzle).event === delayed.earlier.event);
 		assert(delayed.earlier.clue.display.classList.contains("proof-current"));
@@ -1095,6 +1108,26 @@ Deno.test("a repeated shortcut cannot give IV credit for V's discards", function
 		// Without the first highlight, both placements are worth mentioning.
 		const [second] = moments({ ...report, candidates: shortcuts.slice(1) });
 		assert(second.text.startsWith("IV and V "));
+
+		for (const row of puzzle.rows)
+			for (const slot of row.slots)
+				if (!slot.single)
+					puzzle.requestTileAction(slot, slot.value, "place");
+		openHighlights(puzzle);
+		const { initial, steps } = puzzle.recap;
+		const index = steps.findIndex(s => s.heading === "Move 15" && s.hint);
+		assert(index >= 0);
+		puzzle.openRecap(initial, steps, index + 1);
+		puzzle.showHintView();
+		const message = () => Logos.proofMessageText(puzzle, currentStep(puzzle).message);
+		assert(message() === "V cannot be in the second and fifth columns because A must be adjacent.");
+		puzzle.moveProof(1);
+		assert(message().includes("cannot be on either edge"));
+		puzzle.moveProof(1);
+		assert(currentStep(puzzle).domains[2][4] === 8);
+		assert(puzzle.proofControls.querySelector(".proof-next").disabled);
+		puzzle.showMoves();
+		assert(currentStep(puzzle) === steps[index]);
 	} finally {
 		puzzle.stopTimer();
 	}
@@ -1763,6 +1796,14 @@ Deno.test("recap keeps hypothetical collisions and shortcut alternatives out of 
 			puzzle.moveProof(1);
 		assert(heading.textContent === "Missed chance");
 		assert(currentStep(puzzle).message.includes("already forced"));
+		const start = currentStep(puzzle);
+		puzzle.showHintView();
+		while (puzzle.proof.position < puzzle.proof.steps.length)
+			puzzle.moveProof(1);
+		for (const { row, symbol, column } of moment.available)
+			assert(currentStep(puzzle).domains[row][symbol] === 1 << column);
+		puzzle.showHintView();
+		assert(currentStep(puzzle) === start);
 		puzzle.moveProof(1);
 		assert(heading.textContent === "Recap · Move 91");
 		puzzle.moveProof(1);
