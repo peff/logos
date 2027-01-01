@@ -30,10 +30,13 @@ the move.
 
 For an “either way” move, ∵ shows each possibility in pencil on the
 same starting board. The last step clears the pencil marks and shows
-what follows in both cases. When the recap says a move was available
-earlier, ∵ works at either end of the link and explains the move on
-the earlier board. Use the arrows to
-step through the deductions. Press the footprints or ∵ to return to
+what follows in both cases. When an ordering and a neighboring pair
+offer an alternative to Suppose, ∵ shows how the clues establish the
+order of two tiles in the same row and where that lets you place one.
+
+When the recap says a move was available earlier, ∵ works at either
+end of the link and explains the move on the earlier board. Use the
+arrows to step through the deductions. Press the footprints or ∵ to return to
 where you started, or step back from the first deduction.
 
 If a mistake ended the game, the last step highlights the failed

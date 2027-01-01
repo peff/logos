@@ -3373,8 +3373,10 @@ function Puzzle(board, hClues, vClues, messages, timer,
 		// For an intersection the clues narrow the same tile. A parity
 		// chain carries the restriction from one neighbor to the next.
 		if (restrictions) {
-			for (const { row, symbol, clue, mask, message } of restrictions)
-				append({ row, symbol, clue, clues: [clue], rule: "clue", placement: false,
+			for (const premise of note.hint.premises || [])
+				path.push({ ...premise, domains: board.domains, placements: board.placements });
+			for (const { row, symbol, clue, clues = [clue], mask, message } of restrictions)
+				append({ row, symbol, clue, clues, rule: "clue", placement: false,
 					removed: board.domains[row][symbol] & ~mask, message });
 			append({ ...placement, rule: "only-position", placement: true, clues: [], removed: 0 });
 		}

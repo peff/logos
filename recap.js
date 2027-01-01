@@ -760,16 +760,19 @@ globalThis.LogosRecap = function(game) {
 		const [a, f] = result.vars;
 		if (Math.floor(a / 6) !== Math.floor(f / 6))
 			return;
-		for (const { kind, vars: [left, b] } of sources) {
+		for (const { kind, vars: [left, b], clue } of sources) {
 			if (kind !== "left" || b === f)
 				continue;
-			if (left !== a && !sources.some(s => s.kind === "same" &&
-			    s.vars.includes(left) && s.vars.includes(a)))
+			const same = sources.find(s => s.kind === "same" &&
+				s.vars.includes(left) && s.vars.includes(a));
+			if (left !== a && !same)
 				continue;
-			if (sources.some(s => (s.kind === "beside" || s.kind === "triple") &&
-			    s.vars.includes(b) && s.vars.includes(f) &&
-			    Math.abs(s.vars.indexOf(b) - s.vars.indexOf(f)) === 1))
-				return { row: Math.floor(b / 6), symbol: b % 6 };
+			const neighbor = sources.find(s => (s.kind === "beside" || s.kind === "triple") &&
+				s.vars.includes(b) && s.vars.includes(f) &&
+				Math.abs(s.vars.indexOf(b) - s.vars.indexOf(f)) === 1);
+			if (neighbor)
+				return { row: Math.floor(b / 6), symbol: b % 6, order: clue, neighbor: neighbor.clue,
+					same: same?.clue, left: { row: Math.floor(left / 6), symbol: left % 6 } };
 		}
 	}
 
@@ -1543,6 +1546,34 @@ globalThis.LogosRecap = function(game) {
 			symbol(move) + " cannot be in column " + (move.column + 1) + ".";
 	}
 
+	// First establish A < F from the printed clues, then show what
+	// that ordering rules out on the board before entering Suppose.
+	function orderHint({ result, bridge, placement, clues }, base, symbol) {
+		const tiles = result.vars.map(v => ({ row: Math.floor(v / 6), symbol: v % 6 }));
+		const [a, f] = tiles.map(symbol);
+		const b = symbol(bridge), left = symbol(bridge.left);
+		const premises = [{
+			clues: bridge.same ? [bridge.same, bridge.order] : [bridge.order],
+			message: bridge.same ? a + " shares a column with " + left + ", which is left of " +
+				b + ". So " + a + " is left of " + b + "." : a + " is left of " + b + ".",
+		}, {
+			clues: [bridge.neighbor],
+			message: f + " is next to " + b + ". " + a + " cannot fit between them or share " +
+				f + "’s column, so " + a + " must be left of " + f + ".",
+		}];
+		const placingLeft = placement.symbol === tiles[0].symbol;
+		const other = placingLeft ? tiles[1] : tiles[0];
+		const choices = columns(base.domains[other.row][other.symbol]);
+		const limit = placingLeft ? "rightmost" : "leftmost";
+		const edge = placingLeft ? choices.at(-1) : choices[0];
+		const message = "Column " + edge + " is the " + limit + " possible column for " +
+			symbol(other) + ". " + symbol(placement) + " must be " +
+			(placingLeft ? "left" : "right") + " of it.";
+		return { base, premises, placement, restrictions: [
+			{ ...placement, mask: 1 << placement.column, clues, message },
+		] };
+	}
+
 	function caption({ move, kind, facts }, states, symbol, number) {
 		switch (kind) {
 		case "parity":
@@ -1588,6 +1619,7 @@ globalThis.LogosRecap = function(game) {
 					", " + a + " must also be left of " + f + ".";
 			}
 			return { category: "Missed opportunity", beforeMove: true, start: move, end: move,
+				hint: facts.bridge && orderHint(facts, states[move - 1], symbol),
 				explain: facts, text: "Placing " + name + " would have avoided Suppose.", reasons: [reason] };
 		}
 		case "early contradiction": {
